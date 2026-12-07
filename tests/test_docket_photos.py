@@ -216,7 +216,7 @@ async def test_check_image():
 def test_copy_url():
     sha = "a" * 64
     assert photos.copy_url(sha, "image/png") == (
-        f"http://localhost:8000/api/docket/photos/{sha}.png"
+        f"https://api.example.org/api/docket/photos/{sha}.png"
     )
     assert photos.copy_url(sha, "image/svg+xml") is None
     assert photos.copy_url(None, "image/jpeg") is None

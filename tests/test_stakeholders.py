@@ -294,6 +294,8 @@ async def test_verified_witnesses_rank_first_and_stay_with_their_bill(db, api, m
     # Exercise the service boundary with the media router and its real ORM tables
     # in a separate transactional schema. No production media connection needed.
     media_src = Path(__file__).resolve().parents[3] / "modules/media/src"
+    if not media_src.exists():
+        pytest.skip("standalone repo: sibling modules/media not present")
     monkeypatch.syspath_prepend(str(media_src))
     from legtrack_media import auth, models
     from legtrack_media.api import bill_witnesses
