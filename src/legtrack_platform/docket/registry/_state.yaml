@@ -1,0 +1,85 @@
+# State of Arkansas: the registry for The Square.
+# Schema: src/legtrack_platform/docket/registry/schema.py
+# Guide:  docs/docket-registry-yaml.md
+#
+# Moved from the hand-coded registry.py on 2026-10-26 (statewide WS2). Every
+# value that file had is copied as it was; legacy_order pins its order. New
+# fields: kind and census_class (Census TIGER 2026), tier, records_mode and
+# coverage_state (plan 1.2, 2.2, 3.4), cadence (the schedule as the body's
+# own page states it), custodian (records-fed bodies), and sources (the URLs
+# and ids the collectors read today; enabled: false until the WS4 scheduler).
+
+schema_version: 1
+scope: state
+legacy_order: 5
+jurisdictions:
+- slug: state-of-arkansas
+  level: state
+  kind: state
+  name: State of Arkansas
+  geoid: '05'
+  boundary_layer: null
+  enabled: true
+bodies:
+- slug: ar-house
+  legacy_order: 29
+  jurisdiction: state-of-arkansas
+  level: state
+  kind: state_house
+  name: Arkansas House of Representatives
+  short_name: State House
+  website_url: https://arkleg.state.ar.us
+  video_channel_url: null
+  seat_layer: state_house
+  seat_key: ''
+  enabled: true
+  tier: null
+  records_mode: online
+  coverage_state: live
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: true
+    video: false
+    note: Votes come from the Arkansas General Assembly record.
+  cadence: null
+  custodian: null
+  sources:
+  - key: arkleg
+    roles: [votes]
+    platform: arkleg
+    adapter: null
+    url: https://arkleg.state.ar.us
+    collector: platform:arkleg_vote_ingester
+    enabled: false
+- slug: ar-senate
+  legacy_order: 30
+  jurisdiction: state-of-arkansas
+  level: state
+  kind: state_senate
+  name: Arkansas Senate
+  short_name: State Senate
+  website_url: https://arkleg.state.ar.us
+  video_channel_url: null
+  seat_layer: state_senate
+  seat_key: ''
+  enabled: true
+  tier: null
+  records_mode: online
+  coverage_state: live
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: true
+    video: false
+    note: Votes come from the Arkansas General Assembly record.
+  cadence: null
+  custodian: null
+  sources:
+  - key: arkleg
+    roles: [votes]
+    platform: arkleg
+    adapter: null
+    url: https://arkleg.state.ar.us
+    collector: platform:arkleg_vote_ingester
+    enabled: false

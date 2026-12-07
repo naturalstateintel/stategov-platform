@@ -1,0 +1,257 @@
+"""Anomaly feed — public read endpoint.
+
+Returns surfaced anomalies enriched with the legislator + bill context
+each rule references in its payload. Designed for the web shell's
+`/feed` route. No auth — surface stays public per panel verdict.
+
+Per-rule explainer strings (`_explainer`) are the only surface where
+NV / P / E positions get rendered to humans. Keep that distinction
+intact (panel 2026-05-08): "non-voting" by itself is gibberish.
+"""
+
+from __future__ import annotations
+
+from datetime import datetime
+from typing import Annotated, Any
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, Query
+from pydantic import BaseModel
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from ..db import get_session
+from ..models import Anomaly, Bill, Legislator, Session
+from ._jurisdiction import resolve_jurisdiction
+
+DbSession = Annotated[AsyncSession, Depends(get_session)]
+
+router = APIRouter(tags=["anomalies"])
+
+
+class LegislatorBrief(BaseModel):
+    arkleg_member_id: str
+    full_name: str
+    chamber: str | None
+    party: str | None
+    district: str | None
+
+
+class BillBrief(BaseModel):
+    bill_id: str
+    title: str | None
+    session_code: str
+    introduced_date: datetime | None
+
+
+class AnomalyOut(BaseModel):
+    id: UUID
+    rule: str
+    surfaced_at: datetime
+    payload: dict[str, Any]
+    legislator: LegislatorBrief | None
+    legislators: list[LegislatorBrief]
+    bills: list[BillBrief]
+    explainer: str
+
+
+def _explainer(rule: str, payload: dict[str, Any]) -> str:
+    if rule == "source_snapshot_rejected":
+        return (
+            f"Source update held for review: {payload.get('missing_count', '?')} "
+            "previously observed action occurrences were absent. Last accepted "
+            "actions were retained; new actions in that update were not published. "
+            "This records a past rejection, not the current health of the feed."
+        )
+    if rule == "sponsor_surge":
+        cnt = payload.get("count", "?")
+        win = payload.get("window_days", "?")
+        baseline = payload.get("baseline_weekly")
+        observed = payload.get("baseline_observed_weeks", 0)
+        if baseline is not None and observed and observed > 0:
+            return (
+                f"Filed {cnt} bills in {win} days · "
+                f"member's active-week median is {baseline} "
+                f"(over {observed} prior active weeks)"
+            )
+        if baseline is not None:
+            return (
+                f"Filed {cnt} bills in {win} days · "
+                f"no prior filing history (fallback baseline {baseline}/wk)"
+            )
+        return f"Filed {cnt} bills in {win} days"
+    if rule == "cosponsor_cluster":
+        size = payload.get("cluster_size", "?")
+        bcnt = payload.get("bill_count", "?")
+        win = payload.get("window_days", "?")
+        return (
+            f"Same {size}-member cosponsor block on {bcnt} bills in {win} days"
+        )
+    if rule == "voted_against_own_bill":
+        # Panel 2026-05-08: NV/P/E are politically distinct and "voted
+        # non-voting" reads like a software bug. Render each position
+        # in plain English with the political distinction intact.
+        position = payload.get("position", "?")
+        return {
+            "N": "Voted no on their own bill",
+            "P": "Voted Present (recorded abstention) on their own bill",
+            "NV": "Didn't cast a vote on their own bill (present but not voting)",
+            "E": "Was excused for the vote on their own bill",
+        }.get(position, f"Position '{position}' on their own bill")
+    if rule == "voted_against_own_caucus":
+        party = payload.get("party", "?")
+        member_pos = payload.get("member_position", "?")
+        majority = payload.get("caucus_majority", "?")
+        cy = payload.get("caucus_yeas", "?")
+        cn = payload.get("caucus_nays", "?")
+        party_long = {"R": "Republican", "D": "Democratic"}.get(party, party)
+        pos_word = {"Y": "yes", "N": "no"}.get(member_pos, member_pos)
+        maj_word = {"Y": "yes", "N": "no"}.get(majority, majority)
+        return (
+            f"Voted {pos_word} while {party_long} caucus voted {maj_word} "
+            f"({cy}-{cn})"
+        )
+    return rule.replace("_", " ").capitalize()
+
+
+@router.get("/anomalies", response_model=list[AnomalyOut])
+async def list_anomalies(
+    db: DbSession,
+    rule: str | None = Query(None, description="Filter by rule name"),
+    jurisdiction: str | None = Query(
+        None,
+        description="Two-letter state scope (default 'AR'; 'ALL' spans states)",
+    ),
+    limit: int = Query(50, ge=1, le=200),
+    offset: int = Query(0, ge=0),
+) -> list[AnomalyOut]:
+    juris = resolve_jurisdiction(jurisdiction)
+    stmt = select(Anomaly).order_by(Anomaly.surfaced_at.desc())
+    if rule:
+        stmt = stmt.where(Anomaly.rule == rule)
+    if juris is not None:
+        stmt = stmt.where(Anomaly.jurisdiction == juris)
+    stmt = stmt.limit(limit).offset(offset)
+    anomalies = (await db.execute(stmt)).scalars().all()
+
+    # Collect ids referenced in payloads so we can resolve in one round-trip each.
+    leg_uuids: set[UUID] = set()
+    bill_ids: set[str] = set()
+    for a in anomalies:
+        leg = a.payload.get("legislator_id")
+        if leg:
+            try:
+                leg_uuids.add(UUID(leg))
+            except (ValueError, TypeError):
+                pass
+        # cosponsor_cluster carries an array of legislator UUIDs.
+        for leg_id in a.payload.get("legislator_ids", []) or []:
+            if isinstance(leg_id, str):
+                try:
+                    leg_uuids.add(UUID(leg_id))
+                except (ValueError, TypeError):
+                    pass
+        for bid in a.payload.get("bill_ids", []) or []:
+            if isinstance(bid, str):
+                bill_ids.add(bid)
+        # vote-based rules carry a single bill_id rather than the array
+        # form sponsor_surge / cosponsor_cluster use.
+        single_bid = a.payload.get("bill_id")
+        if isinstance(single_bid, str):
+            bill_ids.add(single_bid)
+
+    leg_by_id: dict[UUID, Legislator] = {}
+    if leg_uuids:
+        leg_rows = (
+            await db.execute(
+                select(Legislator).where(Legislator.id.in_(leg_uuids))
+            )
+        ).scalars().all()
+        leg_by_id = {row.id: row for row in leg_rows}
+
+    bill_by_id: dict[str, tuple[Bill, str]] = {}
+    if bill_ids:
+        # Payloads carry bare measure numbers (HB1234) which collide across
+        # states — hydrate within the active jurisdiction so an AR anomaly's
+        # bill can't resolve to the MS bill of the same number. Under 'ALL'
+        # this stays cross-state (acceptable while detectors are AR-only).
+        bill_stmt = (
+            select(Bill, Session.code)
+            .join(Session, Bill.session_id == Session.id)
+            .where(Bill.bill_id.in_(bill_ids))
+        )
+        if juris is not None:
+            bill_stmt = bill_stmt.where(Session.jurisdiction == juris)
+        rows = (await db.execute(bill_stmt)).all()
+        # If a bill exists in multiple sessions, prefer the most recent
+        # by year — matches the rest of the API's resolver behavior.
+        for b, code in rows:
+            cur = bill_by_id.get(b.bill_id)
+            if cur is None or code > cur[1]:
+                bill_by_id[b.bill_id] = (b, code)
+
+    def _to_brief(leg_obj: Legislator) -> LegislatorBrief:
+        return LegislatorBrief(
+            arkleg_member_id=leg_obj.arkleg_member_id,
+            full_name=leg_obj.full_name,
+            chamber=leg_obj.chamber,
+            party=leg_obj.party,
+            district=leg_obj.district,
+        )
+
+    out: list[AnomalyOut] = []
+    for a in anomalies:
+        leg_brief: LegislatorBrief | None = None
+        leg_str = a.payload.get("legislator_id")
+        if leg_str:
+            try:
+                leg_obj = leg_by_id.get(UUID(leg_str))
+            except (ValueError, TypeError):
+                leg_obj = None
+            if leg_obj is not None:
+                leg_brief = _to_brief(leg_obj)
+
+        legislators: list[LegislatorBrief] = []
+        for leg_id in a.payload.get("legislator_ids", []) or []:
+            if not isinstance(leg_id, str):
+                continue
+            try:
+                leg_obj = leg_by_id.get(UUID(leg_id))
+            except (ValueError, TypeError):
+                continue
+            if leg_obj is not None:
+                legislators.append(_to_brief(leg_obj))
+
+        bills: list[BillBrief] = []
+        bill_keys: list[str] = list(a.payload.get("bill_ids", []) or [])
+        single_bid_val = a.payload.get("bill_id")
+        if isinstance(single_bid_val, str):
+            bill_keys.append(single_bid_val)
+        for bid in bill_keys:
+            tup = bill_by_id.get(bid) if isinstance(bid, str) else None
+            if tup is None:
+                continue
+            b, code = tup
+            bills.append(
+                BillBrief(
+                    bill_id=b.bill_id,
+                    title=b.title,
+                    session_code=code,
+                    introduced_date=b.introduced_date,
+                )
+            )
+
+        out.append(
+            AnomalyOut(
+                id=a.id,
+                rule=a.rule,
+                surfaced_at=a.surfaced_at,
+                payload=a.payload,
+                legislator=leg_brief,
+                legislators=legislators,
+                bills=bills,
+                explainer=_explainer(a.rule, a.payload),
+            )
+        )
+
+    return out

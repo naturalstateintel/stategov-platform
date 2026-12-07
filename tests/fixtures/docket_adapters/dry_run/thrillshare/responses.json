@@ -1,0 +1,623 @@
+{
+ "fetched": "2026-10-27",
+ "responses": {
+  "https://pottsvillesdar.sites.thrillshare.com/documents/board-meeting-agendas/829258": {
+   "status": 200,
+   "content_type": "text/html;charset=utf-8",
+   "location": null,
+   "file": "020f5094510ceae0.gz"
+  },
+  "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/352566/documents": {
+   "status": 200,
+   "content_type": "application/json; charset=utf-8",
+   "location": null,
+   "file": "c486738510b1db0e.gz"
+  },
+  "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/352566/documents?folder_id=27393524": {
+   "status": 200,
+   "content_type": "application/json; charset=utf-8",
+   "location": null,
+   "file": "f621e7d49eeb14d6.gz"
+  },
+  "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/352566/documents?folder_id=23058479": {
+   "status": 200,
+   "content_type": "application/json; charset=utf-8",
+   "location": null,
+   "file": "abb0c1f87b1e8a4c.gz"
+  },
+  "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/352566/documents?folder_id=24167067": {
+   "status": 200,
+   "content_type": "application/json; charset=utf-8",
+   "location": null,
+   "file": "391babbee84c0970.gz"
+  },
+  "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/352566/documents?folder_id=23258587": {
+   "status": 200,
+   "content_type": "application/json; charset=utf-8",
+   "location": null,
+   "file": "0e320cf38c355633.gz"
+  },
+  "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/352566/documents?folder_id=26119253": {
+   "status": 200,
+   "content_type": "application/json; charset=utf-8",
+   "location": null,
+   "file": "9d1f1002d132605d.gz"
+  },
+  "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/352566/documents?folder_id=23058521": {
+   "status": 200,
+   "content_type": "application/json; charset=utf-8",
+   "location": null,
+   "file": "716b9e5f7c6daa44.gz"
+  },
+  "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/352566/documents?folder_id=27392921": {
+   "status": 200,
+   "content_type": "application/json; charset=utf-8",
+   "location": null,
+   "file": "a072e22e00041ee8.gz"
+  },
+  "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/352566/documents?folder_id=23058603": {
+   "status": 200,
+   "content_type": "application/json; charset=utf-8",
+   "location": null,
+   "file": "42f868811668e127.gz"
+  },
+  "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/352566/documents?folder_id=26203569": {
+   "status": 200,
+   "content_type": "application/json; charset=utf-8",
+   "location": null,
+   "file": "1de3311c6030240a.gz"
+  },
+  "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/352566/documents?folder_id=26119441": {
+   "status": 200,
+   "content_type": "application/json; charset=utf-8",
+   "location": null,
+   "file": "79a4fac4c4ea98fd.gz"
+  },
+  "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/352566/documents?folder_id=23058680": {
+   "status": 200,
+   "content_type": "application/json; charset=utf-8",
+   "location": null,
+   "file": "da0e0617cc13d32e.gz"
+  },
+  "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/352566/documents?folder_id=23058595": {
+   "status": 200,
+   "content_type": "application/json; charset=utf-8",
+   "location": null,
+   "file": "f7cdf832af7586cb.gz"
+  },
+  "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/352566/documents?folder_id=23058604": {
+   "status": 200,
+   "content_type": "application/json; charset=utf-8",
+   "location": null,
+   "file": "6978ed7c9dc09d52.gz"
+  },
+  "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/352566/documents?folder_id=29279008": {
+   "status": 200,
+   "content_type": "application/json; charset=utf-8",
+   "location": null,
+   "file": "ac05327435d7e479.gz"
+  },
+  "https://www.harrisongoblins.org/documents/district/board-of-education/meeting-agenda/453868": {
+   "status": 200,
+   "content_type": "text/html;charset=utf-8",
+   "location": null,
+   "file": "36960351f3ff1db4.gz"
+  },
+  "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/270439/documents": {
+   "status": 200,
+   "content_type": "application/json; charset=utf-8",
+   "location": null,
+   "file": "9ad42b9b6813ce20.gz"
+  },
+  "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/270439/documents?folder_id=18987531": {
+   "status": 200,
+   "content_type": "application/json; charset=utf-8",
+   "location": null,
+   "file": "a9c9838829513ce3.gz"
+  },
+  "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/270439/documents?folder_id=18987702": {
+   "status": 200,
+   "content_type": "application/json; charset=utf-8",
+   "location": null,
+   "file": "eafe3f0148677d53.gz"
+  },
+  "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/270439/documents?folder_id=18987632": {
+   "status": 200,
+   "content_type": "application/json; charset=utf-8",
+   "location": null,
+   "file": "dc2ad87b82033d86.gz"
+  },
+  "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/270439/documents?folder_id=18987596": {
+   "status": 200,
+   "content_type": "application/json; charset=utf-8",
+   "location": null,
+   "file": "31b8f584bf95bb46.gz"
+  },
+  "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/270439/documents?folder_id=18987590": {
+   "status": 200,
+   "content_type": "application/json; charset=utf-8",
+   "location": null,
+   "file": "fd23793435ad5619.gz"
+  },
+  "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/270439/documents?folder_id=18987668": {
+   "status": 200,
+   "content_type": "application/json; charset=utf-8",
+   "location": null,
+   "file": "5fbcaa914f73dd33.gz"
+  },
+  "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/270439/documents?folder_id=18987693": {
+   "status": 200,
+   "content_type": "application/json; charset=utf-8",
+   "location": null,
+   "file": "7828999412cf4140.gz"
+  },
+  "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/270439/documents?folder_id=18987697": {
+   "status": 200,
+   "content_type": "application/json; charset=utf-8",
+   "location": null,
+   "file": "6550694a5c0d83a6.gz"
+  },
+  "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/270439/documents?folder_id=18987697&page_no=2": {
+   "status": 200,
+   "content_type": "application/json; charset=utf-8",
+   "location": null,
+   "file": "cc57010dacd779aa.gz"
+  },
+  "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/270439/documents?folder_id=18987697&page_no=3": {
+   "status": 200,
+   "content_type": "application/json; charset=utf-8",
+   "location": null,
+   "file": "eb0166b000982dad.gz"
+  },
+  "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/270439/documents?folder_id=18987595": {
+   "status": 200,
+   "content_type": "application/json; charset=utf-8",
+   "location": null,
+   "file": "b3ce7a23aff5f2d3.gz"
+  },
+  "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/270439/documents?folder_id=18987592": {
+   "status": 200,
+   "content_type": "application/json; charset=utf-8",
+   "location": null,
+   "file": "857ea9f7ccd9d793.gz"
+  },
+  "https://hermitageschoolsar.sites.thrillshare.com/documents/state-required-information/board-meeting-agendas-and--minutes/2025-2026-board-agendas-and-minutes/834889": {
+   "status": 200,
+   "content_type": "text/html;charset=utf-8",
+   "location": null,
+   "file": "e027d8341c2150c6.gz"
+  },
+  "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/49565/documents": {
+   "status": 200,
+   "content_type": "application/json; charset=utf-8",
+   "location": null,
+   "file": "a3888736a8810742.gz"
+  },
+  "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/49565/documents?folder_id=20639531": {
+   "status": 200,
+   "content_type": "application/json; charset=utf-8",
+   "location": null,
+   "file": "5be663068e3663b7.gz"
+  },
+  "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/49565/documents?folder_id=20639712": {
+   "status": 200,
+   "content_type": "application/json; charset=utf-8",
+   "location": null,
+   "file": "ad8691d76f132254.gz"
+  },
+  "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/49565/documents?folder_id=20639534": {
+   "status": 200,
+   "content_type": "application/json; charset=utf-8",
+   "location": null,
+   "file": "3411c62259c5782f.gz"
+  },
+  "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/49565/documents?folder_id=20639537": {
+   "status": 200,
+   "content_type": "application/json; charset=utf-8",
+   "location": null,
+   "file": "8809fd10dc3ca44d.gz"
+  },
+  "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/49565/documents?folder_id=20639555": {
+   "status": 200,
+   "content_type": "application/json; charset=utf-8",
+   "location": null,
+   "file": "4e7d2961615eb24d.gz"
+  },
+  "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/49565/documents?folder_id=20639555&page_no=2": {
+   "status": 200,
+   "content_type": "application/json; charset=utf-8",
+   "location": null,
+   "file": "a3badb8f4f213eab.gz"
+  },
+  "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/49565/documents?folder_id=20639558": {
+   "status": 200,
+   "content_type": "application/json; charset=utf-8",
+   "location": null,
+   "file": "0557a2645e315ccc.gz"
+  },
+  "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/49565/documents?folder_id=20639558&page_no=2": {
+   "status": 200,
+   "content_type": "application/json; charset=utf-8",
+   "location": null,
+   "file": "0a898274c0fd72c6.gz"
+  },
+  "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/49565/documents?folder_id=28340847": {
+   "status": 200,
+   "content_type": "application/json; charset=utf-8",
+   "location": null,
+   "file": "576ba2df2594bf32.gz"
+  },
+  "https://corningschooldistrictar.sites.thrillshare.com/documents/state-required-information/school-board/2025-2026-minutes/821632": {
+   "status": 200,
+   "content_type": "text/html;charset=utf-8",
+   "location": null,
+   "file": "f2445d805c20ef0a.gz"
+  },
+  "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/103987/documents": {
+   "status": 200,
+   "content_type": "application/json; charset=utf-8",
+   "location": null,
+   "file": "12a7a05ed4cb3428.gz"
+  },
+  "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/103987/documents?folder_id=16990959": {
+   "status": 200,
+   "content_type": "application/json; charset=utf-8",
+   "location": null,
+   "file": "7589269642da5257.gz"
+  },
+  "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/103987/documents?folder_id=16990986": {
+   "status": 200,
+   "content_type": "application/json; charset=utf-8",
+   "location": null,
+   "file": "67ebbe610ad5a062.gz"
+  },
+  "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/103987/documents?folder_id=16990968": {
+   "status": 200,
+   "content_type": "application/json; charset=utf-8",
+   "location": null,
+   "file": "0a4b717b3c270645.gz"
+  },
+  "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/103987/documents?folder_id=28218176": {
+   "status": 200,
+   "content_type": "application/json; charset=utf-8",
+   "location": null,
+   "file": "f81ca9ac8bb6df68.gz"
+  },
+  "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/103987/documents?folder_id=16991077": {
+   "status": 200,
+   "content_type": "application/json; charset=utf-8",
+   "location": null,
+   "file": "842d03b5db88737e.gz"
+  },
+  "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/103987/documents?folder_id=16991100": {
+   "status": 200,
+   "content_type": "application/json; charset=utf-8",
+   "location": null,
+   "file": "7edd4af4cd677328.gz"
+  },
+  "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/103987/documents?folder_id=28193231": {
+   "status": 200,
+   "content_type": "application/json; charset=utf-8",
+   "location": null,
+   "file": "9d1ad5d3ca71c11b.gz"
+  },
+  "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/103987/documents?folder_id=16990976": {
+   "status": 200,
+   "content_type": "application/json; charset=utf-8",
+   "location": null,
+   "file": "86ff118aafbd78f1.gz"
+  },
+  "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/103987/documents?folder_id=16990980": {
+   "status": 200,
+   "content_type": "application/json; charset=utf-8",
+   "location": null,
+   "file": "37011b72ba9d1a7e.gz"
+  },
+  "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/103987/documents?folder_id=17587770": {
+   "status": 200,
+   "content_type": "application/json; charset=utf-8",
+   "location": null,
+   "file": "b96c00ec2eef0418.gz"
+  },
+  "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/103987/documents?folder_id=28219978": {
+   "status": 200,
+   "content_type": "application/json; charset=utf-8",
+   "location": null,
+   "file": "94eaa8cc05606798.gz"
+  },
+  "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/103987/documents?folder_id=16991115": {
+   "status": 200,
+   "content_type": "application/json; charset=utf-8",
+   "location": null,
+   "file": "bbee41059f56bec8.gz"
+  },
+  "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/103987/documents?folder_id=28220688": {
+   "status": 200,
+   "content_type": "application/json; charset=utf-8",
+   "location": null,
+   "file": "bd1db69095606526.gz"
+  },
+  "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/103987/documents?folder_id=16991117": {
+   "status": 200,
+   "content_type": "application/json; charset=utf-8",
+   "location": null,
+   "file": "1fd13122acb4ceec.gz"
+  },
+  "https://www.magnoliaschools.net/documents/district/state-required-information/mps-board-minutes/91067": {
+   "status": 200,
+   "content_type": "text/html;charset=utf-8",
+   "location": null,
+   "file": "5a98dc5fbfbe471e.gz"
+  },
+  "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/78849/documents": {
+   "status": 200,
+   "content_type": "application/json; charset=utf-8",
+   "location": null,
+   "file": "e52020b96a7a25c1.gz"
+  },
+  "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/78849/documents?folder_id=16462377": {
+   "status": 200,
+   "content_type": "application/json; charset=utf-8",
+   "location": null,
+   "file": "1f5d4b7b45e59756.gz"
+  },
+  "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/78849/documents?folder_id=16462383": {
+   "status": 200,
+   "content_type": "application/json; charset=utf-8",
+   "location": null,
+   "file": "a73359e3533270cf.gz"
+  },
+  "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/78849/documents?folder_id=16462494": {
+   "status": 200,
+   "content_type": "application/json; charset=utf-8",
+   "location": null,
+   "file": "705a0ab5dcf8ff8a.gz"
+  },
+  "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/78849/documents?folder_id=16462489": {
+   "status": 200,
+   "content_type": "application/json; charset=utf-8",
+   "location": null,
+   "file": "1a4199d969d65b29.gz"
+  },
+  "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/78849/documents?folder_id=16462655": {
+   "status": 200,
+   "content_type": "application/json; charset=utf-8",
+   "location": null,
+   "file": "8020a615197887da.gz"
+  },
+  "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/78849/documents?folder_id=16462497": {
+   "status": 200,
+   "content_type": "application/json; charset=utf-8",
+   "location": null,
+   "file": "dfe11ddc7325a4fe.gz"
+  },
+  "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/78849/documents?folder_id=16462392": {
+   "status": 200,
+   "content_type": "application/json; charset=utf-8",
+   "location": null,
+   "file": "62a7b3f443be7a9a.gz"
+  },
+  "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/78849/documents?folder_id=18052933": {
+   "status": 200,
+   "content_type": "application/json; charset=utf-8",
+   "location": null,
+   "file": "e15f87e7d3903459.gz"
+  },
+  "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/78849/documents?folder_id=16462426": {
+   "status": 200,
+   "content_type": "application/json; charset=utf-8",
+   "location": null,
+   "file": "257f7f9ba5dc799f.gz"
+  },
+  "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/78849/documents?folder_id=30082918": {
+   "status": 200,
+   "content_type": "application/json; charset=utf-8",
+   "location": null,
+   "file": "59cd0162330f63e1.gz"
+  },
+  "https://www.conwayschools.org/documents/our-district/school-board-agendas/minutes/475269": {
+   "status": 200,
+   "content_type": "text/html;charset=utf-8",
+   "location": null,
+   "file": "3d7cda645b650b9c.gz"
+  },
+  "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/288004/documents": {
+   "status": 200,
+   "content_type": "application/json; charset=utf-8",
+   "location": null,
+   "file": "fe0989861fe9f8e7.gz"
+  },
+  "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/288004/documents?folder_id=17120681": {
+   "status": 200,
+   "content_type": "application/json; charset=utf-8",
+   "location": null,
+   "file": "de08ecb07be5680e.gz"
+  },
+  "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/288004/documents?folder_id=16951380": {
+   "status": 200,
+   "content_type": "application/json; charset=utf-8",
+   "location": null,
+   "file": "3adb4dffa41c1474.gz"
+  },
+  "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/288004/documents?folder_id=16951352": {
+   "status": 200,
+   "content_type": "application/json; charset=utf-8",
+   "location": null,
+   "file": "c70d0c2a8189eb1a.gz"
+  },
+  "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/288004/documents?folder_id=16951473": {
+   "status": 200,
+   "content_type": "application/json; charset=utf-8",
+   "location": null,
+   "file": "ca48f259b9d5e552.gz"
+  },
+  "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/288004/documents?folder_id=16951382": {
+   "status": 200,
+   "content_type": "application/json; charset=utf-8",
+   "location": null,
+   "file": "89124dbae1e4179a.gz"
+  },
+  "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/288004/documents?folder_id=16951362": {
+   "status": 200,
+   "content_type": "application/json; charset=utf-8",
+   "location": null,
+   "file": "6d5bcd0a8a76f1de.gz"
+  },
+  "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/288004/documents?folder_id=16951363": {
+   "status": 200,
+   "content_type": "application/json; charset=utf-8",
+   "location": null,
+   "file": "589374469a19ea9c.gz"
+  },
+  "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/288004/documents?folder_id=16951484": {
+   "status": 200,
+   "content_type": "application/json; charset=utf-8",
+   "location": null,
+   "file": "5964345170ac7ba6.gz"
+  },
+  "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/288004/documents?folder_id=16951486": {
+   "status": 200,
+   "content_type": "application/json; charset=utf-8",
+   "location": null,
+   "file": "1568080b726caf00.gz"
+  },
+  "https://eldoradoar.sites.thrillshare.com/documents/state-required-information/board-meeting-minutes/10436": {
+   "status": 200,
+   "content_type": "text/html;charset=utf-8",
+   "location": null,
+   "file": "b39899635e8c657d.gz"
+  },
+  "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/12959/documents": {
+   "status": 200,
+   "content_type": "application/json; charset=utf-8",
+   "location": null,
+   "file": "f2aa883b4106d1cf.gz"
+  },
+  "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/12959/documents?folder_id=16779988": {
+   "status": 200,
+   "content_type": "application/json; charset=utf-8",
+   "location": null,
+   "file": "f85a137db594e3c3.gz"
+  },
+  "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/12959/documents?folder_id=16780453": {
+   "status": 200,
+   "content_type": "application/json; charset=utf-8",
+   "location": null,
+   "file": "3c332fe09e7166bf.gz"
+  },
+  "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/12959/documents?folder_id=16780319": {
+   "status": 200,
+   "content_type": "application/json; charset=utf-8",
+   "location": null,
+   "file": "19dd7ea679e0df96.gz"
+  },
+  "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/12959/documents?folder_id=16780281": {
+   "status": 200,
+   "content_type": "application/json; charset=utf-8",
+   "location": null,
+   "file": "08ac38d728ebe713.gz"
+  },
+  "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/12959/documents?folder_id=17299776": {
+   "status": 200,
+   "content_type": "application/json; charset=utf-8",
+   "location": null,
+   "file": "0959a4f9f38afbf3.gz"
+  },
+  "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/12959/documents?folder_id=16779994": {
+   "status": 200,
+   "content_type": "application/json; charset=utf-8",
+   "location": null,
+   "file": "412cae3673fe5144.gz"
+  },
+  "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/12959/documents?folder_id=16779995": {
+   "status": 200,
+   "content_type": "application/json; charset=utf-8",
+   "location": null,
+   "file": "17cb770a55ac85e9.gz"
+  },
+  "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/12959/documents?folder_id=25743304": {
+   "status": 200,
+   "content_type": "application/json; charset=utf-8",
+   "location": null,
+   "file": "1d2eba6ac6ae916f.gz"
+  },
+  "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/12959/documents?folder_id=16780025": {
+   "status": 200,
+   "content_type": "application/json; charset=utf-8",
+   "location": null,
+   "file": "1f7ad8e6cf1ca5c6.gz"
+  },
+  "https://www.beebebadgers.org/documents/state-required-information/policy,-data,-and-informational-documents/school-board-minutes-&-agendas/2025-26-minutes-&-agendas/834490": {
+   "status": 200,
+   "content_type": "text/html;charset=utf-8",
+   "location": null,
+   "file": "99301196fc10dfc0.gz"
+  },
+  "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/2148/documents": {
+   "status": 200,
+   "content_type": "application/json; charset=utf-8",
+   "location": null,
+   "file": "8a79f275fb74e463.gz"
+  },
+  "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/2148/documents?folder_id=21787067": {
+   "status": 200,
+   "content_type": "application/json; charset=utf-8",
+   "location": null,
+   "file": "9ee670a316580e0f.gz"
+  },
+  "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/2148/documents?folder_id=21787068": {
+   "status": 200,
+   "content_type": "application/json; charset=utf-8",
+   "location": null,
+   "file": "814aa478405af773.gz"
+  },
+  "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/2148/documents?folder_id=21787161": {
+   "status": 200,
+   "content_type": "application/json; charset=utf-8",
+   "location": null,
+   "file": "e55a2417ef6f59c1.gz"
+  },
+  "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/2148/documents?folder_id=21787149": {
+   "status": 200,
+   "content_type": "application/json; charset=utf-8",
+   "location": null,
+   "file": "5be64017eb4a7aa2.gz"
+  },
+  "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/2148/documents?folder_id=21787069": {
+   "status": 200,
+   "content_type": "application/json; charset=utf-8",
+   "location": null,
+   "file": "3e2feb519884500e.gz"
+  },
+  "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/2148/documents?folder_id=21787088": {
+   "status": 200,
+   "content_type": "application/json; charset=utf-8",
+   "location": null,
+   "file": "9cd2dfd881c21585.gz"
+  },
+  "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/2148/documents?folder_id=21787088&page_no=2": {
+   "status": 200,
+   "content_type": "application/json; charset=utf-8",
+   "location": null,
+   "file": "802e3b4974244d65.gz"
+  },
+  "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/2148/documents?folder_id=21787085": {
+   "status": 200,
+   "content_type": "application/json; charset=utf-8",
+   "location": null,
+   "file": "39cb84b6e6a4e29d.gz"
+  },
+  "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/2148/documents?folder_id=21787085&page_no=2": {
+   "status": 200,
+   "content_type": "application/json; charset=utf-8",
+   "location": null,
+   "file": "e9aba9e7f2b1275e.gz"
+  },
+  "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/2148/documents?folder_id=28319695": {
+   "status": 200,
+   "content_type": "application/json; charset=utf-8",
+   "location": null,
+   "file": "742b587e519ea130.gz"
+  }
+ }
+}

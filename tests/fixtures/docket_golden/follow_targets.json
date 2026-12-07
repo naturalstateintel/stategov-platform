@@ -1,0 +1,405 @@
+{
+  "_why": "Every body and jurisdiction a device can follow or a push alert can name, with the id and slug it has in production. docket_app.follows stores (kind, target_id) with kind body or item; ids must never change. Regenerated only with the snapshot.",
+  "captured_at": "2026-10-26T23:46:10.874714+00:00",
+  "jurisdictions": [
+    {
+      "id": "352970a7-ce25-4d50-8c02-dea6d510f406",
+      "slug": "armorel-school-district",
+      "level": "schools",
+      "name": "Armorel School District"
+    },
+    {
+      "id": "a8bbc01b-841c-4b45-8bb5-f9a622042b50",
+      "slug": "blytheville-school-district",
+      "level": "schools",
+      "name": "Blytheville School District"
+    },
+    {
+      "id": "0505a1ec-dc06-4c57-9da6-e00dbcce83a9",
+      "slug": "city-of-blytheville",
+      "level": "city",
+      "name": "City of Blytheville"
+    },
+    {
+      "id": "d2cdba4e-441b-4f4a-bf10-4eaf6fa23373",
+      "slug": "city-of-hot-springs",
+      "level": "city",
+      "name": "City of Hot Springs"
+    },
+    {
+      "id": "bb9d7be3-0018-4ba9-928d-c21d56ff43ff",
+      "slug": "city-of-little-rock",
+      "level": "city",
+      "name": "City of Little Rock"
+    },
+    {
+      "id": "dee83db7-709d-4c6d-8750-f1df884d5b0d",
+      "slug": "city-of-osceola",
+      "level": "city",
+      "name": "City of Osceola"
+    },
+    {
+      "id": "b2d37cda-5a46-42e2-9e38-ecb64391b537",
+      "slug": "city-of-russellville",
+      "level": "city",
+      "name": "City of Russellville"
+    },
+    {
+      "id": "60bf65f5-c234-4ed7-b3e4-b96af7a42346",
+      "slug": "cutter-morning-star-school-district",
+      "level": "schools",
+      "name": "Cutter-Morning Star School District"
+    },
+    {
+      "id": "61cbb7f3-16e7-476c-9c62-1b964e0ade7e",
+      "slug": "fountain-lake-school-district",
+      "level": "schools",
+      "name": "Fountain Lake School District"
+    },
+    {
+      "id": "f779db2b-0e18-4c91-b6db-e9a70ae62a66",
+      "slug": "garland-county",
+      "level": "county",
+      "name": "Garland County"
+    },
+    {
+      "id": "9067068d-f49f-4211-a407-71d46b8284ee",
+      "slug": "gosnell-school-district",
+      "level": "schools",
+      "name": "Gosnell School District"
+    },
+    {
+      "id": "91b9e6f5-63c8-4039-80f8-b0210575947c",
+      "slug": "hot-springs-school-district",
+      "level": "schools",
+      "name": "Hot Springs School District"
+    },
+    {
+      "id": "05523a20-010b-46d9-9934-796d1071208b",
+      "slug": "jessieville-school-district",
+      "level": "schools",
+      "name": "Jessieville School District"
+    },
+    {
+      "id": "31cec95e-0436-4183-af9e-ee8e029e7c15",
+      "slug": "lake-hamilton-school-district",
+      "level": "schools",
+      "name": "Lake Hamilton School District"
+    },
+    {
+      "id": "3d8826eb-1cd5-4861-b42a-078fd2013e0d",
+      "slug": "lakeside-school-district",
+      "level": "schools",
+      "name": "Lakeside School District"
+    },
+    {
+      "id": "224004bb-435e-43be-a148-0cff25c7eba9",
+      "slug": "little-rock-school-district",
+      "level": "schools",
+      "name": "Little Rock School District"
+    },
+    {
+      "id": "292f1505-d82b-4e06-b3e7-eaee226bb73c",
+      "slug": "manila-school-district",
+      "level": "schools",
+      "name": "Manila School District"
+    },
+    {
+      "id": "e1553b6a-ff93-4380-b706-6879485df573",
+      "slug": "mississippi-county",
+      "level": "county",
+      "name": "Mississippi County"
+    },
+    {
+      "id": "071b1357-c15a-4872-9762-00964a7f777a",
+      "slug": "mountain-pine-school-district",
+      "level": "schools",
+      "name": "Mountain Pine School District"
+    },
+    {
+      "id": "cadc7e63-4d92-438e-be2e-2a13bb9b57ae",
+      "slug": "osceola-school-district",
+      "level": "schools",
+      "name": "Osceola School District"
+    },
+    {
+      "id": "0ea8c7a5-0d30-4a9d-9fc1-41203db06e3d",
+      "slug": "pope-county",
+      "level": "county",
+      "name": "Pope County"
+    },
+    {
+      "id": "4dd9b6ee-49bd-44fd-b330-f767107ca022",
+      "slug": "pulaski-county",
+      "level": "county",
+      "name": "Pulaski County"
+    },
+    {
+      "id": "732e236e-9cc9-4b72-92ad-09d446d76268",
+      "slug": "pulaski-county-special-school-district",
+      "level": "schools",
+      "name": "Pulaski County Special School District"
+    },
+    {
+      "id": "ff56c21c-5810-4295-b7c1-5b761c8c23f7",
+      "slug": "rivercrest-school-district",
+      "level": "schools",
+      "name": "Rivercrest School District"
+    },
+    {
+      "id": "50139268-317e-4b75-a05d-3f765d53274e",
+      "slug": "russellville-school-district",
+      "level": "schools",
+      "name": "Russellville School District"
+    },
+    {
+      "id": "ea8325e2-6f05-431f-9ee9-5b3fc828a283",
+      "slug": "state-of-arkansas",
+      "level": "state",
+      "name": "State of Arkansas"
+    }
+  ],
+  "bodies": [
+    {
+      "id": "d988a2fc-b69d-4fc1-9565-38d465e44ea0",
+      "slug": "ar-house",
+      "jurisdiction_slug": "state-of-arkansas",
+      "level": "state",
+      "kind": "state_house",
+      "name": "Arkansas House of Representatives"
+    },
+    {
+      "id": "0c6b3d71-3eca-48fb-bf52-5246f0ee2fce",
+      "slug": "armorel-school-board",
+      "jurisdiction_slug": "armorel-school-district",
+      "level": "schools",
+      "kind": "school_board",
+      "name": "Armorel School District Board of Education"
+    },
+    {
+      "id": "cd9dc1f3-4664-47d6-ac78-3c1e5b3432a7",
+      "slug": "ar-senate",
+      "jurisdiction_slug": "state-of-arkansas",
+      "level": "state",
+      "kind": "state_senate",
+      "name": "Arkansas Senate"
+    },
+    {
+      "id": "3a551803-0c4c-43ee-92d4-cc1813b9ff13",
+      "slug": "blytheville-city-council",
+      "jurisdiction_slug": "city-of-blytheville",
+      "level": "city",
+      "kind": "city_council",
+      "name": "Blytheville City Council"
+    },
+    {
+      "id": "b95f2a92-806a-424e-8e48-612fa8e3b113",
+      "slug": "blytheville-school-board",
+      "jurisdiction_slug": "blytheville-school-district",
+      "level": "schools",
+      "kind": "school_board",
+      "name": "Blytheville School District Board of Education"
+    },
+    {
+      "id": "64573c5c-de7b-42b5-a240-7d189816c22b",
+      "slug": "cutter-morning-star-school-board",
+      "jurisdiction_slug": "cutter-morning-star-school-district",
+      "level": "schools",
+      "kind": "school_board",
+      "name": "Cutter-Morning Star School District Board of Education"
+    },
+    {
+      "id": "93e80b03-1bd8-480f-aba6-db532186ee46",
+      "slug": "fountain-lake-school-board",
+      "jurisdiction_slug": "fountain-lake-school-district",
+      "level": "schools",
+      "kind": "school_board",
+      "name": "Fountain Lake School District Board of Education"
+    },
+    {
+      "id": "a2c12db3-95e2-4179-8f8c-211cea3a37be",
+      "slug": "garland-quorum-court",
+      "jurisdiction_slug": "garland-county",
+      "level": "county",
+      "kind": "quorum_court",
+      "name": "Garland County Quorum Court"
+    },
+    {
+      "id": "26099f49-ea67-4598-bf39-c7bcb0569867",
+      "slug": "gosnell-school-board",
+      "jurisdiction_slug": "gosnell-school-district",
+      "level": "schools",
+      "kind": "school_board",
+      "name": "Gosnell School District Board of Education"
+    },
+    {
+      "id": "03d917e2-4115-4584-a5e0-1967b1296bb3",
+      "slug": "hot-springs-board",
+      "jurisdiction_slug": "city-of-hot-springs",
+      "level": "city",
+      "kind": "city_council",
+      "name": "Hot Springs Board of Directors"
+    },
+    {
+      "id": "42a99187-8161-4586-94fd-33877dd2fb8f",
+      "slug": "hot-springs-planning-commission",
+      "jurisdiction_slug": "city-of-hot-springs",
+      "level": "city",
+      "kind": "planning_commission",
+      "name": "Hot Springs Planning Commission"
+    },
+    {
+      "id": "5007e773-08fb-4273-8b34-9c2aabee94fe",
+      "slug": "hssd-school-board",
+      "jurisdiction_slug": "hot-springs-school-district",
+      "level": "schools",
+      "kind": "school_board",
+      "name": "Hot Springs School District Board of Education"
+    },
+    {
+      "id": "523ca877-95df-40c1-b06f-356cdfc19f4f",
+      "slug": "jessieville-school-board",
+      "jurisdiction_slug": "jessieville-school-district",
+      "level": "schools",
+      "kind": "school_board",
+      "name": "Jessieville School District Board of Education"
+    },
+    {
+      "id": "991c8b52-7714-4b28-8e12-7f1a3aa9d552",
+      "slug": "lake-hamilton-school-board",
+      "jurisdiction_slug": "lake-hamilton-school-district",
+      "level": "schools",
+      "kind": "school_board",
+      "name": "Lake Hamilton School District Board of Education"
+    },
+    {
+      "id": "33277224-1451-412b-a523-dc24a5668ad3",
+      "slug": "lakeside-school-board",
+      "jurisdiction_slug": "lakeside-school-district",
+      "level": "schools",
+      "kind": "school_board",
+      "name": "Lakeside School District Board of Education"
+    },
+    {
+      "id": "9a55e189-a6c9-4bd3-91e4-647803ef22a9",
+      "slug": "little-rock-board",
+      "jurisdiction_slug": "city-of-little-rock",
+      "level": "city",
+      "kind": "city_council",
+      "name": "Little Rock Board of Directors"
+    },
+    {
+      "id": "22e199f0-47f1-47ad-a9cd-70eadfbc7660",
+      "slug": "lrsd-school-board",
+      "jurisdiction_slug": "little-rock-school-district",
+      "level": "schools",
+      "kind": "school_board",
+      "name": "Little Rock School District Board of Directors"
+    },
+    {
+      "id": "493970d0-97bd-44c8-a3cd-159aba438d38",
+      "slug": "manila-school-board",
+      "jurisdiction_slug": "manila-school-district",
+      "level": "schools",
+      "kind": "school_board",
+      "name": "Manila School District Board of Education"
+    },
+    {
+      "id": "25eec38a-6e71-4b79-9104-d1b8cfa57c0f",
+      "slug": "mississippi-quorum-court",
+      "jurisdiction_slug": "mississippi-county",
+      "level": "county",
+      "kind": "quorum_court",
+      "name": "Mississippi County Quorum Court"
+    },
+    {
+      "id": "84abbd42-94c1-4db4-94c2-4aa341480e4c",
+      "slug": "mountain-pine-school-board",
+      "jurisdiction_slug": "mountain-pine-school-district",
+      "level": "schools",
+      "kind": "school_board",
+      "name": "Mountain Pine School District Board of Education"
+    },
+    {
+      "id": "846f09db-8234-4798-8349-47fc47a51802",
+      "slug": "osceola-city-council",
+      "jurisdiction_slug": "city-of-osceola",
+      "level": "city",
+      "kind": "city_council",
+      "name": "Osceola City Council"
+    },
+    {
+      "id": "ce1d24ba-2a8b-4630-bfc4-ede8dfc0406d",
+      "slug": "osceola-school-board",
+      "jurisdiction_slug": "osceola-school-district",
+      "level": "schools",
+      "kind": "school_board",
+      "name": "Osceola School District Board of Education"
+    },
+    {
+      "id": "ba23b5f6-44e8-4a6d-9af5-af70d96b6d0b",
+      "slug": "pcssd-school-board",
+      "jurisdiction_slug": "pulaski-county-special-school-district",
+      "level": "schools",
+      "kind": "school_board",
+      "name": "Pulaski County Special School District Board of Education"
+    },
+    {
+      "id": "9c7bb518-fb77-4966-8686-0199c4225b69",
+      "slug": "pope-quorum-court",
+      "jurisdiction_slug": "pope-county",
+      "level": "county",
+      "kind": "quorum_court",
+      "name": "Pope County Quorum Court"
+    },
+    {
+      "id": "6be213ff-3b2e-40bd-be08-86613762e71e",
+      "slug": "pulaski-quorum-court",
+      "jurisdiction_slug": "pulaski-county",
+      "level": "county",
+      "kind": "quorum_court",
+      "name": "Pulaski County Quorum Court"
+    },
+    {
+      "id": "4b8eeda7-bfd1-4628-b5b5-e233fee8bf3d",
+      "slug": "rivercrest-school-board",
+      "jurisdiction_slug": "rivercrest-school-district",
+      "level": "schools",
+      "kind": "school_board",
+      "name": "Rivercrest School District Board of Education"
+    },
+    {
+      "id": "1bde76a1-c5f6-4060-b2de-84344266f3a3",
+      "slug": "rsd-school-board",
+      "jurisdiction_slug": "russellville-school-district",
+      "level": "schools",
+      "kind": "school_board",
+      "name": "Russellville School District Board of Education"
+    },
+    {
+      "id": "52766f7a-ccf0-4604-b207-b953e22c0208",
+      "slug": "russellville-city-corporation",
+      "jurisdiction_slug": "city-of-russellville",
+      "level": "city",
+      "kind": "utility_board",
+      "name": "City Corporation Board of Directors"
+    },
+    {
+      "id": "348d9b2f-8483-4d97-9a1e-d46f2c83a8f9",
+      "slug": "russellville-city-council",
+      "jurisdiction_slug": "city-of-russellville",
+      "level": "city",
+      "kind": "city_council",
+      "name": "Russellville City Council"
+    },
+    {
+      "id": "5c44d64a-b1ab-4a36-b910-4b75d384ea02",
+      "slug": "russellville-planning-commission",
+      "jurisdiction_slug": "city-of-russellville",
+      "level": "city",
+      "kind": "planning_commission",
+      "name": "Russellville Planning Commission"
+    }
+  ],
+  "agenda_items": 6820
+}

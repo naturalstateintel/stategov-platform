@@ -1,0 +1,231 @@
+# Union County: the registry for The Square.
+# Schema: src/legtrack_platform/docket/registry/schema.py
+# Guide:  docs/docket-registry-yaml.md
+#
+# School districts only, written 2026-10-27 by statewide WS7 (plan section
+# 10, item 6). Each district here is one the geography spine
+# (docket/geo_spine_data, governments.csv.gz) puts in this county, and each
+# entry is disabled, so nothing here is served yet. The county, its cities
+# and towns come with WS8. Sources and coverage states follow the WS8a rules
+# (benton.yaml's header): platforms and URLs come only from the lane 03 and
+# lane 04 research and their stored survey files, nothing was fetched to
+# write this file, and a board with no researched records location stays
+# coverage_state unknown with no sources. School boards are tier A.
+
+schema_version: 1
+scope: county
+county:
+  name: Union County
+  fips: '05139'
+places: []
+jurisdictions:
+- slug: el-dorado-school-district
+  level: schools
+  kind: school_district
+  name: El Dorado School District
+  geoid: '0505680'
+  boundary_layer: school_district
+  spine_id: '3f5ce002-5804-560d-b918-d7ff8b9c1a9b'
+  enabled: false
+- slug: smackover-norphlet-school-district
+  level: schools
+  kind: school_district
+  name: Smackover-Norphlet School District
+  geoid: '0512510'
+  boundary_layer: school_district
+  spine_id: '59efb524-b9ab-52b6-be64-660e9595288d'
+  enabled: false
+- slug: junction-city-school-district
+  level: schools
+  kind: school_district
+  name: Junction City School District
+  geoid: '0508340'
+  boundary_layer: school_district
+  spine_id: 'dbf2b3b4-07ea-593b-a281-bed2776cfc45'
+  enabled: false
+- slug: parkers-chapel-school-district
+  level: schools
+  kind: school_district
+  name: Parkers Chapel School District
+  geoid: '0511220'
+  boundary_layer: school_district
+  spine_id: 'b7e0215c-6534-5186-bf67-b812e0f2bffd'
+  enabled: false
+- slug: strong-school-district
+  level: schools
+  kind: school_district
+  name: Strong School District
+  geoid: '0512930'
+  boundary_layer: school_district
+  spine_id: '452fa009-f1dc-5b27-b1f1-3660449a66df'
+  enabled: false
+bodies:
+# Evidence: lane 03 Apptegy sitemap pass (~/square-survey/apptegy_out_k.json on Office): board
+# agenda or minutes folder in the sitemap (1 found); lane 04 site census (district_sites.csv):
+# the district site runs on Apptegy.
+- slug: el-dorado-school-board
+  jurisdiction: el-dorado-school-district
+  level: schools
+  kind: school_board
+  name: El Dorado School District Board of Directors
+  short_name: School Board
+  website_url: null
+  video_channel_url: null
+  seat_layer: school_zone
+  seat_key: '05680'
+  enabled: false
+  tier: A
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources:
+  - key: thrillshare
+    roles: [agenda, minutes]
+    platform: apptegy
+    adapter: thrillshare
+    url: https://eldoradoar.sites.thrillshare.com/documents/state-required-information/board-meeting-minutes/10436
+    collector: null
+    enabled: false
+# Evidence: lane 03 school survey (~/square-survey/schools_out_class.json on Office): board page
+# with 5 PDFs and 0 minutes links; lane 04 site census (district_sites.csv): the district site
+# runs on SmartSites (ParentSquare).
+# Board pages checked on 2026-10-27 (the sitemap, https://www.smackover.net/sitemap.xml, then
+# one polite fetch from docket-ingester): /261607_2 holds only the schedule and two policies.
+# State Required Information (the url below) links the board meeting minutes, one Google Drive
+# folder per school year, plus the meeting dates; no adapter reads Drive folders. Its own
+# PDFs named minutes are personnel policy committee minutes, not the board's. No board
+# agendas were found.
+- slug: smackover-school-board
+  jurisdiction: smackover-norphlet-school-district
+  level: schools
+  kind: school_board
+  name: Smackover-Norphlet School District Board of Directors
+  short_name: School Board
+  website_url: null
+  video_channel_url: null
+  seat_layer: school_zone
+  seat_key: '12510'
+  enabled: false
+  tier: A
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources:
+  - key: board_page
+    roles: [agenda, minutes]
+    platform: smartsites
+    adapter: smartsites
+    url: https://www.smackover.net/state-required-information-2
+    collector: null
+    enabled: false
+# Evidence: lane 03 Apptegy sitemap pass (~/square-survey/apptegy_out_k.json on Office): board
+# agenda or minutes folder in the sitemap (11 found); lane 04 site census (district_sites.csv):
+# the district site runs on Apptegy.
+- slug: junction-city-school-board
+  jurisdiction: junction-city-school-district
+  level: schools
+  kind: school_board
+  name: Junction City School District Board of Directors
+  short_name: School Board
+  website_url: null
+  video_channel_url: null
+  seat_layer: school_zone
+  seat_key: '08340'
+  enabled: false
+  tier: A
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources:
+  - key: thrillshare
+    roles: [agenda, minutes]
+    platform: apptegy
+    adapter: thrillshare
+    url: https://www.junctioncity.k12.ar.us/documents/necc/board-meeting-agendas/771652
+    collector: null
+    enabled: false
+# Evidence: lane 03 Apptegy sitemap pass (~/square-survey/apptegy_out_k.json on Office): board
+# agenda or minutes folder in the sitemap (6 found); lane 04 site census (district_sites.csv):
+# the district site runs on Apptegy.
+- slug: parkers-chapel-school-board
+  jurisdiction: parkers-chapel-school-district
+  level: schools
+  kind: school_board
+  name: Parkers Chapel School District Board of Directors
+  short_name: School Board
+  website_url: null
+  video_channel_url: null
+  enabled: false
+  tier: A
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources:
+  - key: thrillshare
+    roles: [agenda, minutes]
+    platform: apptegy
+    adapter: thrillshare
+    url: https://www.parkerschapelschool.com/documents/state-required-information/2025-2026/school-board-/minutes-of-regular-&-special-meetings-of-the-school-board/835107
+    collector: null
+    enabled: false
+# Evidence: lane 03 school survey (~/square-survey/schools_out_class.json on Office): board page
+# with 1 PDFs and 18 minutes links; lane 04 site census (district_sites.csv): the district site
+# runs on SmartSites (ParentSquare).
+- slug: strong-huttig-school-board
+  jurisdiction: strong-school-district
+  level: schools
+  kind: school_board
+  name: Strong School District Board of Directors
+  short_name: School Board
+  website_url: null
+  video_channel_url: null
+  seat_layer: school_zone
+  seat_key: '12930'
+  enabled: false
+  tier: A
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources:
+  - key: board_page
+    roles: [agenda, minutes]
+    platform: smartsites
+    adapter: smartsites
+    url: https://strong.k12.ar.us/minutes-of-regular-and-special-scho
+    collector: null
+    enabled: false

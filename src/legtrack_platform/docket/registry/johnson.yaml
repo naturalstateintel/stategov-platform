@@ -1,0 +1,142 @@
+# Johnson County: the registry for The Square.
+# Schema: src/legtrack_platform/docket/registry/schema.py
+# Guide:  docs/docket-registry-yaml.md
+#
+# School districts only, written 2026-10-27 by statewide WS7 (plan section
+# 10, item 6). Each district here is one the geography spine
+# (docket/geo_spine_data, governments.csv.gz) puts in this county, and each
+# entry is disabled, so nothing here is served yet. The county, its cities
+# and towns come with WS8. Sources and coverage states follow the WS8a rules
+# (benton.yaml's header): platforms and URLs come only from the lane 03 and
+# lane 04 research and their stored survey files, nothing was fetched to
+# write this file, and a board with no researched records location stays
+# coverage_state unknown with no sources. School boards are tier A.
+
+schema_version: 1
+scope: county
+county:
+  name: Johnson County
+  fips: '05071'
+places: []
+jurisdictions:
+- slug: clarksville-school-district
+  level: schools
+  kind: school_district
+  name: Clarksville School District
+  geoid: '0504380'
+  boundary_layer: school_district
+  spine_id: '6ee2d0d2-43f4-56e5-9523-ef0b9d96d373'
+  enabled: false
+- slug: lamar-school-district
+  level: schools
+  kind: school_district
+  name: Lamar School District
+  geoid: '0508700'
+  boundary_layer: school_district
+  spine_id: '0c76fbdd-64b6-5886-8a71-eded7a5e9220'
+  enabled: false
+- slug: westside-school-district
+  level: schools
+  kind: school_district
+  name: Westside School District
+  geoid: '0514020'
+  boundary_layer: school_district
+  spine_id: '2fc6a018-d1a7-53a9-9154-21b4b44c7968'
+  enabled: false
+bodies:
+# Evidence: lane 03 Apptegy sitemap pass (~/square-survey/apptegy_out_k.json on Office): board
+# agenda or minutes folder in the sitemap (9 found); lane 04 site census (district_sites.csv):
+# the district site runs on Apptegy.
+- slug: clarksville-school-board
+  jurisdiction: clarksville-school-district
+  level: schools
+  kind: school_board
+  name: Clarksville School District Board of Directors
+  short_name: School Board
+  website_url: null
+  video_channel_url: null
+  seat_layer: school_zone
+  seat_key: '04380'
+  enabled: false
+  tier: A
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources:
+  - key: thrillshare
+    roles: [agenda, minutes]
+    platform: apptegy
+    adapter: thrillshare
+    url: https://www.csdar.org/documents/state-required-information/policy,-data-and-informational-documents/minutes-of-regular-and-special-meetings-of-the-school-board/2025/764310
+    collector: null
+    enabled: false
+# Evidence: lane 04 (04-school-districts.md; ~/square-research/04-school on Office) and lane 03
+# school survey (~/square-survey/schools_out_class.json on Office): no board records location
+# found; lane 04 site census (district_sites.csv): the district site runs on SmartSites
+# (ParentSquare).
+# Fill pass 2026-10-28 (polite reads from docket-ingester; ~/square-survey/ws7/fill_out on
+# Office): still unknown: the board pages read list no agenda or minutes files
+# (https://www.lamarwarriors.org/school-board).
+- slug: lamar-school-board
+  jurisdiction: lamar-school-district
+  level: schools
+  kind: school_board
+  name: Lamar School District Board of Directors
+  short_name: School Board
+  website_url: null
+  video_channel_url: null
+  seat_layer: school_zone
+  seat_key: '08700'
+  enabled: false
+  tier: A
+  records_mode: null
+  coverage_state: unknown
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources: []
+# Evidence: lane 03 Apptegy sitemap pass (~/square-survey/apptegy_out_k.json on Office): board
+# agenda or minutes folder in the sitemap (6 found); lane 04 site census (district_sites.csv):
+# the district site runs on Apptegy.
+- slug: westside-school-board
+  jurisdiction: westside-school-district
+  level: schools
+  kind: school_board
+  name: Westside School District Board of Directors
+  short_name: School Board
+  website_url: null
+  video_channel_url: null
+  seat_layer: school_zone
+  seat_key: '14020'
+  enabled: false
+  tier: A
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources:
+  - key: thrillshare
+    roles: [agenda, minutes]
+    platform: apptegy
+    adapter: thrillshare
+    url: https://www.westsiderebels.net/documents/district/school-board/board-agenda/173006
+    collector: null
+    enabled: false

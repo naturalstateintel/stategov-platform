@@ -1,0 +1,148 @@
+# Montgomery County: the registry for The Square.
+# Schema: src/legtrack_platform/docket/registry/schema.py
+# Guide:  docs/docket-registry-yaml.md
+#
+# School districts only, written 2026-10-27 by statewide WS7 (plan section
+# 10, item 6). Each district here is one the geography spine
+# (docket/geo_spine_data, governments.csv.gz) puts in this county, and each
+# entry is disabled, so nothing here is served yet. The county, its cities
+# and towns come with WS8. Sources and coverage states follow the WS8a rules
+# (benton.yaml's header): platforms and URLs come only from the lane 03 and
+# lane 04 research and their stored survey files, nothing was fetched to
+# write this file, and a board with no researched records location stays
+# coverage_state unknown with no sources. School boards are tier A.
+
+schema_version: 1
+scope: county
+county:
+  name: Montgomery County
+  fips: '05097'
+places: []
+jurisdictions:
+- slug: ouachita-river-school-district
+  level: schools
+  kind: school_district
+  name: Ouachita River School District
+  geoid: '0500073'
+  boundary_layer: school_district
+  spine_id: '779ecbc5-761b-5040-b25c-c0d93d8a5b7d'
+  enabled: false
+- slug: mount-ida-school-district
+  level: schools
+  kind: school_district
+  name: Mount Ida School District
+  geoid: '0509990'
+  boundary_layer: school_district
+  spine_id: '3ee926f0-8e87-5e6c-b6bf-03f140a64ce1'
+  enabled: false
+- slug: caddo-hills-school-district
+  level: schools
+  kind: school_district
+  name: Caddo Hills School District
+  geoid: '0503770'
+  boundary_layer: school_district
+  spine_id: 'd59e770c-3dcb-5c7c-97d6-bd01c81d05b0'
+  enabled: false
+bodies:
+# Evidence: lane 04 (04-school-districts.md; ~/square-research/04-school on Office) and lane 03
+# school survey (~/square-survey/schools_out_class.json on Office): no board records location
+# found (home page status 406); lane 04 site census (district_sites.csv): the district site runs
+# on Apptegy.
+# Fill pass 2026-10-28 (polite reads from docket-ingester; ~/square-survey/ws7/fill_out on
+# Office): the adapter listed 16 agendas and 16 minutes.
+- slug: ouachita-river-school-board
+  jurisdiction: ouachita-river-school-district
+  level: schools
+  kind: school_board
+  name: Ouachita River School District Board of Directors
+  short_name: School Board
+  website_url: null
+  video_channel_url: null
+  seat_layer: school_zone
+  seat_key: '00073'
+  enabled: false
+  tier: A
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources:
+  - key: thrillshare
+    roles: [agenda, minutes]
+    platform: apptegy
+    adapter: thrillshare
+    url: https://www.ouachitariversd.org/
+    config:
+      section: 60205
+      agenda_folders: [24991208]
+      minutes_folders: [24991179]
+    collector: null
+    enabled: false
+# Evidence: lane 03 school survey (~/square-survey/schools_out_class.json on Office): board page
+# with 163 PDFs and 96 minutes links; lane 04 site census (district_sites.csv): the district
+# site runs on SmartSites (ParentSquare).
+- slug: mount-ida-school-board
+  jurisdiction: mount-ida-school-district
+  level: schools
+  kind: school_board
+  name: Mount Ida School District Board of Directors
+  short_name: School Board
+  website_url: null
+  video_channel_url: null
+  seat_layer: school_zone
+  seat_key: '09990'
+  enabled: false
+  tier: A
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources:
+  - key: board_page
+    roles: [agenda, minutes]
+    platform: smartsites
+    adapter: smartsites
+    url: https://www.mountidaschools.com/school-board-information
+    collector: null
+    enabled: false
+# Evidence: lane 04 (04-school-districts.md; ~/square-research/04-school on Office) and lane 03
+# school survey (~/square-survey/schools_out_class.json on Office): no board records location
+# found; lane 04 site census (district_sites.csv): the district site runs on SmartSites
+# (ParentSquare).
+# Fill pass 2026-10-28 (polite reads from docket-ingester; ~/square-survey/ws7/fill_out on
+# Office): still unknown: the home page links no board page.
+- slug: caddo-hills-school-board
+  jurisdiction: caddo-hills-school-district
+  level: schools
+  kind: school_board
+  name: Caddo Hills School District Board of Directors
+  short_name: School Board
+  website_url: null
+  video_channel_url: null
+  seat_layer: school_zone
+  seat_key: '03770'
+  enabled: false
+  tier: A
+  records_mode: null
+  coverage_state: unknown
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources: []

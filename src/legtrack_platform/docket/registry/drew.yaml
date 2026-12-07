@@ -1,0 +1,141 @@
+# Drew County: the registry for The Square.
+# Schema: src/legtrack_platform/docket/registry/schema.py
+# Guide:  docs/docket-registry-yaml.md
+#
+# School districts only, written 2026-10-27 by statewide WS7 (plan section
+# 10, item 6). Each district here is one the geography spine
+# (docket/geo_spine_data, governments.csv.gz) puts in this county, and each
+# entry is disabled, so nothing here is served yet. The county, its cities
+# and towns come with WS8. Sources and coverage states follow the WS8a rules
+# (benton.yaml's header): platforms and URLs come only from the lane 03 and
+# lane 04 research and their stored survey files, nothing was fetched to
+# write this file, and a board with no researched records location stays
+# coverage_state unknown with no sources. School boards are tier A.
+
+schema_version: 1
+scope: county
+county:
+  name: Drew County
+  fips: '05043'
+places: []
+jurisdictions:
+- slug: monticello-school-district
+  level: schools
+  kind: school_district
+  name: Monticello School District
+  geoid: '0509840'
+  boundary_layer: school_district
+  spine_id: '51edd9a1-fa87-5a03-9b09-3ed8878cc775'
+  enabled: false
+- slug: drew-central-school-district
+  level: schools
+  kind: school_district
+  name: Drew Central School District
+  geoid: '0505470'
+  boundary_layer: school_district
+  spine_id: 'c062cbc7-48fe-5f99-935a-12747340600a'
+  enabled: false
+- slug: dermott-school-district
+  level: schools
+  kind: school_district
+  name: Dermott School District
+  geoid: '0505170'
+  boundary_layer: school_district
+  spine_id: 'e651b2a8-1b9b-5885-be0a-81de508d2d00'
+  enabled: false
+bodies:
+# Evidence: lane 04 (04-school-districts.md; ~/square-research/04-school on Office) and lane 03
+# school survey (~/square-survey/schools_out_class.json on Office): no board records location
+# found; lane 04 site census (district_sites.csv): the district site runs on Apptegy.
+# Fill pass 2026-10-28 (polite reads from docket-ingester; ~/square-survey/ws7/fill_out on
+# Office): still unknown: no board agenda or minutes folder found in the first 10 Thrillshare
+# listings (section 506144).
+- slug: monticello-school-board
+  jurisdiction: monticello-school-district
+  level: schools
+  kind: school_board
+  name: Monticello School District Board of Directors
+  short_name: School Board
+  website_url: null
+  video_channel_url: null
+  seat_layer: school_zone
+  seat_key: '09840'
+  enabled: false
+  tier: A
+  records_mode: null
+  coverage_state: unknown
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources: []
+# Evidence: lane 03 Apptegy sitemap pass (~/square-survey/apptegy_out_k.json on Office): board
+# agenda or minutes folder in the sitemap (9 found); lane 04 site census (district_sites.csv):
+# the district site runs on Apptegy.
+- slug: drew-central-school-board
+  jurisdiction: drew-central-school-district
+  level: schools
+  kind: school_board
+  name: Drew Central School District Board of Directors
+  short_name: School Board
+  website_url: null
+  video_channel_url: null
+  seat_layer: school_zone
+  seat_key: '05470'
+  enabled: false
+  tier: A
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources:
+  - key: thrillshare
+    roles: [agenda, minutes]
+    platform: apptegy
+    adapter: thrillshare
+    url: https://www.drewcentral.org/documents/state-required-information/school-board-agenda/838082
+    collector: null
+    enabled: false
+# Evidence: lane 03 Apptegy sitemap pass (~/square-survey/apptegy_out_k.json on Office): board
+# agenda or minutes folder in the sitemap (8 found); lane 04 site census (district_sites.csv):
+# the district site runs on Apptegy.
+- slug: dermott-school-board
+  jurisdiction: dermott-school-district
+  level: schools
+  kind: school_board
+  name: Dermott School District Board of Directors
+  short_name: School Board
+  website_url: null
+  video_channel_url: null
+  seat_layer: school_zone
+  seat_key: '05170'
+  enabled: false
+  tier: A
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources:
+  - key: thrillshare
+    roles: [agenda, minutes]
+    platform: apptegy
+    adapter: thrillshare
+    url: https://www.dermott.k12.ar.us/documents/district/state---required-information/school-board-information/agenda/852023
+    collector: null
+    enabled: false

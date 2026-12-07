@@ -1,0 +1,630 @@
+# Pulaski County: the registry for The Square.
+# Schema: src/legtrack_platform/docket/registry/schema.py
+# Guide:  docs/docket-registry-yaml.md
+#
+# Moved from the hand-coded registry.py on 2026-10-26 (statewide WS2). Every
+# value that file had is copied as it was; legacy_order pins its order. New
+# fields: kind and census_class (Census TIGER 2026), tier, records_mode and
+# coverage_state (plan 1.2, 2.2, 3.4), cadence (the schedule as the body's
+# own page states it), custodian (records-fed bodies), and sources (the URLs
+# and ids the collectors read today; enabled: false until the WS4 scheduler).
+
+schema_version: 1
+scope: county
+county:
+  name: Pulaski County
+  fips: '05119'
+legacy_order: 4
+places:
+- zip: '72201'
+  name: Little Rock
+  enabled: true
+- zip: '72202'
+  name: Little Rock
+  enabled: true
+- zip: '72204'
+  name: Little Rock
+  enabled: true
+- zip: '72205'
+  name: Little Rock
+  enabled: true
+- zip: '72207'
+  name: Little Rock
+  enabled: true
+- zip: '72209'
+  name: Little Rock
+  enabled: true
+- zip: '72211'
+  name: Little Rock
+  enabled: true
+- zip: '72212'
+  name: Little Rock
+  enabled: true
+- zip: '72227'
+  name: Little Rock
+  enabled: true
+jurisdictions:
+- slug: city-of-little-rock
+  level: city
+  kind: city
+  name: City of Little Rock
+  geoid: '0541000'
+  boundary_layer: city
+  census_class: C1
+  census_class_source: Census TIGER/Line 2026 place file (tl_2026_05_place), CLASSFP
+  enabled: true
+- slug: pulaski-county
+  level: county
+  kind: county
+  name: Pulaski County
+  geoid: '05119'
+  boundary_layer: county
+  census_class: H1
+  census_class_source: Census TIGER/Line 2026 county file (tl_2026_us_county), CLASSFP
+  enabled: true
+- slug: little-rock-school-district
+  level: schools
+  kind: school_district
+  name: Little Rock School District
+  geoid: '0509000'
+  boundary_layer: school_district
+  spine_id: '19c1e5f3-8648-53e7-b4e2-fbf81ea4fa5f'
+  enabled: true
+- slug: pulaski-county-special-school-district
+  level: schools
+  kind: school_district
+  name: Pulaski County Special School District
+  geoid: '0511850'
+  boundary_layer: school_district
+  spine_id: '549dcf1d-81b9-5b87-b094-573d1889cdf9'
+  enabled: true
+# --- Added 2026-10-26 by statewide WS8a (big-eight stubs). Disabled; nothing
+# --- below is served. Evidence rules are as in benton.yaml's header.
+# Already registered, so not repeated: Pulaski County (05119, in pulaski.yaml); City of Little
+# Rock (0541000, in pulaski.yaml); Little Rock School District (0509000, in pulaski.yaml);
+# Pulaski County Special School District (0511850, in pulaski.yaml).
+- slug: city-of-north-little-rock
+  level: city
+  kind: city
+  name: City of North Little Rock
+  geoid: '0550450'
+  boundary_layer: city
+  census_class: C1
+  census_class_source: Census TIGER/Line 2026 place file (tl_2026_05_place), CLASSFP
+  enabled: false
+- slug: city-of-sherwood
+  level: city
+  kind: city
+  name: City of Sherwood
+  geoid: '0563800'
+  boundary_layer: city
+  census_class: C1
+  census_class_source: Census TIGER/Line 2026 place file (tl_2026_05_place), CLASSFP
+  enabled: false
+- slug: city-of-jacksonville
+  level: city
+  kind: city
+  name: City of Jacksonville
+  geoid: '0534750'
+  boundary_layer: city
+  census_class: C1
+  census_class_source: Census TIGER/Line 2026 place file (tl_2026_05_place), CLASSFP
+  enabled: false
+- slug: city-of-maumelle
+  level: city
+  kind: city
+  name: City of Maumelle
+  geoid: '0544600'
+  boundary_layer: city
+  census_class: C1
+  census_class_source: Census TIGER/Line 2026 place file (tl_2026_05_place), CLASSFP
+  enabled: false
+- slug: city-of-wrightsville
+  level: city
+  kind: city
+  name: City of Wrightsville
+  geoid: '0576970'
+  boundary_layer: city
+  census_class: C1
+  census_class_source: Census TIGER/Line 2026 place file (tl_2026_05_place), CLASSFP
+  enabled: false
+- slug: city-of-cammack-village
+  level: city
+  kind: city
+  name: City of Cammack Village
+  geoid: '0510780'
+  boundary_layer: city
+  census_class: C1
+  census_class_source: Census TIGER/Line 2026 place file (tl_2026_05_place), CLASSFP
+  enabled: false
+- slug: north-little-rock-school-district
+  level: schools
+  kind: school_district
+  name: North Little Rock School District
+  geoid: '0510680'
+  boundary_layer: school_district
+  spine_id: '5a69c0ec-7659-5a33-8a72-fbfba002ca41'
+  enabled: false
+- slug: jacksonville-north-pulaski-school-district
+  level: schools
+  kind: school_district
+  name: Jacksonville North Pulaski School District
+  geoid: '0500419'
+  boundary_layer: school_district
+  spine_id: '42765c8e-b0fb-5f21-8f30-9d190fba20d6'
+  enabled: false
+bodies:
+- slug: lrsd-school-board
+  legacy_order: 10
+  jurisdiction: little-rock-school-district
+  level: schools
+  kind: school_board
+  name: Little Rock School District Board of Directors
+  short_name: Little Rock School Board
+  website_url: https://lrsd.community.diligentoneplatform.com
+  video_channel_url: null
+  seat_layer: school_zone
+  seat_key: '09000'
+  enabled: true
+  tier: A
+  records_mode: online
+  coverage_state: live
+  coverage:
+    agendas: true
+    minutes: true
+    named_votes: true
+    video: false
+    note: >-
+      Agendas and minutes come from the district's Diligent Community portal, from 2025 on.
+      Minutes are posted after the board approves them. Closed personnel hearings are left
+      out. Zones come from the board's member page; some members are listed without one, and
+      one is listed as Zone 8, which is not on the state's 7-zone map. A few 2025 minutes
+      are only a PDF, and some say a motion carried without the count.
+    votes_note: >-
+      The minutes name who moved and seconded each motion and list each member's vote (for,
+      against, absent). A member who recused is counted as abstaining.
+  cadence: null
+  custodian: null
+  sources:
+  - key: diligent
+    roles: [agenda, minutes, votes]
+    platform: diligent
+    adapter: diligent
+    url: https://lrsd.community.diligentoneplatform.com
+    config:
+      skip_types: [Personnel Hearing]
+      zones: 7
+    collector: lrsd
+    enabled: false
+  - key: roster
+    roles: [roster]
+    platform: diligent
+    adapter: null
+    url: https://lrsd.community.diligentoneplatform.com/portal/members.aspx?id=24
+    collector: lrsd
+    enabled: false
+- slug: little-rock-board
+  legacy_order: 18
+  jurisdiction: city-of-little-rock
+  level: city
+  kind: city_council
+  name: Little Rock Board of Directors
+  short_name: Board of Directors
+  website_url: https://littlerock.gov/government/board-of-directors/meeting-agendas/
+  video_channel_url: null
+  seat_layer: city_ward
+  seat_key: Little Rock
+  enabled: true
+  tier: A
+  records_mode: online
+  coverage_state: live
+  coverage:
+    agendas: true
+    minutes: false
+    named_votes: false
+    video: false
+    note: >-
+      Agendas come from the city's website from 2025 on. The city keeps its minutes in an
+      online archive whose newest public minutes are from March 2024, so outcomes and votes
+      are not shown yet.
+    votes_note: >-
+      The city has not published minutes since March 2024, so directors' votes are not available.
+  cadence: null
+  custodian: null
+  sources:
+  - key: agendas
+    roles: [agenda]
+    platform: null
+    adapter: null
+    url: https://littlerock.gov/government/board-of-directors/meeting-agendas/
+    collector: little-rock-board
+    enabled: false
+  - key: roster
+    roles: [roster]
+    platform: null
+    adapter: null
+    url: >-
+      https://littlerock.gov/government/board-of-directors/meet-your-board-members/
+    collector: little-rock-board
+    enabled: false
+  - key: mayor
+    roles: [roster]
+    platform: null
+    adapter: null
+    url: https://littlerock.gov/government/mayors-office/
+    collector: little-rock-board
+    enabled: false
+- slug: pulaski-quorum-court
+  legacy_order: 19
+  jurisdiction: pulaski-county
+  level: county
+  kind: quorum_court
+  name: Pulaski County Quorum Court
+  short_name: Quorum Court
+  website_url: https://www.pulaskicounty.net/quorum-court
+  video_channel_url: null
+  seat_layer: jp_district
+  seat_key: Pulaski
+  enabled: true
+  tier: A
+  records_mode: online
+  coverage_state: live
+  coverage:
+    agendas: true
+    minutes: true
+    named_votes: true
+    video: true
+    note: >-
+      Agendas and minutes come from the county's public document archive from 2025 on. Both
+      are scanned pages read by text recognition, so a word can be misread. The county often
+      posts an agenda after the meeting and minutes one to two months later. Committee meetings
+      are not included. The meeting video is linked when the minutes give it.
+    votes_note: >-
+      Each justice's vote on ordinances and resolutions comes from the court's minutes. A
+      justice who voted Present is shown as abstaining. Voice votes do not name anyone.
+  cadence:
+    meets: twice_monthly
+    schedule: >-
+      The Pulaski County Quorum Court meets regularly on the second and fourth Tuesday of
+      each month (the third Tuesday in December) on the 4th floor of the County Administration
+      Building at 6 p.m.
+    source_url: https://www.pulaskicounty.net/quorum-court
+  custodian: null
+  sources:
+  - key: laserfiche
+    roles: [agenda, minutes, votes]
+    platform: laserfiche
+    adapter: laserfiche
+    url: https://portal.laserfiche.com/Portal
+    config:
+      repo: r-67d81273
+      agendas_folder: 34
+      minutes_folder: 35
+    collector: pulaski-qc
+    enabled: false
+  - key: roster
+    roles: [roster]
+    platform: null
+    adapter: null
+    url: https://www.pulaskicounty.net/quorum-court
+    collector: pulaski-qc
+    enabled: false
+# Fill pass 2026-10-28 (polite reads from docket-ingester; ~/square-survey/ws7/fill_out on
+# Office): still unknown: the district's own pages link Board Meeting Agendas and Minutes year
+# folders (section 61906; agenda folders 829279 and 563746, minutes folders 829280 and 747852),
+# but the pass reached its Thrillshare API budget before listing them. The board is enabled and
+# not read by ingest, so it gets no source until they are listed.
+- slug: pcssd-school-board
+  legacy_order: 28
+  jurisdiction: pulaski-county-special-school-district
+  level: schools
+  kind: school_board
+  name: Pulaski County Special School District Board of Education
+  short_name: PCSSD School Board
+  website_url: null
+  video_channel_url: null
+  seat_layer: school_zone
+  seat_key: '11850'
+  enabled: true
+  tier: A
+  records_mode: null
+  coverage_state: unknown
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources: []
+# --- Added 2026-10-26 by statewide WS8a (big-eight stubs). Disabled; nothing
+# --- below is served. Evidence rules are as in benton.yaml's header.
+# Already registered, so not repeated: Pulaski County (05119, in pulaski.yaml); City of Little
+# Rock (0541000, in pulaski.yaml); Little Rock School District (0509000, in pulaski.yaml);
+# Pulaski County Special School District (0511850, in pulaski.yaml).
+# Evidence: lane 03 (03-agenda-platforms.md): nlr.ar.gov events, Laserfiche repo r-caf858ef,
+# Google Drive, YouTube. The survey row for this city is wrong (it points at another town's
+# site) and is not used.
+- slug: north-little-rock-city-council
+  jurisdiction: city-of-north-little-rock
+  level: city
+  kind: city_council
+  name: North Little Rock City Council
+  short_name: City Council
+  website_url: https://nlr.ar.gov
+  video_channel_url: null
+  seat_layer: city_ward
+  seat_key: North Little Rock
+  enabled: false
+  tier: A
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  # The Arkansas Municipal League 2026 directory lists a clerk/treasurer for this government
+  # (lane 05; ~/research/square-statewide-05/aml/aml_cities.csv on Office). Contact details stay
+  # out of the repo.
+  custodian:
+    office: North Little Rock City Clerk/Treasurer
+    request_tier: C
+  sources:
+  - key: laserfiche
+    roles: [agenda, minutes]
+    platform: laserfiche
+    adapter: laserfiche
+    url: https://portal.laserfiche.com/Portal
+    config:
+      repo: r-caf858ef
+    collector: null
+    enabled: false
+# Evidence: lane 03 (03-agenda-platforms.md): Apptegy documents folder, SharePoint, Swagit
+# video.
+- slug: sherwood-city-council
+  jurisdiction: city-of-sherwood
+  level: city
+  kind: city_council
+  name: Sherwood City Council
+  short_name: City Council
+  website_url: https://www.sherwoodar.gov/page/city-council
+  video_channel_url: null
+  seat_layer: city_ward
+  seat_key: Sherwood
+  enabled: false
+  tier: A
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  # The Arkansas Municipal League 2026 directory lists a clerk/treasurer for this government
+  # (lane 05; ~/research/square-statewide-05/aml/aml_cities.csv on Office). Contact details stay
+  # out of the repo.
+  custodian:
+    office: Sherwood City Clerk/Treasurer
+    request_tier: C
+  sources:
+  - key: thrillshare
+    roles: [agenda, minutes]
+    platform: apptegy
+    adapter: thrillshare
+    url: https://www.sherwoodar.gov/documents/government/agendas%2C-minutes%2C-and-ordinances/769934
+    collector: null
+    enabled: false
+  - key: video
+    roles: [video]
+    platform: swagit
+    adapter: null
+    url: https://www.sherwoodar.gov/page/watch-live-archived-meeting-video
+    collector: null
+    enabled: false
+# Evidence: lane 03 (03-agenda-platforms.md): CivicPlus AgendaCenter with RSS.
+- slug: jacksonville-city-council
+  jurisdiction: city-of-jacksonville
+  level: city
+  kind: city_council
+  name: Jacksonville City Council
+  short_name: City Council
+  website_url: null
+  video_channel_url: null
+  seat_layer: city_ward
+  seat_key: Jacksonville
+  enabled: false
+  tier: A
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  # The Arkansas Municipal League 2026 directory lists a clerk/treasurer for this government
+  # (lane 05; ~/research/square-statewide-05/aml/aml_cities.csv on Office). Contact details stay
+  # out of the repo.
+  custodian:
+    office: Jacksonville City Clerk/Treasurer
+    request_tier: C
+  sources:
+  - key: agendacenter
+    roles: [agenda, minutes]
+    platform: civicplus
+    adapter: agendacenter
+    url: https://jacksonvillear.gov/AgendaCenter
+    collector: null
+    enabled: false
+# Evidence: lane 03 (03-agenda-platforms.md): CivicPlus AgendaCenter (survey counted 28 minutes
+# links).
+- slug: maumelle-city-council
+  jurisdiction: city-of-maumelle
+  level: city
+  kind: city_council
+  name: Maumelle City Council
+  short_name: City Council
+  website_url: null
+  video_channel_url: null
+  seat_layer: city_ward
+  seat_key: Maumelle
+  enabled: false
+  tier: A
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  # The Arkansas Municipal League 2026 directory lists a clerk/treasurer for this government
+  # (lane 05; ~/research/square-statewide-05/aml/aml_cities.csv on Office). Contact details stay
+  # out of the repo.
+  custodian:
+    office: Maumelle City Clerk/Treasurer
+    request_tier: C
+  sources:
+  - key: agendacenter
+    roles: [agenda, minutes]
+    platform: civicplus
+    adapter: agendacenter
+    url: https://maumelle.gov/AgendaCenter
+    collector: null
+    enabled: false
+# Evidence: lane 03 (03-agenda-platforms.md): no records page found.
+- slug: wrightsville-city-council
+  jurisdiction: city-of-wrightsville
+  level: city
+  kind: city_council
+  name: Wrightsville City Council
+  short_name: City Council
+  website_url: null
+  video_channel_url: null
+  seat_layer: city_ward
+  seat_key: Wrightsville
+  enabled: false
+  tier: B
+  records_mode: null
+  coverage_state: unknown
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  # The Arkansas Municipal League 2026 directory lists a recorder for this government (lane 05;
+  # ~/research/square-statewide-05/aml/aml_cities.csv on Office). Contact details stay out of
+  # the repo.
+  custodian:
+    office: Wrightsville City Recorder
+    request_tier: C
+  sources: []
+# Evidence: lane 03 (03-agenda-platforms.md): no records page found.
+- slug: cammack-village-city-council
+  jurisdiction: city-of-cammack-village
+  level: city
+  kind: city_council
+  name: Cammack Village City Council
+  short_name: City Council
+  website_url: null
+  video_channel_url: null
+  seat_layer: city_ward
+  seat_key: Cammack Village
+  enabled: false
+  tier: B
+  records_mode: null
+  coverage_state: unknown
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  # The Arkansas Municipal League 2026 directory lists a recorder for this government (lane 05;
+  # ~/research/square-statewide-05/aml/aml_cities.csv on Office). Contact details stay out of
+  # the repo.
+  custodian:
+    office: Cammack Village City Recorder
+    request_tier: C
+  sources: []
+# Evidence: lane 04 (04-school-districts.md; ~/square-research/04-school on Office): Diligent
+# Community portal linked from the district site; lane 03 Apptegy sitemap pass
+# (~/square-survey/apptegy_out_k.json on Office): board agenda or minutes folder in the sitemap
+# (7 found).
+- slug: north-little-rock-school-board
+  jurisdiction: north-little-rock-school-district
+  level: schools
+  kind: school_board
+  name: North Little Rock School District Board of Directors
+  short_name: School Board
+  website_url: null
+  video_channel_url: null
+  seat_layer: school_zone
+  seat_key: '10680'
+  enabled: false
+  tier: A
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources:
+  - key: diligent
+    roles: [agenda, minutes]
+    platform: diligent
+    adapter: diligent
+    url: https://nlrsd.community.highbond.com/Portal/
+    collector: null
+    enabled: false
+  - key: thrillshare
+    roles: [agenda, minutes]
+    platform: apptegy
+    adapter: thrillshare
+    url: https://www.nlrsd.org/documents/state-required-information/school-board-information/school-board-agendas/2799
+    collector: null
+    enabled: false
+# Evidence: lane 04 (04-school-districts.md; ~/square-research/04-school on Office) and lane 03
+# school survey (~/square-survey/schools_out_class.json on Office): no board records location
+# found (home page status 406).
+# Fill pass 2026-10-28 (polite reads from docket-ingester; ~/square-survey/ws7/fill_out on
+# Office): still unknown: not searched; the pass reached its Thrillshare API budget for the day
+# first (section 98892).
+- slug: jacksonville-school-board
+  jurisdiction: jacksonville-north-pulaski-school-district
+  level: schools
+  kind: school_board
+  name: Jacksonville North Pulaski School District Board of Directors
+  short_name: School Board
+  website_url: null
+  video_channel_url: null
+  seat_layer: school_zone
+  seat_key: '00419'
+  enabled: false
+  tier: A
+  records_mode: null
+  coverage_state: unknown
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources: []

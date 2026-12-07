@@ -1,0 +1,13 @@
+# T6. Meeting time, place and agenda, for a body with no website or social media page.
+# When: once per body, as a standing courtesy ask. Act 505 covers bodies that do post online, so this is only for those that do not.
+Subject: {body_name} meeting notices
+
+{greeting}
+
+I'm {signer_name} with StateGov. We run The Square, a free app that shows Arkansans when their local boards meet and what is on the agenda.
+
+Could you add {reply_to} to the people who get the {body_name}'s meeting time, place and agenda before each regular meeting? An email before each meeting is perfect. (Ark. Code Ann. § 25-19-106(b).)
+
+Thank you,
+{signer_name}
+{signer_phone}

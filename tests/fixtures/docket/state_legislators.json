@@ -1,0 +1,29 @@
+[
+ {
+  "id": "650cc91d-ea53-4e43-9c5d-10b1f0d743e3",
+  "arkleg_member_id": "658",
+  "full_name": "Bill Teeter",
+  "chamber": "H",
+  "party": "R",
+  "district": "44",
+  "jurisdiction": "AR"
+ },
+ {
+  "id": "648f52df-449d-4331-9561-1aacbc571f4b",
+  "arkleg_member_id": "544",
+  "full_name": "Breanne Davis",
+  "chamber": "S",
+  "party": "R",
+  "district": "25",
+  "jurisdiction": "AR"
+ },
+ {
+  "id": "381d9cdb-05c7-4445-ba80-be5ed2192b4d",
+  "arkleg_member_id": "620",
+  "full_name": "Matt Duffield",
+  "chamber": "H",
+  "party": "R",
+  "district": "53",
+  "jurisdiction": "AR"
+ }
+]

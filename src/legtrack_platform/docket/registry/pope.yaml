@@ -1,0 +1,484 @@
+# Pope County: the registry for The Square.
+# Schema: src/legtrack_platform/docket/registry/schema.py
+# Guide:  docs/docket-registry-yaml.md
+#
+# Moved from the hand-coded registry.py on 2026-10-26 (statewide WS2). Every
+# value that file had is copied as it was; legacy_order pins its order. New
+# fields: kind and census_class (Census TIGER 2026), tier, records_mode and
+# coverage_state (plan 1.2, 2.2, 3.4), cadence (the schedule as the body's
+# own page states it), custodian (records-fed bodies), and sources (the URLs
+# and ids the collectors read today; enabled: false until the WS4 scheduler).
+
+schema_version: 1
+scope: county
+county:
+  name: Pope County
+  fips: '05115'
+legacy_order: 1
+places:
+- zip: '72801'
+  name: Russellville
+  enabled: true
+jurisdictions:
+- slug: city-of-russellville
+  level: city
+  kind: city
+  name: City of Russellville
+  geoid: '0561670'
+  boundary_layer: city
+  census_class: C1
+  census_class_source: Census TIGER/Line 2026 place file (tl_2026_05_place), CLASSFP
+  enabled: true
+- slug: pope-county
+  level: county
+  kind: county
+  name: Pope County
+  geoid: '05115'
+  boundary_layer: county
+  census_class: H1
+  census_class_source: Census TIGER/Line 2026 county file (tl_2026_us_county), CLASSFP
+  enabled: true
+- slug: russellville-school-district
+  level: schools
+  kind: school_district
+  name: Russellville School District
+  geoid: '0512060'
+  boundary_layer: school_district
+  spine_id: '0832b352-74b8-5c8b-b6f0-45c4d7420620'
+  enabled: true
+# --- Added 2026-10-27 by statewide WS7 (every spine school district). Disabled;
+# --- nothing below is served. Evidence rules are as in benton.yaml's header.
+- slug: dover-school-district
+  level: schools
+  kind: school_district
+  name: Dover School District
+  geoid: '0505430'
+  boundary_layer: school_district
+  spine_id: '24c7e46b-4ce5-552f-ad5f-b1b5c34373fb'
+  enabled: false
+- slug: pottsville-public-schools
+  level: schools
+  kind: school_district
+  name: Pottsville Public Schools
+  geoid: '0511700'
+  boundary_layer: school_district
+  spine_id: 'c4455ecc-0707-5730-ad81-727cbc7f5871'
+  enabled: false
+- slug: atkins-public-schools
+  level: schools
+  kind: school_district
+  name: Atkins Public Schools
+  geoid: '0502610'
+  boundary_layer: school_district
+  spine_id: '74dfb5ca-4cdc-5853-a9cb-6c9912b4463e'
+  enabled: false
+- slug: hector-school-district
+  level: schools
+  kind: school_district
+  name: Hector School District
+  geoid: '0507620'
+  boundary_layer: school_district
+  spine_id: '7477d7b8-e25c-555f-aff2-b96fabce9b42'
+  enabled: false
+bodies:
+- slug: russellville-city-council
+  legacy_order: 1
+  jurisdiction: city-of-russellville
+  level: city
+  kind: city_council
+  name: Russellville City Council
+  short_name: City Council
+  website_url: https://www.russellvillearkansas.org/307/City-Council
+  video_channel_url: https://www.youtube.com/channel/UCQsZOTYIZuOo_43fKcYZWKQ
+  seat_layer: city_ward
+  seat_key: Russellville
+  enabled: true
+  tier: A
+  records_mode: online
+  coverage_state: live
+  coverage:
+    agendas: true
+    minutes: true
+    named_votes: true
+    video: true
+    note: >-
+      Minutes list each member's vote on ordinances. Other votes are published as counts.
+    votes_note: >-
+      Minutes list each member's vote on ordinances only. Other votes are counts.
+  cadence:
+    meets: monthly
+    schedule: Meets the 3rd Thursday of each month, 6 p.m.
+    source_url: https://www.russellvillearkansas.org/307/City-Council
+  custodian: null
+  sources:
+  - key: agendacenter
+    roles: [agenda, minutes]
+    platform: civicplus
+    adapter: agendacenter
+    url: https://www.russellvillear.gov/AgendaCenter
+    config:
+      category_id: 8
+    collector: council
+    enabled: false
+  - key: roster
+    roles: [roster]
+    platform: civicplus
+    adapter: null
+    url: https://www.russellvillearkansas.org/307/City-Council
+    collector: council
+    enabled: false
+  - key: members
+    roles: [roster]
+    platform: civicplus
+    adapter: null
+    url: https://www.russellvillearkansas.org/446/City-Council-Members
+    collector: council
+    enabled: false
+  - key: youtube
+    roles: [video]
+    platform: youtube
+    adapter: youtube
+    url: https://www.youtube.com/channel/UCQsZOTYIZuOo_43fKcYZWKQ
+    collector: null
+    enabled: false
+- slug: russellville-planning-commission
+  legacy_order: 2
+  jurisdiction: city-of-russellville
+  level: city
+  kind: planning_commission
+  name: Russellville Planning Commission
+  short_name: Planning Commission
+  website_url: https://www.russellvillear.gov/AgendaCenter
+  video_channel_url: https://www.youtube.com/channel/UCQsZOTYIZuOo_43fKcYZWKQ
+  seat_layer: null
+  seat_key: null
+  appointed:
+    how: Appointed by the Mayor, confirmed by the City Council
+    source_url: >-
+      https://www.russellvillearkansas.org/DocumentCenter/View/12511/City-Council-Rules-of-Procedure-15th-Edition-1-13-2026
+  enabled: true
+  tier: A
+  records_mode: online
+  coverage_state: live
+  coverage:
+    agendas: true
+    minutes: true
+    named_votes: false
+    video: true
+    note: null
+  cadence: null
+  custodian: null
+  sources:
+  - key: agendacenter
+    roles: [agenda, minutes]
+    platform: civicplus
+    adapter: agendacenter
+    url: https://www.russellvillear.gov/AgendaCenter
+    config:
+      category_id: 3
+    collector: pc
+    enabled: false
+  - key: participation
+    roles: [participation]
+    platform: civicplus
+    adapter: null
+    url: https://www.russellvillearkansas.org/214/Planning-Commission
+    collector: pc
+    enabled: false
+  - key: youtube
+    roles: [video]
+    platform: youtube
+    adapter: youtube
+    url: https://www.youtube.com/channel/UCQsZOTYIZuOo_43fKcYZWKQ
+    collector: null
+    enabled: false
+- slug: russellville-city-corporation
+  legacy_order: 3
+  jurisdiction: city-of-russellville
+  level: city
+  kind: utility_board
+  name: City Corporation Board of Directors
+  short_name: City Corporation
+  website_url: https://www.citycorporation.com/administration/
+  video_channel_url: null
+  seat_layer: null
+  seat_key: null
+  appointed:
+    how: Appointed by the City Corporation Board, confirmed by the City Council
+    source_url: >-
+      https://www.russellvillearkansas.org/DocumentCenter/View/12511/City-Council-Rules-of-Procedure-15th-Edition-1-13-2026
+  enabled: true
+  tier: A
+  records_mode: online
+  coverage_state: live
+  coverage:
+    agendas: true
+    minutes: true
+    named_votes: false
+    video: false
+    note: >-
+      City Corporation runs Russellville's water and sewer system. Outcomes come from the
+      draft minutes printed in the next month's board packet, before the board approves them.
+      The minutes name who made and seconded each motion and say it passed unanimously; they
+      do not list each director's vote. A few packets have no minutes, so some past meetings
+      show no outcome.
+    votes_note: >-
+      The minutes name who made and seconded each motion and say it passed unanimously. They
+      do not list each director's vote.
+  cadence: null
+  custodian: null
+  sources:
+  - key: board_packets
+    roles: [packet, agenda, minutes]
+    platform: sharepoint
+    adapter: null
+    url: https://citycorp.sharepoint.com/bp
+    config:
+      folder: /bp/Shared Documents/Website/Board Packets
+    collector: citycorp
+    enabled: false
+  - key: roster
+    roles: [roster]
+    platform: null
+    adapter: null
+    url: https://www.citycorporation.com/administration/
+    collector: citycorp
+    enabled: false
+- slug: pope-quorum-court
+  legacy_order: 4
+  jurisdiction: pope-county
+  level: county
+  kind: quorum_court
+  name: Pope County Quorum Court
+  short_name: Quorum Court
+  website_url: https://www.popecountyar.gov/justices-of-peace
+  video_channel_url: https://www.youtube.com/channel/UCUUPiHc3lxKSi_bIIhpgcvA
+  seat_layer: jp_district
+  seat_key: Pope
+  enabled: true
+  tier: A
+  records_mode: both
+  coverage_state: records_request
+  coverage:
+    agendas: true
+    minutes: true
+    named_votes: true
+    video: true
+    note: >-
+      Outcomes and votes come from the Journals of Proceedings provided by the Pope County
+      Clerk. A journal arrives after the court approves it, usually at the next month's meeting.
+      The meeting video is linked when it is posted.
+    votes_note: >-
+      Each justice's vote on ordinances and resolutions comes from the Journals of Proceedings
+      provided by the Pope County Clerk. Other votes are by voice.
+  cadence: null
+  custodian:
+    office: Pope County Clerk
+    request_tier: A
+    channel: email
+  sources:
+  - key: calendar
+    roles: [agenda]
+    platform: null
+    adapter: null
+    url: https://www.popecountyar.gov/calendar
+    collector: pope
+    enabled: false
+  - key: meetings_page
+    roles: [agenda]
+    platform: null
+    adapter: null
+    url: https://www.popecountyar.gov/meetings-agendas
+    collector: pope
+    enabled: false
+  - key: roster
+    roles: [roster]
+    platform: null
+    adapter: null
+    url: https://www.popecountyar.gov/justices-of-peace
+    collector: pope
+    enabled: false
+  - key: journals
+    roles: [journal, minutes, votes]
+    platform: stategov_hosted
+    adapter: records_request
+    url: https://stategov.io/docket/sources/pope-quorum-court/manifest.json
+    collector: pope
+    enabled: false
+  - key: youtube
+    roles: [video]
+    platform: youtube
+    adapter: youtube
+    url: https://www.youtube.com/channel/UCUUPiHc3lxKSi_bIIhpgcvA
+    collector: pope
+    enabled: false
+- slug: rsd-school-board
+  legacy_order: 5
+  jurisdiction: russellville-school-district
+  level: schools
+  kind: school_board
+  name: Russellville School District Board of Education
+  short_name: School Board
+  website_url: https://meetings.boardbook.org/Public/Organization/2994
+  video_channel_url: null
+  seat_layer: school_zone
+  seat_key: '12060'
+  enabled: true
+  tier: A
+  records_mode: online
+  coverage_state: live
+  coverage:
+    agendas: true
+    minutes: true
+    named_votes: true
+    video: false
+    note: Board members' zones are not published with the roster yet.
+  cadence: null
+  custodian: null
+  sources:
+  - key: boardbook
+    roles: [agenda, minutes, votes]
+    platform: boardbook
+    adapter: boardbook
+    url: https://meetings.boardbook.org/Public/Organization/2994
+    config:
+      organization_id: 2994
+    collector: schools
+    enabled: false
+# --- Added 2026-10-27 by statewide WS7 (every spine school district). Disabled;
+# --- nothing below is served. Evidence rules are as in benton.yaml's header.
+# Evidence: lane 04 (04-school-districts.md; ~/square-research/04-school on Office) and lane 03
+# school survey (~/square-survey/schools_out_class.json on Office): no board records location
+# found; lane 04 site census (district_sites.csv): the district site runs on SmartSites
+# (ParentSquare).
+# Fill pass 2026-10-28 (polite reads from docket-ingester; ~/square-survey/ws7/fill_out on
+# Office): the board page links Google Drive folders School Board Meeting Agendas and School
+# Board Meeting Minutes. No adapter reads Drive, so this page lists nothing yet.
+- slug: dover-school-board
+  jurisdiction: dover-school-district
+  level: schools
+  kind: school_board
+  name: Dover School District Board of Directors
+  short_name: School Board
+  website_url: null
+  video_channel_url: null
+  seat_layer: school_zone
+  seat_key: '05430'
+  enabled: false
+  tier: A
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources:
+  - key: board_page
+    roles: [agenda, minutes]
+    platform: smartsites
+    adapter: smartsites
+    url: https://www.doverschools.net/86762_2
+    collector: null
+    enabled: false
+# Evidence: lane 03 Apptegy sitemap pass (~/square-survey/apptegy_out_k.json on Office): board
+# agenda or minutes folder in the sitemap (6 found).
+- slug: pottsville-school-board
+  jurisdiction: pottsville-public-schools
+  level: schools
+  kind: school_board
+  name: Pottsville Public Schools Board of Directors
+  short_name: School Board
+  website_url: null
+  video_channel_url: null
+  seat_layer: school_zone
+  seat_key: '11700'
+  enabled: false
+  tier: A
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources:
+  - key: thrillshare
+    roles: [agenda, minutes]
+    platform: apptegy
+    adapter: thrillshare
+    url: https://pottsvillesdar.sites.thrillshare.com/documents/board-meeting-agendas/829258
+    collector: null
+    enabled: false
+# Evidence: lane 03 Apptegy sitemap pass (~/square-survey/apptegy_out_k.json on Office): board
+# agenda or minutes folder in the sitemap (4 found); lane 04 site census (district_sites.csv):
+# the district site runs on Apptegy.
+- slug: atkins-school-board
+  jurisdiction: atkins-public-schools
+  level: schools
+  kind: school_board
+  name: Atkins Public Schools Board of Directors
+  short_name: School Board
+  website_url: null
+  video_channel_url: null
+  seat_layer: school_zone
+  seat_key: '02610'
+  enabled: false
+  tier: A
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources:
+  - key: thrillshare
+    roles: [agenda, minutes]
+    platform: apptegy
+    adapter: thrillshare
+    url: https://www.atkinsschools.org/documents/state-required-information/2025-26-state-required-information/-board-meeting-dates-and-minutes/822119
+    collector: null
+    enabled: false
+# Evidence: lane 03 Apptegy sitemap pass (~/square-survey/apptegy_out_k.json on Office): board
+# agenda or minutes folder in the sitemap (6 found); lane 04 site census (district_sites.csv):
+# the district site runs on Apptegy.
+- slug: hector-school-board
+  jurisdiction: hector-school-district
+  level: schools
+  kind: school_board
+  name: Hector School District Board of Directors
+  short_name: School Board
+  website_url: null
+  video_channel_url: null
+  seat_layer: school_zone
+  seat_key: '07620'
+  enabled: false
+  tier: A
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources:
+  - key: thrillshare
+    roles: [agenda, minutes]
+    platform: apptegy
+    adapter: thrillshare
+    url: https://www.hectorschools.net/documents/state-required-documents/2024-2025-school-year/school-board-minutes/707610
+    collector: null
+    enabled: false

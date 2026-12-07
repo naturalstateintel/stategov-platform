@@ -1,0 +1,235 @@
+{
+ "spine_version": "cebe465bba2550df",
+ "rule": {
+  "include": "at least one 2020 resident of the zip (blocks by internal point); a zip with no residents: at least 1% of its area",
+  "small_part_below": 0.05,
+  "order": "share, descending",
+  "share": "residents / the zip's 2020 residents in Arkansas; area share within Arkansas for a zip with no residents"
+ },
+ "files": {
+  "zips.csv.gz": "7cf080dfc0add2ee758e383a5cc7705d0f4c064b02da99f07d0321285400ff61",
+  "governments.csv.gz": "c8b49146dd650f8bab7d262f3293e98bc7f0f70d489b28f9ec6a135cd5a64362",
+  "zip_governments.csv.gz": "940ef2107fc041fe04a428747a2ee616a9b917fb68d5b26e8d693a2992f37466",
+  "boundaries.jsonl.gz": "8b1bcb4761ac95be9770ce15583516ae023f9288984fbadd7315e55cd86a6c99"
+ },
+ "sources": [
+  {
+   "key": "agio_counties",
+   "file": "argis/county_boundary.geojson",
+   "name": "Arkansas GIS Office, county boundaries (cross-check only)",
+   "publisher": "Arkansas GIS Office",
+   "url": "https://gis.arkansas.gov/arcgis/rest/services/FEATURESERVICES/Boundaries/MapServer/48",
+   "vintage": "Exported 2026-10-26",
+   "retrieved": "2026-10-26",
+   "license": "No license text on the item; public records published for download. Attribute: Arkansas GIS Office.",
+   "sha256": "7415c26bb2c5b01f5f57c86bc3b2b535a17767b7ca5712cb9230cf7ec4cb5f50",
+   "bytes": 8102150
+  },
+  {
+   "key": "agio_municipal",
+   "file": "argis/municipal_boundary.geojson",
+   "name": "Arkansas GIS Office, municipal boundaries (city limits)",
+   "publisher": "Arkansas GIS Office",
+   "url": "https://gis.arkansas.gov/arcgis/rest/services/FEATURESERVICES/Boundaries/MapServer/41",
+   "vintage": "Exported 2026-10-26; features revised to 2026-10-14",
+   "retrieved": "2026-10-26",
+   "license": "No license text on the item; public records published for download. Attribute: Arkansas GIS Office.",
+   "sha256": "9441d1ecf4bce832e28f93fe12b4ace7aecc32696c040c797ae30fbf2e83b9aa",
+   "bytes": 13914882
+  },
+  {
+   "key": "agio_school_districts",
+   "file": "argis/pub_school_districts.geojson",
+   "name": "Arkansas GIS Office, public school districts",
+   "publisher": "Arkansas GIS Office (edited for the Arkansas Department of Education)",
+   "url": "https://gis.arkansas.gov/arcgis/rest/services/FEATURESERVICES/Boundaries/MapServer/29",
+   "vintage": "Exported 2026-10-26; edited to 2026-05-13",
+   "retrieved": "2026-10-26",
+   "license": "No license text on the item; public records published for download. Attribute: Arkansas GIS Office.",
+   "sha256": "0bf3c2aeb80ea4a0a7fe04d461f391d46d422a027b935853f3c5fa58e9aa05c0",
+   "bytes": 15302512
+  },
+  {
+   "key": "aml_directory_2026",
+   "file": "reference/AML_Directory_2026_08_03_WEB.pdf",
+   "reference": true,
+   "name": "Arkansas Municipal League, 2026 Directory of Arkansas Municipal Officials",
+   "publisher": "Arkansas Municipal League",
+   "url": "https://www.armunileague.org/wp-content/uploads/2026/08/AML_Directory_2026_08_03_WEB.pdf.zip",
+   "vintage": "rev. 2026-08-03",
+   "retrieved": "2026-10-26 (lane 05)",
+   "license": "Free download; cited, not republished",
+   "sha256": "08aacf792967835e05d506601f24f17bfffff8e30a03dc6c14c6b844668b315d",
+   "bytes": 2590933
+  },
+  {
+   "key": "census_gazetteer_2024_places",
+   "file": "reference/gaz_place_05_2024.txt",
+   "reference": true,
+   "name": "Census 2024 Gazetteer, Arkansas places",
+   "publisher": "U.S. Census Bureau",
+   "url": "https://www2.census.gov/geo/docs/maps-data/data/gazetteer/2024_Gazetteer/2024_gaz_place_05.txt",
+   "vintage": "2024 Gazetteer",
+   "retrieved": "2026-10-26",
+   "license": "Public domain (U.S. government work)",
+   "sha256": "7bd7e47549dfb5e1306eef0063e9afa77a04a6b6d9920108c61bf094ec000c93",
+   "bytes": 125816
+  },
+  {
+   "key": "hrsa_zip_zcta",
+   "file": "ZIPCodetoZCTACrosswalk2025UDS.xlsx",
+   "name": "HRSA UDS ZIP Code to ZCTA Crosswalk 2025",
+   "publisher": "Health Resources and Services Administration",
+   "url": "https://data.hrsa.gov/DataDownload/GeoCareNavigator/ZIPCodetoZCTACrosswalk2025UDS.xlsx",
+   "vintage": "2025 UDS crosswalk",
+   "retrieved": "2026-10-26",
+   "license": "Federal publication, no restriction stated",
+   "sha256": "fcc980f90d13dbe66556748766044232f975e1afa63e43f62184165326dd4b10",
+   "bytes": 1512516
+  },
+  {
+   "key": "tiger_county",
+   "file": "tl_2026_us_county.zip",
+   "name": "Census TIGER/Line 2026, counties",
+   "publisher": "U.S. Census Bureau",
+   "url": "https://www2.census.gov/geo/tiger/TIGER2026/COUNTY/tl_2026_us_county.zip",
+   "vintage": "TIGER/Line 2026 (legal boundaries as of 2026-01-01; posted 2026-10-06)",
+   "retrieved": "2026-10-26",
+   "license": "Public domain (U.S. government work)",
+   "sha256": "b527c9ba7aeb8f17ef118f026eae5e5a938aa1d00b873bc32342d0dce59321c0",
+   "bytes": 83378454
+  },
+  {
+   "key": "tiger_place",
+   "file": "tl_2026_05_place.zip",
+   "name": "Census TIGER/Line 2026, Arkansas places",
+   "publisher": "U.S. Census Bureau",
+   "url": "https://www2.census.gov/geo/tiger/TIGER2026/PLACE/tl_2026_05_place.zip",
+   "vintage": "TIGER/Line 2026 (legal boundaries as of 2026-01-01)",
+   "retrieved": "2026-10-26",
+   "license": "Public domain (U.S. government work)",
+   "sha256": "8a5af8be4f644ee1c72aa702bf538338b5ad4f1c02d0291522f7e40c3dfaba92",
+   "bytes": 2455776
+  },
+  {
+   "key": "tiger_tabblock20",
+   "file": "tl_2026_05_tabblock20.zip",
+   "name": "Census TIGER/Line 2026, Arkansas 2020 tabulation blocks with POP20 and HOUSING20",
+   "publisher": "U.S. Census Bureau",
+   "url": "https://www2.census.gov/geo/tiger/TIGER2026/TABBLOCK20/tl_2026_05_tabblock20.zip",
+   "vintage": "2020 Census blocks (P.L. 94-171 counts) in TIGER/Line 2026",
+   "retrieved": "2026-10-26",
+   "license": "Public domain (U.S. government work)",
+   "sha256": "d3f31480555416eeadb91636f7cde12dadb66dfebcf2e11498ede180c6cbc48d",
+   "bytes": 128747298
+  },
+  {
+   "key": "tiger_unsd",
+   "file": "tl_2026_05_unsd.zip",
+   "name": "Census TIGER/Line 2026, Arkansas unified school districts",
+   "publisher": "U.S. Census Bureau",
+   "url": "https://www2.census.gov/geo/tiger/TIGER2026/UNSD/tl_2026_05_unsd.zip",
+   "vintage": "TIGER/Line 2026 (school district review program, 2025-26 school year)",
+   "retrieved": "2026-10-26",
+   "license": "Public domain (U.S. government work)",
+   "sha256": "799048898b656a5ec9785cfab2f217aaf1570a38721e0eaac84d0341d8a9b478",
+   "bytes": 4428221
+  },
+  {
+   "key": "tiger_zcta",
+   "file": "tl_2026_us_zcta520.zip",
+   "name": "Census TIGER/Line 2026, 2020 ZIP Code Tabulation Areas",
+   "publisher": "U.S. Census Bureau",
+   "url": "https://www2.census.gov/geo/tiger/TIGER2026/ZCTA520/tl_2026_us_zcta520.zip",
+   "vintage": "ZCTA5 2020 in TIGER/Line 2026",
+   "retrieved": "2026-10-26",
+   "license": "Public domain (U.S. government work)",
+   "sha256": "563a12245eacd2d2f9bafe58314e918fbf70dedd33750b1fff8a280acb317d12",
+   "bytes": 529334982
+  }
+ ],
+ "overrides": {
+  "_notes": [
+   "Facts the bulk files do not carry, each with its citation. Reviewed by hand; keep this file short."
+  ],
+  "place_status": {
+   "0515310": {
+    "active": false,
+    "note": "Corinth (Yell County) is listed under 'Inactive Incorporated Municipalities' in the Arkansas Municipal League 2026 Directory of Arkansas Municipal Officials (rev. 2026-08-03), p. 100. TIGER 2026 (FUNCSTAT A) and AGIO still list it as incorporated, so it stays in the spine with active = false."
+   },
+   "0518880": {
+    "city_class": "second_class",
+    "note": "Diamondhead (Garland County) incorporated in 2026. AGIO carries the generic classification 'Incorporated'; the Arkansas Municipal League 2026 Directory of Arkansas Municipal Officials (rev. 2026-08-03), p. 28, lists it as a city of the second class (pop. 914), and TIGER 2026 gives LSAD 25 (city). Not in the Census 2024 Gazetteer, which is why that file counts 500 places."
+   }
+  }
+ },
+ "build": {
+  "script_sha256": "78a826dd4683e3e1d389c95dfb2c6f81d0e33da0ae30c5f8314d15f9b3f10e59",
+  "crs_area": "EPSG:5070",
+  "simplify_degrees": 0.0001,
+  "python": "3.13.16",
+  "geopandas": "1.2.0",
+  "shapely": "2.2.0",
+  "pandas": "3.1.0"
+ },
+ "checks": {
+  "counties_tiger_vs_agio_same_fips": true,
+  "places_agio": 501,
+  "places_tiger_funcstat_a": 501,
+  "places_agio_equals_tiger": true,
+  "school_districts_agio": 238,
+  "school_districts_tiger": 234,
+  "school_districts_tiger_missing_from_agio": [],
+  "school_districts_agio_only": [
+   "3107000 Umpire",
+   "4404000 Kingston",
+   "6905000 Rural Special",
+   "6906000 Timbo"
+  ],
+  "blocks": 136422,
+  "blocks_pop20": 3011524,
+  "blocks_in_two_zctas": 0,
+  "blocks_in_two_places": 0,
+  "blocks_in_two_school_districts": 0,
+  "blocks_in_a_mapped_zcta": 135180,
+  "residents_in_a_mapped_zcta": 3011139,
+  "residents_outside_every_school_district": 0,
+  "governments": {
+   "city": 318,
+   "county": 75,
+   "school_district": 238,
+   "town": 183
+  },
+  "area_rule_comparison": {
+   "place_links_with_1pct_residents_dropped_by_area_cutoff": 149,
+   "residents_in_those_links": 48220,
+   "place_links_with_any_residents_dropped_by_area_cutoff": 237,
+   "residents_in_those": 52117,
+   "place_links_the_area_cutoff_keeps_with_no_residents": 8,
+   "on_tiger_places": {
+    "links_with_1pct_residents_dropped": 149,
+    "residents_in_those_links": 48115
+   }
+  },
+  "zips_county_share_off_by_more_than_0.01": [],
+  "zips_school_district_share_off_by_more_than_0.01": [],
+  "zips_with_no_city_or_town": 155,
+  "has 71913 Hot Spring County": true,
+  "has 72315 City of Gosnell": true,
+  "zips": 706,
+  "zips_by_kind": {
+   "po_box": 125,
+   "standard": 581
+  },
+  "zctas": 615,
+  "zip_government_rows": 3673,
+  "zip_government_rows_by_layer": {
+   "county": 1060,
+   "place": 934,
+   "school_district": 1679
+  },
+  "zctas_with_no_residents": [
+   "72905"
+  ]
+ }
+}

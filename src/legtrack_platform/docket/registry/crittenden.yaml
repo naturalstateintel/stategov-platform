@@ -1,0 +1,152 @@
+# Crittenden County: the registry for The Square.
+# Schema: src/legtrack_platform/docket/registry/schema.py
+# Guide:  docs/docket-registry-yaml.md
+#
+# School districts only, written 2026-10-27 by statewide WS7 (plan section
+# 10, item 6). Each district here is one the geography spine
+# (docket/geo_spine_data, governments.csv.gz) puts in this county, and each
+# entry is disabled, so nothing here is served yet. The county, its cities
+# and towns come with WS8. Sources and coverage states follow the WS8a rules
+# (benton.yaml's header): platforms and URLs come only from the lane 03 and
+# lane 04 research and their stored survey files, nothing was fetched to
+# write this file, and a board with no researched records location stays
+# coverage_state unknown with no sources. School boards are tier A.
+
+schema_version: 1
+scope: county
+county:
+  name: Crittenden County
+  fips: '05035'
+places: []
+jurisdictions:
+- slug: west-memphis-school-district
+  level: schools
+  kind: school_district
+  name: West Memphis School District
+  geoid: '0508040'
+  boundary_layer: school_district
+  spine_id: 'c4404aab-eb4f-55d3-b92a-bb75aa7b4b60'
+  enabled: false
+- slug: marion-school-district
+  level: schools
+  kind: school_district
+  name: Marion School District
+  geoid: '0509390'
+  boundary_layer: school_district
+  spine_id: 'b050cdb3-860f-527b-9073-fc587cd6edc2'
+  enabled: false
+- slug: earle-school-district
+  level: schools
+  kind: school_district
+  name: Earle School District
+  geoid: '0505550'
+  boundary_layer: school_district
+  spine_id: '31c81267-c1ee-5092-9cbc-d247c5e8c808'
+  enabled: false
+bodies:
+# Evidence: lane 04 (04-school-districts.md; ~/square-research/04-school on Office) and lane 03
+# school survey (~/square-survey/schools_out_class.json on Office): no board records location
+# found; lane 04 site census (district_sites.csv): the district site runs on Apptegy.
+# Fill pass 2026-10-28 (polite reads from docket-ingester; ~/square-survey/ws7/fill_out on
+# Office): the School Board folder holds 2025 Board Minutes (newest December 16, 2025) and links
+# a School Board Minutes Archive; no agendas found.
+- slug: west-memphis-school-board
+  jurisdiction: west-memphis-school-district
+  level: schools
+  kind: school_board
+  name: West Memphis School District Board of Directors
+  short_name: School Board
+  website_url: null
+  video_channel_url: null
+  seat_layer: school_zone
+  seat_key: '08040'
+  enabled: false
+  tier: A
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources:
+  - key: thrillshare
+    roles: [minutes]
+    platform: apptegy
+    adapter: thrillshare
+    url: https://www.wmsd.net/
+    config:
+      section: 226046
+      minutes_folders: [24535102]
+      skip: "request form"
+    collector: null
+    enabled: false
+# Evidence: lane 03 Apptegy sitemap pass (~/square-survey/apptegy_out_k.json on Office): board
+# agenda or minutes folder in the sitemap (6 found); lane 04 site census (district_sites.csv):
+# the district site runs on Apptegy.
+- slug: marion-school-board
+  jurisdiction: marion-school-district
+  level: schools
+  kind: school_board
+  name: Marion School District Board of Directors
+  short_name: School Board
+  website_url: null
+  video_channel_url: null
+  seat_layer: school_zone
+  seat_key: '09390'
+  enabled: false
+  tier: A
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources:
+  - key: thrillshare
+    roles: [agenda, minutes]
+    platform: apptegy
+    adapter: thrillshare
+    url: https://marionar.sites.thrillshare.com/documents/state-required-information/policy-data-and-informational-docs/msd-school-board-information/minutes-of-regular-and-special-meetings-of-the-school-board/2025-26/846946
+    collector: null
+    enabled: false
+# Evidence: lane 03 Apptegy sitemap pass (~/square-survey/apptegy_out_k.json on Office): board
+# agenda or minutes folder in the sitemap (8 found); lane 04 site census (district_sites.csv):
+# the district site runs on Apptegy.
+- slug: earle-school-board
+  jurisdiction: earle-school-district
+  level: schools
+  kind: school_board
+  name: Earle School District Board of Directors
+  short_name: School Board
+  website_url: null
+  video_channel_url: null
+  seat_layer: school_zone
+  seat_key: '05550'
+  enabled: false
+  tier: A
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources:
+  - key: thrillshare
+    roles: [agenda, minutes]
+    platform: apptegy
+    adapter: thrillshare
+    url: https://www.earle.crsc.k12.ar.us/documents/state-required-info/minutes-of-regular-and-special-board-meetings/546414
+    collector: null
+    enabled: false

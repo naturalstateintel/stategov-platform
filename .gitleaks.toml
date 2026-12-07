@@ -1,0 +1,25 @@
+title = "StateGov Platform OSS gitleaks config"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Census geo-spine dataset identifiers (non-credentials)"
+paths = [
+  '''scripts/geo_spine/sources\.json$''',
+  '''src/legtrack_platform/docket/geo_spine_data/manifest\.json$''',
+]
+
+[[allowlists]]
+description = "Test fixtures: geocode cache keys and public municipal council test ids"
+paths = [
+  '''tests/fixtures/docket_polite/replay_run\.json$''',
+  '''tests/test_docket_mscouncils\.py$''',
+]
+
+[[allowlists]]
+description = "Public SharePoint guest-access folder URL published by municipal utility"
+condition = "AND"
+paths = ['''src/legtrack_platform/docket/ingest\.py$''']
+regexTarget = "line"
+regexes = ['''folderid=[0-9a-f]+&authkey=''']

@@ -1,0 +1,9 @@
+Subject: Your StateGov invite is waiting
+
+Hi,
+
+Your invitation is still open. Use this link to accept it and sign in.
+
+Accept your invitation: $invite_url
+
+Tal

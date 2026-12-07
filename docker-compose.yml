@@ -1,0 +1,46 @@
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: stategov
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-stategov}
+      POSTGRES_DB: stategov_platform
+    volumes:
+      - platform_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U stategov -d stategov_platform"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  platform-api:
+    build: .
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "${PORT:-8000}:8000"
+    environment:
+      PORT: "8000"
+      DATABASE_URL: "postgresql+asyncpg://stategov:${POSTGRES_PASSWORD:-stategov}@postgres:5432/stategov_platform"
+      API_PUBLIC_BASE_URL: "${API_PUBLIC_BASE_URL:-http://localhost:8000}"
+      ADMIN_EMAILS: "${ADMIN_EMAILS:-admin@example.org}"
+      OPS_ALERT_EMAIL: "${OPS_ALERT_EMAIL:-ops@example.org}"
+      CLERK_JWKS_URL: "${CLERK_JWKS_URL:-}"
+      LEGISCAN_API_KEY: "${LEGISCAN_API_KEY:-}"
+      OPENROUTER_API_KEY: "${OPENROUTER_API_KEY:-}"
+      MEDIA_API_BASE: "${MEDIA_API_BASE:-http://host.docker.internal:8001}"
+
+  arkleg-ingester:
+    build: .
+    profiles: ["scrapers"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: "postgresql+asyncpg://stategov:${POSTGRES_PASSWORD:-stategov}@postgres:5432/stategov_platform"
+      LEGISCAN_API_KEY: "${LEGISCAN_API_KEY:-}"
+    command: ["python", "-m", "legtrack_platform.workers.arkleg_ingester"]
+
+volumes:
+  platform_pgdata:

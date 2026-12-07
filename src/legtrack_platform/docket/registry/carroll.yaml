@@ -1,0 +1,192 @@
+# Carroll County: the registry for The Square.
+# Schema: src/legtrack_platform/docket/registry/schema.py
+# Guide:  docs/docket-registry-yaml.md
+#
+# School districts only, written 2026-10-27 by statewide WS7 (plan section
+# 10, item 6). Each district here is one the geography spine
+# (docket/geo_spine_data, governments.csv.gz) puts in this county, and each
+# entry is disabled, so nothing here is served yet. The county, its cities
+# and towns come with WS8. Sources and coverage states follow the WS8a rules
+# (benton.yaml's header): platforms and URLs come only from the lane 03 and
+# lane 04 research and their stored survey files, nothing was fetched to
+# write this file, and a board with no researched records location stays
+# coverage_state unknown with no sources. School boards are tier A.
+
+schema_version: 1
+scope: county
+county:
+  name: Carroll County
+  fips: '05015'
+places: []
+jurisdictions:
+- slug: berryville-public-schools
+  level: schools
+  kind: school_district
+  name: Berryville Public Schools
+  geoid: '0503150'
+  boundary_layer: school_district
+  spine_id: '91a01f43-5d46-5480-a5da-08f5af98d634'
+  enabled: false
+- slug: eureka-springs-school-district
+  level: schools
+  kind: school_district
+  name: Eureka Springs School District
+  geoid: '0505970'
+  boundary_layer: school_district
+  spine_id: '68e7115b-a64e-5e33-be80-9ffff80b8b0c'
+  enabled: false
+- slug: green-forest-school-district
+  level: schools
+  kind: school_district
+  name: Green Forest School District
+  geoid: '0506870'
+  boundary_layer: school_district
+  spine_id: '89bf9d2b-12e4-570e-983f-1f9f59498ba1'
+  enabled: false
+- slug: alpena-school-district
+  level: schools
+  kind: school_district
+  name: Alpena School District
+  geoid: '0502280'
+  boundary_layer: school_district
+  spine_id: 'e9155139-9edf-5372-8fe5-9a3bba6248cb'
+  enabled: false
+bodies:
+# Evidence: lane 03 Apptegy sitemap pass (~/square-survey/apptegy_out_k.json on Office): board
+# agenda or minutes folder in the sitemap (3 found); lane 04 site census (district_sites.csv):
+# the district site runs on Apptegy.
+- slug: berryville-school-board
+  jurisdiction: berryville-public-schools
+  level: schools
+  kind: school_board
+  name: Berryville Public Schools Board of Directors
+  short_name: School Board
+  website_url: null
+  video_channel_url: null
+  seat_layer: school_zone
+  seat_key: '03150'
+  enabled: false
+  tier: A
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources:
+  - key: thrillshare
+    roles: [agenda, minutes]
+    platform: apptegy
+    adapter: thrillshare
+    url: https://www.bobcat.k12.ar.us/documents/--state-req.-info/school-board/school-board-minutes-/2025-26-school-board-minutes/837470
+    collector: null
+    enabled: false
+# Evidence: lane 04 (04-school-districts.md; ~/square-research/04-school on Office) and lane 03
+# school survey (~/square-survey/schools_out_class.json on Office): no board records location
+# found; lane 04 site census (district_sites.csv): the district site runs on Apptegy.
+# Fill pass 2026-10-28 (polite reads from docket-ingester; ~/square-survey/ws7/fill_out on
+# Office): the adapter listed 1 agenda and 3 minutes files; the minutes are one file per school
+# year.
+- slug: eureka-springs-school-board
+  jurisdiction: eureka-springs-school-district
+  level: schools
+  kind: school_board
+  name: Eureka Springs School District Board of Directors
+  short_name: School Board
+  website_url: null
+  video_channel_url: null
+  enabled: false
+  tier: A
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources:
+  - key: thrillshare
+    roles: [agenda, minutes]
+    platform: apptegy
+    adapter: thrillshare
+    url: >-
+      https://www.eurekaspringsschools.k12.ar.us/documents/state-required/board-minutes,-board-policy-and-personnel-policies/board-agenda/831736
+    config:
+      section: 112908
+      agenda_folders: [831736]
+      minutes_folders: [213466]
+    collector: null
+    enabled: false
+# Evidence: lane 03 school survey (~/square-survey/schools_out_class.json on Office): board page
+# with 5 PDFs and 17 minutes links; lane 04 site census (district_sites.csv): the district site
+# runs on SmartSites (ParentSquare).
+- slug: green-forest-school-board
+  jurisdiction: green-forest-school-district
+  level: schools
+  kind: school_board
+  name: Green Forest School District Board of Directors
+  short_name: School Board
+  website_url: null
+  video_channel_url: null
+  seat_layer: school_zone
+  seat_key: '06870'
+  enabled: false
+  tier: A
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources:
+  - key: board_page
+    roles: [agenda, minutes]
+    platform: smartsites
+    adapter: smartsites
+    url: https://www.gf.k12.ar.us/board-minutes
+    collector: null
+    enabled: false
+# Evidence: lane 03 school survey (~/square-survey/schools_out_class.json on Office): board page
+# with 137 PDFs and 101 minutes links; lane 04 site census (district_sites.csv): the district
+# site runs on SmartSites (ParentSquare).
+- slug: alpena-school-board
+  jurisdiction: alpena-school-district
+  level: schools
+  kind: school_board
+  name: Alpena School District Board of Directors
+  short_name: School Board
+  website_url: null
+  video_channel_url: null
+  seat_layer: school_zone
+  seat_key: '02280'
+  enabled: false
+  tier: A
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources:
+  - key: board_page
+    roles: [agenda, minutes]
+    platform: smartsites
+    adapter: smartsites
+    url: https://www.alpenaschools.k12.ar.us/regular-and-special-board-meeting-2
+    collector: null
+    enabled: false

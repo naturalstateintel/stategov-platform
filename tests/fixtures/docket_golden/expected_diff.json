@@ -1,0 +1,808 @@
+{
+  "version": 1,
+  "_notes": [
+    "Approved differences between the frozen /api/docket/* answers and what this tree serves to a client that sends no X-Square-Capabilities header. tests/docket_golden/test_docket_golden.py fails on any difference no rule here approves.",
+    "A rule approves one diff when: the request key matches one of 'requests' (fnmatch), 'op' is equal, 'path' matches the normalized path (list elements are [], fnmatch), every 'where' entry matches the added or changed element (a string is an fnmatch pattern), and the new value is in 'values' when given.",
+    "Ops: add and remove (a list element, matched by id or body.id), change (a value; null to a value counts), reorder (common list elements in a new order). Shape changes (key_added, key_removed, key_order, type) can never be approved: new keys reach new clients only behind a capability (docs/docket-contract.md).",
+    "Nothing here approves a removal or a share_of_zip change, for any zip, and the only reorders approved are the sort-<zip>-* rules (WS4 stable body sort): same bodies, same ids, a new order within one kind. Follows and push alerts point at body and item ids, and an old build shows share_of_zip as a percent.",
+    "Changing this file is a reviewed change: add the narrowest rule, name the workstream in 'ws', and say why. Do not widen 'requests' to '*' for data changes.",
+    "'zips' holds the rules for each of the 14 covered zips (every zip is listed, even with no rules); 'shared' for the answers that are not per zip (/places, meetings, items, members, the uncovered-zip errors); 'all' applies everywhere."
+  ],
+  "zips": {
+    "72801": [],
+    "71901": [
+      {
+        "id": "spine-71901-fountain-lake",
+        "ws": "WS3",
+        "why": "With DOCKET_GEO_SPINE on, the population-share rule (at least 1% of the zip's residents) adds City of Fountain Lake: 481 of the zip's 2020 residents (1.6%) live in Fountain Lake; 4.1% of its area. Reviewed by WS3 against the 2020 blocks; the flag is off in production.",
+        "requests": [
+          "GET /api/docket/places/71901"
+        ],
+        "op": "add",
+        "path": "jurisdictions[]",
+        "where": {
+          "level": "city",
+          "name": "City of Fountain Lake",
+          "geoid": "0524700"
+        }
+      },
+      {
+        "id": "sort-71901-bodies",
+        "ws": "WS4",
+        "why": "WS4 stable body sort: bodies of one kind follow the registry YAML order, then slug, instead of table order. School boards in 71901 were lakeside-school-board, hssd-school-board, cutter-morning-star-school-board, fountain-lake-school-board; now hssd-school-board, lakeside-school-board, fountain-lake-school-board, cutter-morning-star-school-board. Same bodies and ids. Approved by team-lead 2026-10-27.",
+        "requests": [
+          "GET /api/docket/places/71901"
+        ],
+        "op": "reorder",
+        "path": "bodies[]",
+        "values": [
+          [
+            "03d917e2-4115-4584-a5e0-1967b1296bb3",
+            "42a99187-8161-4586-94fd-33877dd2fb8f",
+            "a2c12db3-95e2-4179-8f8c-211cea3a37be",
+            "5007e773-08fb-4273-8b34-9c2aabee94fe",
+            "33277224-1451-412b-a523-dc24a5668ad3",
+            "93e80b03-1bd8-480f-aba6-db532186ee46",
+            "64573c5c-de7b-42b5-a240-7d189816c22b",
+            "d988a2fc-b69d-4fc1-9565-38d465e44ea0",
+            "cd9dc1f3-4664-47d6-ac78-3c1e5b3432a7"
+          ]
+        ]
+      },
+      {
+        "id": "sort-71901-groups",
+        "ws": "WS4",
+        "why": "The reps groups follow the same body order.",
+        "requests": [
+          "GET /api/docket/reps?*zip=71901*",
+          "POST /api/docket/reps *\"zip\": \"71901\"*"
+        ],
+        "op": "reorder",
+        "path": "groups[]",
+        "values": [
+          [
+            "body:03d917e2-4115-4584-a5e0-1967b1296bb3",
+            "body:42a99187-8161-4586-94fd-33877dd2fb8f",
+            "body:a2c12db3-95e2-4179-8f8c-211cea3a37be",
+            "body:5007e773-08fb-4273-8b34-9c2aabee94fe",
+            "body:33277224-1451-412b-a523-dc24a5668ad3",
+            "body:93e80b03-1bd8-480f-aba6-db532186ee46",
+            "body:64573c5c-de7b-42b5-a240-7d189816c22b",
+            "body:d988a2fc-b69d-4fc1-9565-38d465e44ea0",
+            "body:cd9dc1f3-4664-47d6-ac78-3c1e5b3432a7"
+          ]
+        ]
+      }
+    ],
+    "71913": [
+      {
+        "id": "gov-71913-jurisdiction",
+        "ws": "WS3",
+        "why": "The geography spine adds Hot Spring County to 71913 (missing today).",
+        "requests": [
+          "GET /api/docket/places/71913"
+        ],
+        "op": "add",
+        "path": "jurisdictions[]",
+        "where": {
+          "level": "county",
+          "name": "Hot Spring County"
+        }
+      },
+      {
+        "id": "gov-71913-boundary",
+        "ws": "WS3",
+        "why": "The county boundary of Hot Spring County is drawn for 71913.",
+        "requests": [
+          "GET /api/docket/boundaries?layer=county&zip=71913"
+        ],
+        "op": "add",
+        "path": "features[]",
+        "where": {
+          "properties.layer": "county",
+          "properties.label": "Hot Spring County"
+        }
+      },
+      {
+        "id": "gov-71913-boundary-source",
+        "ws": "WS3",
+        "why": "The boundary source cited for Hot Spring County.",
+        "requests": [
+          "GET /api/docket/places/71913",
+          "GET /api/docket/boundaries?layer=county&zip=71913"
+        ],
+        "op": "add",
+        "path": "sources[]",
+        "where": {
+          "kind": "boundary"
+        }
+      },
+      {
+        "id": "gov-71913-body",
+        "ws": "WS8",
+        "why": "Once collected, Hot Spring County's governing body is listed for 71913.",
+        "requests": [
+          "GET /api/docket/places/71913"
+        ],
+        "op": "add",
+        "path": "bodies[]",
+        "where": {
+          "level": "county",
+          "jurisdiction_name": "Hot Spring County"
+        }
+      },
+      {
+        "id": "gov-71913-reps",
+        "ws": "WS8",
+        "why": "Once its roster is collected, Hot Spring County's body gets a reps group.",
+        "requests": [
+          "GET /api/docket/reps?*zip=71913",
+          "POST /api/docket/reps *\"zip\": \"71913\"*"
+        ],
+        "op": "add",
+        "path": "groups[]",
+        "where": {
+          "body.level": "county",
+          "body.jurisdiction_name": "Hot Spring County"
+        }
+      },
+      {
+        "id": "gov-71913-week-upcoming",
+        "ws": "WS8",
+        "why": "Meetings of Hot Spring County's body show in the 71913 week.",
+        "requests": [
+          "GET /api/docket/week?*zip=71913"
+        ],
+        "op": "add",
+        "path": "upcoming[]",
+        "where": {
+          "body.level": "county",
+          "body.name": "Hot Spring County*"
+        }
+      },
+      {
+        "id": "gov-71913-week-recent",
+        "ws": "WS8",
+        "why": "Meetings of Hot Spring County's body show in the 71913 week.",
+        "requests": [
+          "GET /api/docket/week?*zip=71913"
+        ],
+        "op": "add",
+        "path": "recent[]",
+        "where": {
+          "body.level": "county",
+          "body.name": "Hot Spring County*"
+        }
+      },
+      {
+        "id": "gov-71913-week-next",
+        "ws": "WS8",
+        "why": "Meetings of Hot Spring County's body show in the 71913 week.",
+        "requests": [
+          "GET /api/docket/week?*zip=71913"
+        ],
+        "op": "add",
+        "path": "next[]",
+        "where": {
+          "body.level": "county",
+          "body.name": "Hot Spring County*"
+        }
+      },
+      {
+        "id": "gov-71913-week-headline",
+        "ws": "WS8",
+        "why": "The week headline counts and text follow the added meetings.",
+        "requests": [
+          "GET /api/docket/week?*zip=71913"
+        ],
+        "op": "change",
+        "path": "headline.*"
+      },
+      {
+        "id": "gov-71913-week-quiet",
+        "ws": "WS8",
+        "why": "A quiet week stops being quiet when the added body meets.",
+        "requests": [
+          "GET /api/docket/week?*zip=71913"
+        ],
+        "op": "change",
+        "path": "quiet",
+        "values": [
+          false
+        ]
+      },
+      {
+        "id": "spine-71913-diamondhead",
+        "ws": "WS3",
+        "why": "With DOCKET_GEO_SPINE on, the population-share rule (at least 1% of the zip's residents) adds City of Diamondhead: 1,043 of the zip's 2020 residents (2.2%) live in Diamondhead, incorporated in 2026; 1.8% of its area. Reviewed by WS3 against the 2020 blocks; the flag is off in production.",
+        "requests": [
+          "GET /api/docket/places/71913"
+        ],
+        "op": "add",
+        "path": "jurisdictions[]",
+        "where": {
+          "level": "city",
+          "name": "City of Diamondhead",
+          "geoid": "0518880"
+        }
+      },
+      {
+        "id": "sort-71913-bodies",
+        "ws": "WS4",
+        "why": "WS4 stable body sort: bodies of one kind follow the registry YAML order, then slug, instead of table order. School boards in 71913 were lakeside-school-board, hssd-school-board, mountain-pine-school-board, lake-hamilton-school-board; now hssd-school-board, lake-hamilton-school-board, lakeside-school-board, mountain-pine-school-board. Same bodies and ids. Approved by team-lead 2026-10-27.",
+        "requests": [
+          "GET /api/docket/places/71913"
+        ],
+        "op": "reorder",
+        "path": "bodies[]",
+        "values": [
+          [
+            "03d917e2-4115-4584-a5e0-1967b1296bb3",
+            "42a99187-8161-4586-94fd-33877dd2fb8f",
+            "a2c12db3-95e2-4179-8f8c-211cea3a37be",
+            "5007e773-08fb-4273-8b34-9c2aabee94fe",
+            "991c8b52-7714-4b28-8e12-7f1a3aa9d552",
+            "33277224-1451-412b-a523-dc24a5668ad3",
+            "84abbd42-94c1-4db4-94c2-4aa341480e4c",
+            "d988a2fc-b69d-4fc1-9565-38d465e44ea0",
+            "cd9dc1f3-4664-47d6-ac78-3c1e5b3432a7"
+          ]
+        ]
+      },
+      {
+        "id": "sort-71913-groups",
+        "ws": "WS4",
+        "why": "The reps groups follow the same body order.",
+        "requests": [
+          "GET /api/docket/reps?*zip=71913*",
+          "POST /api/docket/reps *\"zip\": \"71913\"*"
+        ],
+        "op": "reorder",
+        "path": "groups[]",
+        "values": [
+          [
+            "body:03d917e2-4115-4584-a5e0-1967b1296bb3",
+            "body:42a99187-8161-4586-94fd-33877dd2fb8f",
+            "body:a2c12db3-95e2-4179-8f8c-211cea3a37be",
+            "body:5007e773-08fb-4273-8b34-9c2aabee94fe",
+            "body:991c8b52-7714-4b28-8e12-7f1a3aa9d552",
+            "body:33277224-1451-412b-a523-dc24a5668ad3",
+            "body:84abbd42-94c1-4db4-94c2-4aa341480e4c",
+            "body:d988a2fc-b69d-4fc1-9565-38d465e44ea0",
+            "body:cd9dc1f3-4664-47d6-ac78-3c1e5b3432a7"
+          ]
+        ]
+      }
+    ],
+    "72315": [
+      {
+        "id": "gov-72315-jurisdiction",
+        "ws": "WS3",
+        "why": "The geography spine adds City of Gosnell to 72315 (missing today).",
+        "requests": [
+          "GET /api/docket/places/72315"
+        ],
+        "op": "add",
+        "path": "jurisdictions[]",
+        "where": {
+          "level": "city",
+          "name": "City of Gosnell"
+        }
+      },
+      {
+        "id": "gov-72315-boundary",
+        "ws": "WS3",
+        "why": "The city boundary of City of Gosnell is drawn for 72315.",
+        "requests": [
+          "GET /api/docket/boundaries?layer=city&zip=72315"
+        ],
+        "op": "add",
+        "path": "features[]",
+        "where": {
+          "properties.layer": "city",
+          "properties.label": "Gosnell*"
+        }
+      },
+      {
+        "id": "gov-72315-boundary-source",
+        "ws": "WS3",
+        "why": "The boundary source cited for City of Gosnell.",
+        "requests": [
+          "GET /api/docket/places/72315",
+          "GET /api/docket/boundaries?layer=city&zip=72315"
+        ],
+        "op": "add",
+        "path": "sources[]",
+        "where": {
+          "kind": "boundary"
+        }
+      },
+      {
+        "id": "gov-72315-body",
+        "ws": "WS8",
+        "why": "Once collected, City of Gosnell's governing body is listed for 72315.",
+        "requests": [
+          "GET /api/docket/places/72315"
+        ],
+        "op": "add",
+        "path": "bodies[]",
+        "where": {
+          "level": "city",
+          "jurisdiction_name": "City of Gosnell"
+        }
+      },
+      {
+        "id": "gov-72315-reps",
+        "ws": "WS8",
+        "why": "Once its roster is collected, City of Gosnell's body gets a reps group.",
+        "requests": [
+          "GET /api/docket/reps?*zip=72315",
+          "POST /api/docket/reps *\"zip\": \"72315\"*"
+        ],
+        "op": "add",
+        "path": "groups[]",
+        "where": {
+          "body.level": "city",
+          "body.jurisdiction_name": "City of Gosnell"
+        }
+      },
+      {
+        "id": "gov-72315-week-upcoming",
+        "ws": "WS8",
+        "why": "Meetings of City of Gosnell's body show in the 72315 week.",
+        "requests": [
+          "GET /api/docket/week?*zip=72315"
+        ],
+        "op": "add",
+        "path": "upcoming[]",
+        "where": {
+          "body.level": "city",
+          "body.name": "Gosnell*"
+        }
+      },
+      {
+        "id": "gov-72315-week-recent",
+        "ws": "WS8",
+        "why": "Meetings of City of Gosnell's body show in the 72315 week.",
+        "requests": [
+          "GET /api/docket/week?*zip=72315"
+        ],
+        "op": "add",
+        "path": "recent[]",
+        "where": {
+          "body.level": "city",
+          "body.name": "Gosnell*"
+        }
+      },
+      {
+        "id": "gov-72315-week-next",
+        "ws": "WS8",
+        "why": "Meetings of City of Gosnell's body show in the 72315 week.",
+        "requests": [
+          "GET /api/docket/week?*zip=72315"
+        ],
+        "op": "add",
+        "path": "next[]",
+        "where": {
+          "body.level": "city",
+          "body.name": "Gosnell*"
+        }
+      },
+      {
+        "id": "gov-72315-week-headline",
+        "ws": "WS8",
+        "why": "The week headline counts and text follow the added meetings.",
+        "requests": [
+          "GET /api/docket/week?*zip=72315"
+        ],
+        "op": "change",
+        "path": "headline.*"
+      },
+      {
+        "id": "gov-72315-week-quiet",
+        "ws": "WS8",
+        "why": "A quiet week stops being quiet when the added body meets.",
+        "requests": [
+          "GET /api/docket/week?*zip=72315"
+        ],
+        "op": "change",
+        "path": "quiet",
+        "values": [
+          false
+        ]
+      },
+      {
+        "id": "sort-72315-bodies",
+        "ws": "WS4",
+        "why": "WS4 stable body sort: bodies of one kind follow the registry YAML order, then slug, instead of table order. School boards in 72315 were armorel-school-board, gosnell-school-board, rivercrest-school-board, blytheville-school-board; now blytheville-school-board, armorel-school-board, gosnell-school-board, rivercrest-school-board (Blytheville's own district first, moved to the top of the county's school boards in mississippi.yaml). Same bodies and ids. Approved by team-lead 2026-10-27.",
+        "requests": [
+          "GET /api/docket/places/72315"
+        ],
+        "op": "reorder",
+        "path": "bodies[]",
+        "values": [
+          [
+            "3a551803-0c4c-43ee-92d4-cc1813b9ff13",
+            "25eec38a-6e71-4b79-9104-d1b8cfa57c0f",
+            "b95f2a92-806a-424e-8e48-612fa8e3b113",
+            "0c6b3d71-3eca-48fb-bf52-5246f0ee2fce",
+            "26099f49-ea67-4598-bf39-c7bcb0569867",
+            "4b8eeda7-bfd1-4628-b5b5-e233fee8bf3d",
+            "d988a2fc-b69d-4fc1-9565-38d465e44ea0",
+            "cd9dc1f3-4664-47d6-ac78-3c1e5b3432a7"
+          ]
+        ]
+      },
+      {
+        "id": "sort-72315-groups",
+        "ws": "WS4",
+        "why": "The reps groups follow the same body order.",
+        "requests": [
+          "GET /api/docket/reps?*zip=72315*",
+          "POST /api/docket/reps *\"zip\": \"72315\"*"
+        ],
+        "op": "reorder",
+        "path": "groups[]",
+        "values": [
+          [
+            "body:3a551803-0c4c-43ee-92d4-cc1813b9ff13",
+            "body:25eec38a-6e71-4b79-9104-d1b8cfa57c0f",
+            "body:b95f2a92-806a-424e-8e48-612fa8e3b113",
+            "body:0c6b3d71-3eca-48fb-bf52-5246f0ee2fce",
+            "body:26099f49-ea67-4598-bf39-c7bcb0569867",
+            "body:4b8eeda7-bfd1-4628-b5b5-e233fee8bf3d",
+            "body:d988a2fc-b69d-4fc1-9565-38d465e44ea0",
+            "body:cd9dc1f3-4664-47d6-ac78-3c1e5b3432a7"
+          ]
+        ]
+      }
+    ],
+    "72370": [
+      {
+        "id": "spine-72370-etowah",
+        "ws": "WS3",
+        "why": "With DOCKET_GEO_SPINE on, the population-share rule (at least 1% of the zip's residents) adds Town of Etowah: 162 of the zip's 2020 residents (2.1%) live in Etowah; 2.7% of its area. A town shows as level city to old builds. Reviewed by WS3 against the 2020 blocks; the flag is off in production.",
+        "requests": [
+          "GET /api/docket/places/72370"
+        ],
+        "op": "add",
+        "path": "jurisdictions[]",
+        "where": {
+          "level": "city",
+          "name": "Town of Etowah",
+          "geoid": "0522120"
+        }
+      },
+      {
+        "id": "sort-72370-bodies",
+        "ws": "WS4",
+        "why": "WS4 stable body sort: bodies of one kind follow the registry YAML order, then slug, instead of table order. School boards in 72370 were manila-school-board, rivercrest-school-board, osceola-school-board; now osceola-school-board, manila-school-board, rivercrest-school-board. Same bodies and ids. Approved by team-lead 2026-10-27.",
+        "requests": [
+          "GET /api/docket/places/72370"
+        ],
+        "op": "reorder",
+        "path": "bodies[]",
+        "values": [
+          [
+            "846f09db-8234-4798-8349-47fc47a51802",
+            "25eec38a-6e71-4b79-9104-d1b8cfa57c0f",
+            "ce1d24ba-2a8b-4630-bfc4-ede8dfc0406d",
+            "493970d0-97bd-44c8-a3cd-159aba438d38",
+            "4b8eeda7-bfd1-4628-b5b5-e233fee8bf3d",
+            "d988a2fc-b69d-4fc1-9565-38d465e44ea0",
+            "cd9dc1f3-4664-47d6-ac78-3c1e5b3432a7"
+          ]
+        ]
+      },
+      {
+        "id": "sort-72370-groups",
+        "ws": "WS4",
+        "why": "The reps groups follow the same body order.",
+        "requests": [
+          "GET /api/docket/reps?*zip=72370*",
+          "POST /api/docket/reps *\"zip\": \"72370\"*"
+        ],
+        "op": "reorder",
+        "path": "groups[]",
+        "values": [
+          [
+            "body:846f09db-8234-4798-8349-47fc47a51802",
+            "body:25eec38a-6e71-4b79-9104-d1b8cfa57c0f",
+            "body:ce1d24ba-2a8b-4630-bfc4-ede8dfc0406d",
+            "body:493970d0-97bd-44c8-a3cd-159aba438d38",
+            "body:4b8eeda7-bfd1-4628-b5b5-e233fee8bf3d",
+            "body:d988a2fc-b69d-4fc1-9565-38d465e44ea0",
+            "body:cd9dc1f3-4664-47d6-ac78-3c1e5b3432a7"
+          ]
+        ]
+      }
+    ],
+    "72201": [],
+    "72202": [],
+    "72204": [],
+    "72205": [],
+    "72207": [
+      {
+        "id": "spine-72207-cammack-village",
+        "ws": "WS3",
+        "why": "With DOCKET_GEO_SPINE on, the population-share rule (at least 1% of the zip's residents) adds City of Cammack Village: 778 of the zip's 2020 residents (7.1%) live in Cammack Village; 7.0% of its area. Reviewed by WS3 against the 2020 blocks; the flag is off in production.",
+        "requests": [
+          "GET /api/docket/places/72207"
+        ],
+        "op": "add",
+        "path": "jurisdictions[]",
+        "where": {
+          "level": "city",
+          "name": "City of Cammack Village",
+          "geoid": "0510780"
+        }
+      }
+    ],
+    "72209": [],
+    "72211": [],
+    "72212": [],
+    "72227": []
+  },
+  "shared": [],
+  "all": [
+    {
+      "id": "summary-item-title",
+      "ws": "WS1",
+      "why": "Plain-language summaries are regenerated when the summary key or prompt changes (WS1). The method stays one of the three legacy values.",
+      "requests": [
+        "*"
+      ],
+      "op": "change",
+      "path": "*items[].title"
+    },
+    {
+      "id": "summary-item-method",
+      "ws": "WS1",
+      "why": "Plain-language summaries are regenerated when the summary key or prompt changes (WS1). The method stays one of the three legacy values.",
+      "requests": [
+        "*"
+      ],
+      "op": "change",
+      "path": "*items[].plain_method",
+      "values": [
+        "ai_from_source",
+        "derived",
+        "as_posted"
+      ]
+    },
+    {
+      "id": "summary-plain-title",
+      "ws": "WS1",
+      "why": "Plain-language summaries are regenerated when the summary key or prompt changes (WS1). The method stays one of the three legacy values.",
+      "requests": [
+        "GET /api/docket/items/*"
+      ],
+      "op": "change",
+      "path": "plain.title"
+    },
+    {
+      "id": "summary-plain-summary",
+      "ws": "WS1",
+      "why": "Plain-language summaries are regenerated when the summary key or prompt changes (WS1). The method stays one of the three legacy values.",
+      "requests": [
+        "GET /api/docket/items/*"
+      ],
+      "op": "change",
+      "path": "plain.summary"
+    },
+    {
+      "id": "summary-plain-method",
+      "ws": "WS1",
+      "why": "Plain-language summaries are regenerated when the summary key or prompt changes (WS1). The method stays one of the three legacy values.",
+      "requests": [
+        "GET /api/docket/items/*"
+      ],
+      "op": "change",
+      "path": "plain.method",
+      "values": [
+        "ai_from_source",
+        "derived",
+        "as_posted"
+      ]
+    },
+    {
+      "id": "summary-plain-source",
+      "ws": "WS1",
+      "why": "A regenerated summary can cite a different source document of the same meeting.",
+      "requests": [
+        "GET /api/docket/items/*"
+      ],
+      "op": "change",
+      "path": "plain.source_id"
+    },
+    {
+      "id": "summary-vote-title",
+      "ws": "WS1",
+      "why": "Plain-language summaries are regenerated when the summary key or prompt changes (WS1). The method stays one of the three legacy values.",
+      "requests": [
+        "*"
+      ],
+      "op": "change",
+      "path": "*recent_votes[].title"
+    },
+    {
+      "id": "summary-history-title",
+      "ws": "WS1",
+      "why": "Plain-language summaries are regenerated when the summary key or prompt changes (WS1). The method stays one of the three legacy values.",
+      "requests": [
+        "GET /api/docket/items/*"
+      ],
+      "op": "change",
+      "path": "history[].title"
+    }
+  ],
+  "_spine_candidates": {
+    "_why": "Governments the draft geography spine (self-hosted worker ~/Projects/square-geo-spine/out/zip_spine_v0.csv, 2020 Census blocks) places in each covered zip with at least one resident, and that today's answer does not list. Not approved: WS3 adds rules for the ones it serves (with the legacy level, so a town is level city) after review. Only Hot Spring County (71913) and the City of Gosnell (72315) are approved now.",
+    "72801": [],
+    "71901": [
+      {
+        "level": "county",
+        "geoid": "05059",
+        "name": "Hot Spring County",
+        "residents": 60,
+        "pop_share": 0.002,
+        "area_share": 0.0059
+      },
+      {
+        "level": "city",
+        "geoid": "0524700",
+        "name": "Fountain Lake town",
+        "residents": 461,
+        "pop_share": 0.0157,
+        "area_share": 0.0415
+      },
+      {
+        "level": "schools",
+        "geoid": "0502960",
+        "name": "Benton School District",
+        "residents": 136,
+        "pop_share": 0.0046,
+        "area_share": 0.0352
+      },
+      {
+        "level": "schools",
+        "geoid": "0509190",
+        "name": "Magnet Cove School District",
+        "residents": 41,
+        "pop_share": 0.0014,
+        "area_share": 0.0055
+      },
+      {
+        "level": "schools",
+        "geoid": "0509240",
+        "name": "Malvern Special School District",
+        "residents": 19,
+        "pop_share": 0.0006,
+        "area_share": 0.0005
+      },
+      {
+        "level": "schools",
+        "geoid": "0510170",
+        "name": "Mountain Pine School District",
+        "residents": 3,
+        "pop_share": 0.0001,
+        "area_share": 0.0061
+      }
+    ],
+    "71913": [
+      {
+        "level": "county",
+        "geoid": "05059",
+        "name": "Hot Spring County",
+        "residents": 708,
+        "pop_share": 0.0151,
+        "area_share": 0.2242
+      },
+      {
+        "level": "city",
+        "geoid": "0518880",
+        "name": "Diamondhead city",
+        "residents": 951,
+        "pop_share": 0.0203,
+        "area_share": 0.0177
+      },
+      {
+        "level": "schools",
+        "geoid": "0503240",
+        "name": "Bismarck Public Schools",
+        "residents": 263,
+        "pop_share": 0.0056,
+        "area_share": 0.1669
+      },
+      {
+        "level": "schools",
+        "geoid": "0509190",
+        "name": "Magnet Cove School District",
+        "residents": 54,
+        "pop_share": 0.0012,
+        "area_share": 0.0093
+      },
+      {
+        "level": "schools",
+        "geoid": "0509240",
+        "name": "Malvern Special School District",
+        "residents": 391,
+        "pop_share": 0.0084,
+        "area_share": 0.0479
+      }
+    ],
+    "72315": [
+      {
+        "level": "city",
+        "geoid": "0518160",
+        "name": "Dell town",
+        "residents": 15,
+        "pop_share": 0.0007,
+        "area_share": 0.002
+      },
+      {
+        "level": "city",
+        "geoid": "0527700",
+        "name": "Gosnell city",
+        "residents": 2712,
+        "pop_share": 0.1335,
+        "area_share": 0.0061
+      },
+      {
+        "level": "city",
+        "geoid": "0571900",
+        "name": "Victoria town",
+        "residents": 20,
+        "pop_share": 0.001,
+        "area_share": 0.0012
+      }
+    ],
+    "72370": [
+      {
+        "level": "city",
+        "geoid": "0522120",
+        "name": "Etowah town",
+        "residents": 162,
+        "pop_share": 0.021,
+        "area_share": 0.027
+      },
+      {
+        "level": "city",
+        "geoid": "0544150",
+        "name": "Marie town",
+        "residents": 23,
+        "pop_share": 0.003,
+        "area_share": 0.0003
+      },
+      {
+        "level": "schools",
+        "geoid": "0500048",
+        "name": "East Poinsett County School District",
+        "residents": 5,
+        "pop_share": 0.0006,
+        "area_share": 0.0258
+      }
+    ],
+    "72201": [],
+    "72202": [],
+    "72204": [],
+    "72205": [],
+    "72207": [
+      {
+        "level": "city",
+        "geoid": "0510780",
+        "name": "Cammack Village city",
+        "residents": 778,
+        "pop_share": 0.0705,
+        "area_share": 0.072
+      }
+    ],
+    "72209": [],
+    "72211": [],
+    "72212": [],
+    "72227": []
+  },
+  "_known_conflicts": [
+    "72209: Pulaski County Special School District is listed today (14.8% of the zip's area) but holds 0 of its 2020 residents. The spine rule in 02-geography-spine.md (include a government only when it has residents) would drop it, and this file approves no removal. WS3 must keep it for clients without coverage-v2, or Tal approves the drop here. Resolved by WS3 (2026-10-26): the legacy answer keeps every government the area rule lists today and only adds governments with at least 1% of the zip's residents, so PCSSD stays in 72209; the spine route (/api/docket/place) shows it as absent because it has no residents there."
+  ]
+}

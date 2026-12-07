@@ -1,0 +1,13 @@
+# T7. Recording request.
+# When: the office says in writing that no minutes are kept, or a vote matters and the minutes never post.
+# Do not use until Tal approves the recordings tier (master plan decision 9: off at launch).
+Subject: {body_name} meeting recording, {meeting_text}
+
+{greeting}
+
+Could you send me the recording of the {body_name}'s {meeting_text} meeting? A link or an audio file is fine. (Ark. Code Ann. §§ 25-19-105 and 25-19-106(d).)
+
+Thank you,
+{signer_name}
+{signer_phone}
+{reply_to}

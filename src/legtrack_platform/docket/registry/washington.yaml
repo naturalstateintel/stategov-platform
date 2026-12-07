@@ -1,0 +1,943 @@
+# Washington County: the registry for The Square.
+# Schema: src/legtrack_platform/docket/registry/schema.py
+# Guide:  docs/docket-registry-yaml.md
+#
+# Big-eight stub, written 2026-10-26 by statewide WS8a (plan section 10, item 12).
+# Every government here is one the geography spine (docket/geo_spine_data,
+# governments.csv.gz) puts in this county, and every entry is disabled, so
+# nothing here is served yet. Platforms, URLs and coverage states come only
+# from the lane 03 and lane 04 research and their stored survey files; nothing
+# was fetched to write this file. A body with no researched records location
+# stays coverage_state unknown with no sources.
+#
+# Tier rule (lane 08 wave 1): quorum courts and school boards are tier A;
+# city councils are tier A at 2020 population 10,000 or more, otherwise B.
+# Custodians name an office only (county clerk from the Secretary of State
+# list, city clerk or recorder title from the Municipal League directory).
+# Names and contact details stay in the lane 05 working files on Office.
+# Seat layers are set only where the AGIO ward, JP district or school zone
+# layer has the government.
+
+schema_version: 1
+scope: county
+county:
+  name: Washington County
+  fips: '05143'
+places: []
+jurisdictions:
+- slug: washington-county
+  level: county
+  kind: county
+  name: Washington County
+  geoid: '05143'
+  boundary_layer: county
+  census_class: H1
+  census_class_source: Census TIGER/Line 2026 county file (tl_2026_us_county), CLASSFP
+  enabled: false
+- slug: city-of-fayetteville
+  level: city
+  kind: city
+  name: City of Fayetteville
+  geoid: '0523290'
+  boundary_layer: city
+  census_class: C1
+  census_class_source: Census TIGER/Line 2026 place file (tl_2026_05_place), CLASSFP
+  enabled: false
+- slug: city-of-springdale
+  level: city
+  kind: city
+  name: City of Springdale
+  geoid: '0566080'
+  boundary_layer: city
+  census_class: C1
+  census_class_source: Census TIGER/Line 2026 place file (tl_2026_05_place), CLASSFP
+  enabled: false
+- slug: city-of-farmington
+  level: city
+  kind: city
+  name: City of Farmington
+  geoid: '0523170'
+  boundary_layer: city
+  census_class: C1
+  census_class_source: Census TIGER/Line 2026 place file (tl_2026_05_place), CLASSFP
+  enabled: false
+- slug: city-of-prairie-grove
+  level: city
+  kind: city
+  name: City of Prairie Grove
+  geoid: '0557170'
+  boundary_layer: city
+  census_class: C1
+  census_class_source: Census TIGER/Line 2026 place file (tl_2026_05_place), CLASSFP
+  enabled: false
+- slug: city-of-tontitown
+  level: city
+  kind: city
+  name: City of Tontitown
+  geoid: '0569740'
+  boundary_layer: city
+  census_class: C1
+  census_class_source: Census TIGER/Line 2026 place file (tl_2026_05_place), CLASSFP
+  enabled: false
+- slug: city-of-johnson
+  level: city
+  kind: city
+  name: City of Johnson
+  geoid: '0535500'
+  boundary_layer: city
+  census_class: C1
+  census_class_source: Census TIGER/Line 2026 place file (tl_2026_05_place), CLASSFP
+  enabled: false
+- slug: city-of-elkins
+  level: city
+  kind: city
+  name: City of Elkins
+  geoid: '0521190'
+  boundary_layer: city
+  census_class: C1
+  census_class_source: Census TIGER/Line 2026 place file (tl_2026_05_place), CLASSFP
+  enabled: false
+- slug: city-of-elm-springs
+  level: city
+  kind: city
+  name: City of Elm Springs
+  geoid: '0521430'
+  boundary_layer: city
+  census_class: C1
+  census_class_source: Census TIGER/Line 2026 place file (tl_2026_05_place), CLASSFP
+  enabled: false
+- slug: city-of-west-fork
+  level: city
+  kind: city
+  name: City of West Fork
+  geoid: '0574360'
+  boundary_layer: city
+  census_class: C1
+  census_class_source: Census TIGER/Line 2026 place file (tl_2026_05_place), CLASSFP
+  enabled: false
+- slug: city-of-lincoln
+  level: city
+  kind: city
+  name: City of Lincoln
+  geoid: '0539970'
+  boundary_layer: city
+  census_class: C1
+  census_class_source: Census TIGER/Line 2026 place file (tl_2026_05_place), CLASSFP
+  enabled: false
+- slug: city-of-goshen
+  level: city
+  kind: city
+  name: City of Goshen
+  geoid: '0527670'
+  boundary_layer: city
+  census_class: C1
+  census_class_source: Census TIGER/Line 2026 place file (tl_2026_05_place), CLASSFP
+  enabled: false
+- slug: city-of-greenland
+  level: city
+  kind: city
+  name: City of Greenland
+  geoid: '0528660'
+  boundary_layer: city
+  census_class: C1
+  census_class_source: Census TIGER/Line 2026 place file (tl_2026_05_place), CLASSFP
+  enabled: false
+- slug: city-of-winslow
+  level: city
+  kind: city
+  name: City of Winslow
+  geoid: '0576190'
+  boundary_layer: city
+  census_class: C1
+  census_class_source: Census TIGER/Line 2026 place file (tl_2026_05_place), CLASSFP
+  enabled: false
+- slug: springdale-school-district
+  level: schools
+  kind: school_district
+  name: Springdale School District
+  geoid: '0512660'
+  boundary_layer: school_district
+  spine_id: '77bc617f-4741-51f6-b573-7d8cd795692a'
+  enabled: false
+- slug: fayetteville-school-district
+  level: schools
+  kind: school_district
+  name: Fayetteville School District
+  geoid: '0506120'
+  boundary_layer: school_district
+  spine_id: '6cbcd21c-bb06-5312-a565-11c1bd2ea512'
+  enabled: false
+- slug: farmington-school-district
+  level: schools
+  kind: school_district
+  name: Farmington School District
+  geoid: '0506090'
+  boundary_layer: school_district
+  spine_id: 'fdc1ecea-94ec-5956-a0e2-e1a4bfc9948c'
+  enabled: false
+- slug: prairie-grove-school-district
+  level: schools
+  kind: school_district
+  name: Prairie Grove School District
+  geoid: '0511760'
+  boundary_layer: school_district
+  spine_id: '4328064f-ffbb-51d1-956e-59c39378ef98'
+  enabled: false
+- slug: lincoln-school-district
+  level: schools
+  kind: school_district
+  name: Lincoln School District
+  geoid: '0508940'
+  boundary_layer: school_district
+  spine_id: '21816557-5f6a-5d6e-900f-9171468eac1a'
+  enabled: false
+- slug: greenland-public-schools
+  level: schools
+  kind: school_district
+  name: Greenland Public Schools
+  geoid: '0506930'
+  boundary_layer: school_district
+  spine_id: '1fa7e785-b862-5392-a4ce-b89e15dbeb3a'
+  enabled: false
+- slug: elkins-school-district
+  level: schools
+  kind: school_district
+  name: Elkins School District
+  geoid: '0505760'
+  boundary_layer: school_district
+  spine_id: 'f0153287-f494-56f8-9877-5ece04e69799'
+  enabled: false
+- slug: west-fork-school-district
+  level: schools
+  kind: school_district
+  name: West Fork School District
+  geoid: '0514010'
+  boundary_layer: school_district
+  spine_id: '46bdcdc1-1d3f-5ed2-b9dd-3b3f93dd058c'
+  enabled: false
+bodies:
+# Evidence: lane 03 (03-agenda-platforms.md): GovAccess (Granicus) page with agendas and minutes
+# 2017-2024, YouTube, and CIS Arkansas.
+- slug: washington-quorum-court
+  jurisdiction: washington-county
+  level: county
+  kind: quorum_court
+  name: Washington County Quorum Court
+  short_name: Quorum Court
+  website_url: https://www.washingtoncountyar.gov/government/elected-officials/quorum-court
+  video_channel_url: null
+  seat_layer: jp_district
+  seat_key: Washington
+  enabled: false
+  tier: A
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  # The Secretary of State county clerk list names this office (lane 05;
+  # ~/research/square-statewide-05/sos/clerks.txt on Office). Contact details stay out of the
+  # repo until verified.
+  custodian:
+    office: Washington County Clerk
+    request_tier: C
+  sources:
+  - key: cis
+    roles: [agenda, minutes]
+    platform: cis_arkansas
+    adapter: cis_arkansas
+    url: https://documents.cisarkansas.com/
+    config:
+      county: Washington
+    collector: null
+    enabled: false
+  - key: govaccess
+    roles: [agenda, minutes]
+    platform: granicus
+    adapter: null
+    url: https://www.washingtoncountyar.gov/government/elected-officials/quorum-court
+    collector: null
+    enabled: false
+# Evidence: lane 03 (03-agenda-platforms.md): CivicClerk API, Cablecast, YouTube; agendas,
+# packets, minutes and video back to 2000.
+- slug: fayetteville-city-council
+  jurisdiction: city-of-fayetteville
+  level: city
+  kind: city_council
+  name: Fayetteville City Council
+  short_name: City Council
+  website_url: https://www.fayetteville-ar.gov/3947/Public-Meetings-Agendas-Minutes-Videos
+  video_channel_url: null
+  seat_layer: city_ward
+  seat_key: Fayetteville
+  enabled: false
+  tier: A
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  # The Arkansas Municipal League 2026 directory lists a clerk/treasurer for this government
+  # (lane 05; ~/research/square-statewide-05/aml/aml_cities.csv on Office). Contact details stay
+  # out of the repo.
+  custodian:
+    office: Fayetteville City Clerk/Treasurer
+    request_tier: C
+  sources:
+  - key: civicclerk
+    roles: [agenda, packet, minutes]
+    platform: civicclerk
+    adapter: civicclerk
+    url: https://fayettevillear.portal.civicclerk.com/
+    config:
+      api: https://fayettevillear.api.civicclerk.com/v1/Events
+    collector: null
+    enabled: false
+  - key: cablecast
+    roles: [video]
+    platform: cablecast
+    adapter: cablecast
+    url: https://reflect-fayetteville-ar.cablecast.tv/CablecastPublicSite/
+    collector: null
+    enabled: false
+# Evidence: lane 03 (03-agenda-platforms.md): Apptegy agenda-center folder, YouTube.
+- slug: springdale-city-council
+  jurisdiction: city-of-springdale
+  level: city
+  kind: city_council
+  name: Springdale City Council
+  short_name: City Council
+  website_url: null
+  video_channel_url: null
+  seat_layer: city_ward
+  seat_key: Springdale
+  enabled: false
+  tier: A
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  # The Arkansas Municipal League 2026 directory lists a clerk/treasurer for this government
+  # (lane 05; ~/research/square-statewide-05/aml/aml_cities.csv on Office). Contact details stay
+  # out of the repo.
+  custodian:
+    office: Springdale City Clerk/Treasurer
+    request_tier: C
+  sources:
+  - key: thrillshare
+    roles: [agenda, minutes]
+    platform: apptegy
+    adapter: thrillshare
+    url: https://www.springdalear.gov/documents/government/agenda-center/24570915
+    collector: null
+    enabled: false
+# Evidence: lane 03 survey (~/square-survey/cities_out_class.json on Office): agendas and
+# minutes page, 28 PDFs, 2026.
+- slug: farmington-city-council
+  jurisdiction: city-of-farmington
+  level: city
+  kind: city_council
+  name: Farmington City Council
+  short_name: City Council
+  website_url: https://www.cityoffarmington-ar.gov/agendas-and-minutes
+  video_channel_url: null
+  seat_layer: city_ward
+  seat_key: Farmington
+  enabled: false
+  tier: B
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  # The Arkansas Municipal League 2026 directory lists a clerk/treasurer for this government
+  # (lane 05; ~/research/square-statewide-05/aml/aml_cities.csv on Office). Contact details stay
+  # out of the repo.
+  custodian:
+    office: Farmington City Clerk/Treasurer
+    request_tier: C
+  sources:
+  - key: site
+    roles: [agenda, minutes]
+    platform: null
+    adapter: pdf_list
+    url: https://www.cityoffarmington-ar.gov/agendas-and-minutes
+    collector: null
+    enabled: false
+# Evidence: lane 03 (03-agenda-platforms.md): site returned 403 to the survey.
+- slug: prairie-grove-city-council
+  jurisdiction: city-of-prairie-grove
+  level: city
+  kind: city_council
+  name: Prairie Grove City Council
+  short_name: City Council
+  website_url: null
+  video_channel_url: null
+  seat_layer: city_ward
+  seat_key: Prairie Grove
+  enabled: false
+  tier: B
+  records_mode: null
+  coverage_state: unknown
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  # The Arkansas Municipal League 2026 directory lists a clerk/treasurer for this government
+  # (lane 05; ~/research/square-statewide-05/aml/aml_cities.csv on Office). Contact details stay
+  # out of the repo.
+  custodian:
+    office: Prairie Grove City Clerk/Treasurer
+    request_tier: C
+  sources: []
+# Evidence: lane 03 (03-agenda-platforms.md): site did not load for the survey.
+- slug: tontitown-city-council
+  jurisdiction: city-of-tontitown
+  level: city
+  kind: city_council
+  name: Tontitown City Council
+  short_name: City Council
+  website_url: null
+  video_channel_url: null
+  seat_layer: city_ward
+  seat_key: Tontitown
+  enabled: false
+  tier: B
+  records_mode: null
+  coverage_state: unknown
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  # The Arkansas Municipal League 2026 directory lists a recorder/treasurer for this government
+  # (lane 05; ~/research/square-statewide-05/aml/aml_cities.csv on Office). Contact details stay
+  # out of the repo.
+  custodian:
+    office: Tontitown Recorder/Treasurer
+    request_tier: C
+  sources: []
+# Evidence: lane 03 (03-agenda-platforms.md): no records page found.
+- slug: johnson-city-council
+  jurisdiction: city-of-johnson
+  level: city
+  kind: city_council
+  name: Johnson City Council
+  short_name: City Council
+  website_url: null
+  video_channel_url: null
+  seat_layer: city_ward
+  seat_key: Johnson
+  enabled: false
+  tier: B
+  records_mode: null
+  coverage_state: unknown
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  # The Arkansas Municipal League 2026 directory lists a recorder/treasurer for this government
+  # (lane 05; ~/research/square-statewide-05/aml/aml_cities.csv on Office). Contact details stay
+  # out of the repo.
+  custodian:
+    office: Johnson Recorder/Treasurer
+    request_tier: C
+  sources: []
+# Evidence: lane 03 (03-agenda-platforms.md): no records page found.
+- slug: elkins-city-council
+  jurisdiction: city-of-elkins
+  level: city
+  kind: city_council
+  name: Elkins City Council
+  short_name: City Council
+  website_url: null
+  video_channel_url: null
+  seat_layer: city_ward
+  seat_key: Elkins
+  enabled: false
+  tier: B
+  records_mode: null
+  coverage_state: unknown
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  # The Arkansas Municipal League 2026 directory lists a recorder/treasurer for this government
+  # (lane 05; ~/research/square-statewide-05/aml/aml_cities.csv on Office). Contact details stay
+  # out of the repo.
+  custodian:
+    office: Elkins Recorder/Treasurer
+    request_tier: C
+  sources: []
+# Evidence: lane 03 (03-agenda-platforms.md): site returned 525 to the survey.
+- slug: elm-springs-city-council
+  jurisdiction: city-of-elm-springs
+  level: city
+  kind: city_council
+  name: Elm Springs City Council
+  short_name: City Council
+  website_url: null
+  video_channel_url: null
+  seat_layer: city_ward
+  seat_key: Elm Springs
+  enabled: false
+  tier: B
+  records_mode: null
+  coverage_state: unknown
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  # The Arkansas Municipal League 2026 directory lists a clerk/treasurer for this government
+  # (lane 05; ~/research/square-statewide-05/aml/aml_cities.csv on Office). Contact details stay
+  # out of the repo.
+  custodian:
+    office: Elm Springs City Clerk/Treasurer
+    request_tier: C
+  sources: []
+# Evidence: lane 03 (03-agenda-platforms.md): Apptegy city hall page found; lane 03 lists it as
+# a Thrillshare city, but no documents folder was recorded.
+- slug: west-fork-city-council
+  jurisdiction: city-of-west-fork
+  level: city
+  kind: city_council
+  name: West Fork City Council
+  short_name: City Council
+  website_url: null
+  video_channel_url: null
+  seat_layer: city_ward
+  seat_key: West Fork
+  enabled: false
+  tier: B
+  records_mode: null
+  coverage_state: unknown
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  # The Arkansas Municipal League 2026 directory lists a clerk for this government (lane 05;
+  # ~/research/square-statewide-05/aml/aml_cities.csv on Office). Contact details stay out of
+  # the repo.
+  custodian:
+    office: West Fork City Clerk
+    request_tier: C
+  sources: []
+# Evidence: lane 03 (03-agenda-platforms.md): site returned 403 to the survey.
+- slug: lincoln-city-council
+  jurisdiction: city-of-lincoln
+  level: city
+  kind: city_council
+  name: Lincoln City Council
+  short_name: City Council
+  website_url: null
+  video_channel_url: null
+  seat_layer: city_ward
+  seat_key: Lincoln
+  enabled: false
+  tier: B
+  records_mode: null
+  coverage_state: unknown
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  # The Arkansas Municipal League 2026 directory lists a clerk/treasurer for this government
+  # (lane 05; ~/research/square-statewide-05/aml/aml_cities.csv on Office). Contact details stay
+  # out of the repo.
+  custodian:
+    office: Lincoln City Clerk/Treasurer
+    request_tier: C
+  sources: []
+# Evidence: lane 03 survey (~/square-survey/cities_out_class.json on Office): WordPress minutes
+# page, 112 PDFs, 2023-2026.
+- slug: goshen-city-council
+  jurisdiction: city-of-goshen
+  level: city
+  kind: city_council
+  name: Goshen City Council
+  short_name: City Council
+  website_url: https://www.goshenar.gov/government/meeting-minutes/
+  video_channel_url: null
+  seat_layer: city_ward
+  seat_key: Goshen
+  enabled: false
+  tier: B
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  # The Arkansas Municipal League 2026 directory lists a recorder/treasurer for this government
+  # (lane 05; ~/research/square-statewide-05/aml/aml_cities.csv on Office). Contact details stay
+  # out of the repo.
+  custodian:
+    office: Goshen Recorder/Treasurer
+    request_tier: C
+  sources:
+  - key: site
+    roles: [agenda, minutes]
+    platform: wordpress
+    adapter: pdf_list
+    url: https://www.goshenar.gov/government/meeting-minutes/
+    collector: null
+    enabled: false
+# Evidence: lane 03 survey (~/square-survey/cities_out_class.json on Office): WordPress council
+# minutes, 3 PDFs, 2026.
+- slug: greenland-city-council
+  jurisdiction: city-of-greenland
+  level: city
+  kind: city_council
+  name: Greenland City Council
+  short_name: City Council
+  website_url: https://www.greenlandar.gov/council-minutes/
+  video_channel_url: null
+  seat_layer: city_ward
+  seat_key: Greenland
+  enabled: false
+  tier: B
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  # The Arkansas Municipal League 2026 directory lists a recorder/treasurer for this government
+  # (lane 05; ~/research/square-statewide-05/aml/aml_cities.csv on Office). Contact details stay
+  # out of the repo.
+  custodian:
+    office: Greenland Recorder/Treasurer
+    request_tier: C
+  sources:
+  - key: site
+    roles: [agenda, minutes]
+    platform: wordpress
+    adapter: pdf_list
+    url: https://www.greenlandar.gov/council-minutes/
+    collector: null
+    enabled: false
+# Evidence: lane 03 survey (~/square-survey/cities_out_class.json on Office): agendas and
+# minutes page, 11 minutes links.
+- slug: winslow-city-council
+  jurisdiction: city-of-winslow
+  level: city
+  kind: city_council
+  name: Winslow City Council
+  short_name: City Council
+  website_url: https://winslowar.gov/meeting-agendas-and-minutes
+  video_channel_url: null
+  seat_layer: city_ward
+  seat_key: Winslow
+  enabled: false
+  tier: B
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  # The Arkansas Municipal League 2026 directory lists a recorder/treasurer for this government
+  # (lane 05; ~/research/square-statewide-05/aml/aml_cities.csv on Office). Contact details stay
+  # out of the repo.
+  custodian:
+    office: Winslow Recorder/Treasurer
+    request_tier: C
+  sources:
+  - key: site
+    roles: [agenda, minutes]
+    platform: null
+    adapter: pdf_list
+    url: https://winslowar.gov/meeting-agendas-and-minutes
+    collector: null
+    enabled: false
+# Evidence: lane 04 (04-school-districts.md; ~/square-research/04-school on Office): Simbli
+# board site S=36032225.
+- slug: springdale-school-board
+  jurisdiction: springdale-school-district
+  level: schools
+  kind: school_board
+  name: Springdale School District Board of Directors
+  short_name: School Board
+  website_url: null
+  video_channel_url: null
+  seat_layer: school_zone
+  seat_key: '12660'
+  enabled: false
+  tier: A
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources:
+  - key: simbli
+    roles: [agenda, minutes]
+    platform: simbli
+    adapter: simbli
+    url: https://simbli.eboardsolutions.com/Index.aspx?S=36032225
+    config:
+      S: '36032225'
+    collector: null
+    enabled: false
+# Evidence: lane 04 (04-school-districts.md; ~/square-research/04-school on Office) and lane 03
+# school survey (~/square-survey/schools_out_class.json on Office): no board records location
+# found (home page status 503).
+- slug: fayetteville-school-board
+  jurisdiction: fayetteville-school-district
+  level: schools
+  kind: school_board
+  name: Fayetteville School District Board of Directors
+  short_name: School Board
+  website_url: null
+  video_channel_url: null
+  seat_layer: school_zone
+  seat_key: '06120'
+  enabled: false
+  tier: A
+  records_mode: null
+  coverage_state: unknown
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources: []
+# Evidence: lane 04 (04-school-districts.md; ~/square-research/04-school on Office): the
+# district uses Diligent Community; the portal URL was not recorded.
+# Fill pass 2026-10-28 (polite reads from docket-ingester; ~/square-survey/ws7/fill_out on
+# Office): still unknown: not searched; the pass reached its Thrillshare API budget for the day
+# first (section 98999).
+- slug: farmington-school-board
+  jurisdiction: farmington-school-district
+  level: schools
+  kind: school_board
+  name: Farmington School District Board of Directors
+  short_name: School Board
+  website_url: null
+  video_channel_url: null
+  seat_layer: school_zone
+  seat_key: '06090'
+  enabled: false
+  tier: A
+  records_mode: null
+  coverage_state: unknown
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources: []
+# Evidence: lane 04 (04-school-districts.md; ~/square-research/04-school on Office) and lane 03
+# school survey (~/square-survey/schools_out_class.json on Office): no board records location
+# found.
+# Fill pass 2026-10-28 (polite reads from docket-ingester; ~/square-survey/ws7/fill_out on
+# Office): still unknown: not searched; the pass reached its Thrillshare API budget for the day
+# first (section 4886).
+- slug: prairie-grove-school-board
+  jurisdiction: prairie-grove-school-district
+  level: schools
+  kind: school_board
+  name: Prairie Grove School District Board of Directors
+  short_name: School Board
+  website_url: null
+  video_channel_url: null
+  seat_layer: school_zone
+  seat_key: '11760'
+  enabled: false
+  tier: A
+  records_mode: null
+  coverage_state: unknown
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources: []
+# Evidence: lane 03 Apptegy sitemap pass (~/square-survey/apptegy_out_k.json on Office): board
+# agenda or minutes folder in the sitemap (9 found).
+- slug: lincoln-school-board
+  jurisdiction: lincoln-school-district
+  level: schools
+  kind: school_board
+  name: Lincoln School District Board of Directors
+  short_name: School Board
+  website_url: null
+  video_channel_url: null
+  seat_layer: school_zone
+  seat_key: '08940'
+  enabled: false
+  tier: A
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources:
+  - key: thrillshare
+    roles: [agenda, minutes]
+    platform: apptegy
+    adapter: thrillshare
+    url: https://www.lincolncsd.com/documents/board-of-education/meetings-&-minutes/395880
+    collector: null
+    enabled: false
+# Evidence: lane 03 Apptegy sitemap pass (~/square-survey/apptegy_out_k.json on Office): board
+# agenda or minutes folder in the sitemap (8 found).
+- slug: greenland-school-board
+  jurisdiction: greenland-public-schools
+  level: schools
+  kind: school_board
+  name: Greenland Public Schools Board of Directors
+  short_name: School Board
+  website_url: null
+  video_channel_url: null
+  seat_layer: school_zone
+  seat_key: '06930'
+  enabled: false
+  tier: A
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources:
+  - key: thrillshare
+    roles: [agenda, minutes]
+    platform: apptegy
+    adapter: thrillshare
+    url: https://www.greenlandsd.com/documents/state-required-info/board-of-education,-agendas-and-minutes/regular-&-special-meeting-minutes/2024-2025/671337
+    collector: null
+    enabled: false
+# Evidence: lane 03 Apptegy sitemap pass (~/square-survey/apptegy_out_k.json on Office): board
+# agenda or minutes folder in the sitemap (5 found).
+- slug: elkins-school-board
+  jurisdiction: elkins-school-district
+  level: schools
+  kind: school_board
+  name: Elkins School District Board of Directors
+  short_name: School Board
+  website_url: null
+  video_channel_url: null
+  seat_layer: school_zone
+  seat_key: '05760'
+  enabled: false
+  tier: A
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources:
+  - key: thrillshare
+    roles: [agenda, minutes]
+    platform: apptegy
+    adapter: thrillshare
+    url: https://www.elkinsdistrict.org/documents/school-board-/agenda/566235
+    collector: null
+    enabled: false
+# Evidence: lane 04 (04-school-districts.md; ~/square-research/04-school on Office): Diligent
+# Community portal linked from the district site.
+- slug: west-fork-school-board
+  jurisdiction: west-fork-school-district
+  level: schools
+  kind: school_board
+  name: West Fork School District Board of Directors
+  short_name: School Board
+  website_url: null
+  video_channel_url: null
+  seat_layer: school_zone
+  seat_key: '14010'
+  enabled: false
+  tier: A
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources:
+  - key: diligent
+    roles: [agenda, minutes]
+    platform: diligent
+    adapter: diligent
+    url: https://westforkschools.community.diligentoneplatform.com/Portal/
+    collector: null
+    enabled: false

@@ -1,0 +1,15 @@
+{
+ "_notes": [
+  "Facts the bulk files do not carry, each with its citation. Reviewed by hand; keep this file short."
+ ],
+ "place_status": {
+  "0515310": {
+   "active": false,
+   "note": "Corinth (Yell County) is listed under 'Inactive Incorporated Municipalities' in the Arkansas Municipal League 2026 Directory of Arkansas Municipal Officials (rev. 2026-08-03), p. 100. TIGER 2026 (FUNCSTAT A) and AGIO still list it as incorporated, so it stays in the spine with active = false."
+  },
+  "0518880": {
+   "city_class": "second_class",
+   "note": "Diamondhead (Garland County) incorporated in 2026. AGIO carries the generic classification 'Incorporated'; the Arkansas Municipal League 2026 Directory of Arkansas Municipal Officials (rev. 2026-08-03), p. 28, lists it as a city of the second class (pop. 914), and TIGER 2026 gives LSAD 25 (city). Not in the Census 2024 Gazetteer, which is why that file counts 500 places."
+  }
+ }
+}

@@ -1,0 +1,10 @@
+# T3. Friendly nudge.
+# When: 5 business days after a T1 or T2 with no reply. In the same thread.
+Subject: Re: {parent_subject}
+
+{greeting}
+
+Just checking that my note below reached you. If someone else keeps the {body_name}'s {record_name}, I'd be grateful for their name.
+
+Thank you!
+{signer_name}

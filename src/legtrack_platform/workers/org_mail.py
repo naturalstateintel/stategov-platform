@@ -1,0 +1,94 @@
+"""Organization mail worker: amendment alerts, the daily digest and weekly reports.
+
+    python -m legtrack_platform.workers.org_mail --once   # one pass (a Railway cron service)
+    python -m legtrack_platform.workers.org_mail --loop   # every ORG_MAIL_INTERVAL_SECONDS
+
+Safe to run as often as you like and from more than one place: every message
+is claimed in org_mail_sends before it is sent, and a pass holds a Postgres
+advisory lock so two passes never overlap. ORG_MAIL_MODE (dry_run by default)
+and ORG_MAIL_KILL decide whether anything leaves; see org_mail/send.py.
+
+Each pass, and every SELF_SERVE_ONBOARDING_INTERVAL_SECONDS in the loop, also
+sends the self-serve onboarding emails that are due
+(onboarding/self_serve.py). That outbox has its own switch,
+SELF_SERVE_ONBOARDING_EMAILS_ENABLED, and its own row claims, so it runs
+outside the org mail lock and a failure in either never stops the other.
+"""
+
+from __future__ import annotations
+
+import argparse
+import asyncio
+import logging
+
+from sqlalchemy import text
+
+from ..config import get_settings
+from ..db import sessionmaker
+from ..onboarding.self_serve import dispatch_self_serve_onboarding_outbox
+from ..org_mail import jobs
+from ..org_mail.send import mode
+
+logger = logging.getLogger("org_mail")
+LOCK_ID = 0x0A6E_3A11
+
+
+async def one_pass() -> dict[str, int] | None:
+    async with sessionmaker()() as db:
+        got = (await db.execute(text("SELECT pg_try_advisory_lock(:k)"), {"k": LOCK_ID})).scalar()
+        if not got:
+            logger.info("org mail: another pass holds the lock; skipping")
+            return None
+        try:
+            out = await jobs.run_once(db)
+            logger.info("org mail pass (%s): %s", mode(), out or "nothing due")
+            return out
+        finally:
+            await db.execute(text("SELECT pg_advisory_unlock(:k)"), {"k": LOCK_ID})
+            await db.commit()
+
+
+async def self_serve_onboarding_pass() -> dict[str, int]:
+    """Send the self-serve onboarding emails that are due. Never raises."""
+    settings = get_settings()
+    if not settings.self_serve_onboarding_emails_enabled:
+        return {}
+    try:
+        async with sessionmaker()() as db:
+            out = await dispatch_self_serve_onboarding_outbox(db, settings)
+        if out:
+            logger.info("self-serve onboarding pass: %s", out)
+        return out
+    except Exception:
+        logger.exception("self-serve onboarding pass failed")
+        return {}
+
+
+async def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--loop", action="store_true")
+    ap.add_argument("--once", action="store_true")
+    a = ap.parse_args()
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
+    if not a.loop:
+        await one_pass()
+        await self_serve_onboarding_pass()
+        return
+    settings = get_settings()
+    every = max(60, settings.org_mail_interval_seconds)
+    tick = max(30, min(every, settings.self_serve_onboarding_interval_seconds))
+    loop = asyncio.get_running_loop()
+    next_org_mail = loop.time()
+    while True:
+        if loop.time() >= next_org_mail:
+            next_org_mail = loop.time() + every
+            try:
+                await one_pass()
+            except Exception:
+                logger.exception("org mail pass failed")
+        await self_serve_onboarding_pass()
+        await asyncio.sleep(tick)
+
+
+if __name__ == "__main__":
+    asyncio.run(main())

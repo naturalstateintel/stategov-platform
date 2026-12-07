@@ -1,0 +1,12 @@
+# T5. Thank you and distribution-list ask.
+# When: after the first delivery from a custodian, once the records have passed review. In the same thread.
+Subject: Re: {parent_subject}
+
+{greeting}
+
+Thank you, this is a big help. Residents in {place_name} will be able to see the {body_name}'s decisions on The Square, each linked to the copy you sent.
+
+If you send the approved {record_name} to a list after each meeting, could you add {reply_to}? If your office would rather post them online, we're glad to link to that instead and stop asking.
+
+Thanks again,
+{signer_name}

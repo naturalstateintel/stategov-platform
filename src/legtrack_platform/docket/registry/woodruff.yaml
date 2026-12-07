@@ -1,0 +1,100 @@
+# Woodruff County: the registry for The Square.
+# Schema: src/legtrack_platform/docket/registry/schema.py
+# Guide:  docs/docket-registry-yaml.md
+#
+# School districts only, written 2026-10-27 by statewide WS7 (plan section
+# 10, item 6). Each district here is one the geography spine
+# (docket/geo_spine_data, governments.csv.gz) puts in this county, and each
+# entry is disabled, so nothing here is served yet. The county, its cities
+# and towns come with WS8. Sources and coverage states follow the WS8a rules
+# (benton.yaml's header): platforms and URLs come only from the lane 03 and
+# lane 04 research and their stored survey files, nothing was fetched to
+# write this file, and a board with no researched records location stays
+# coverage_state unknown with no sources. School boards are tier A.
+
+schema_version: 1
+scope: county
+county:
+  name: Woodruff County
+  fips: '05147'
+places: []
+jurisdictions:
+- slug: mccrory-school-district
+  level: schools
+  kind: school_district
+  name: McCrory School District
+  geoid: '0509600'
+  boundary_layer: school_district
+  spine_id: 'be0ef95e-26b7-5b0d-bee3-787740287a10'
+  enabled: false
+- slug: augusta-school-district
+  level: schools
+  kind: school_district
+  name: Augusta School District
+  geoid: '0502670'
+  boundary_layer: school_district
+  spine_id: '78ecf9ed-e266-57c5-8d48-be22503f5261'
+  enabled: false
+bodies:
+# Evidence: lane 03 school survey (~/square-survey/schools_out_class.json on Office): board page
+# with 7 PDFs and 1 minutes links; lane 04 site census (district_sites.csv): the district site
+# runs on SmartSites (ParentSquare).
+- slug: mccrory-school-board
+  jurisdiction: mccrory-school-district
+  level: schools
+  kind: school_board
+  name: McCrory School District Board of Directors
+  short_name: School Board
+  website_url: null
+  video_channel_url: null
+  seat_layer: school_zone
+  seat_key: '09600'
+  enabled: false
+  tier: A
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources:
+  - key: board_page
+    roles: [agenda, minutes]
+    platform: smartsites
+    adapter: smartsites
+    url: https://www.mccroryschools.org/board
+    collector: null
+    enabled: false
+# Evidence: lane 04 (04-school-districts.md; ~/square-research/04-school on Office) and lane 03
+# school survey (~/square-survey/schools_out_class.json on Office): no board records location
+# found; lane 04 site census (district_sites.csv): the district site runs on Apptegy.
+# Fill pass 2026-10-28 (polite reads from docket-ingester; ~/square-survey/ws7/fill_out on
+# Office): still unknown: not searched; the pass reached its Thrillshare API budget for the day
+# first (section 374163).
+- slug: augusta-school-board
+  jurisdiction: augusta-school-district
+  level: schools
+  kind: school_board
+  name: Augusta School District Board of Directors
+  short_name: School Board
+  website_url: null
+  video_channel_url: null
+  seat_layer: school_zone
+  seat_key: '02670'
+  enabled: false
+  tier: A
+  records_mode: null
+  coverage_state: unknown
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources: []

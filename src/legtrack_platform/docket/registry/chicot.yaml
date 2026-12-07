@@ -1,0 +1,63 @@
+# Chicot County: the registry for The Square.
+# Schema: src/legtrack_platform/docket/registry/schema.py
+# Guide:  docs/docket-registry-yaml.md
+#
+# School districts only, written 2026-10-27 by statewide WS7 (plan section
+# 10, item 6). Each district here is one the geography spine
+# (docket/geo_spine_data, governments.csv.gz) puts in this county, and each
+# entry is disabled, so nothing here is served yet. The county, its cities
+# and towns come with WS8. Sources and coverage states follow the WS8a rules
+# (benton.yaml's header): platforms and URLs come only from the lane 03 and
+# lane 04 research and their stored survey files, nothing was fetched to
+# write this file, and a board with no researched records location stays
+# coverage_state unknown with no sources. School boards are tier A.
+
+schema_version: 1
+scope: county
+county:
+  name: Chicot County
+  fips: '05017'
+places: []
+jurisdictions:
+- slug: lakeside-school-district-chicot
+  level: schools
+  kind: school_district
+  name: Lakeside School District
+  geoid: '0508640'
+  boundary_layer: school_district
+  spine_id: '1982902f-e427-5aba-8fe2-5f6cc583bfd4'
+  enabled: false
+bodies:
+# Evidence: lane 03 school survey (~/square-survey/schools_out_class.json on Office): board page
+# with 0 PDFs and 184 minutes links; lane 04 site census (district_sites.csv): the district site
+# runs on Google Sites.
+- slug: lakeside-chicot-school-board
+  jurisdiction: lakeside-school-district-chicot
+  level: schools
+  kind: school_board
+  name: Lakeside School District Board of Directors
+  short_name: School Board
+  website_url: null
+  video_channel_url: null
+  seat_layer: school_zone
+  seat_key: '08640'
+  enabled: false
+  tier: A
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources:
+  - key: board_page
+    roles: [agenda, minutes]
+    platform: null
+    adapter: pdf_list
+    url: https://www.lsschool.org/home/state-required-information/board-minutes-agenda/2019-2020-board-minutes/june-2020-special-meeting-board-minutes
+    collector: null
+    enabled: false

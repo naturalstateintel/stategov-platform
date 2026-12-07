@@ -1,0 +1,422 @@
+# Mississippi County: the registry for The Square.
+# Schema: src/legtrack_platform/docket/registry/schema.py
+# Guide:  docs/docket-registry-yaml.md
+#
+# Moved from the hand-coded registry.py on 2026-10-26 (statewide WS2). Every
+# value that file had is copied as it was; legacy_order pins its order. New
+# fields: kind and census_class (Census TIGER 2026), tier, records_mode and
+# coverage_state (plan 1.2, 2.2, 3.4), cadence (the schedule as the body's
+# own page states it), custodian (records-fed bodies), and sources (the URLs
+# and ids the collectors read today; enabled: false until the WS4 scheduler).
+
+schema_version: 1
+scope: county
+county:
+  name: Mississippi County
+  fips: '05093'
+legacy_order: 3
+places:
+- zip: '72315'
+  name: Blytheville
+  enabled: true
+- zip: '72370'
+  name: Osceola
+  enabled: true
+jurisdictions:
+- slug: city-of-blytheville
+  level: city
+  kind: city
+  name: City of Blytheville
+  geoid: '0507330'
+  boundary_layer: city
+  census_class: C1
+  census_class_source: Census TIGER/Line 2026 place file (tl_2026_05_place), CLASSFP
+  enabled: true
+- slug: city-of-osceola
+  level: city
+  kind: city
+  name: City of Osceola
+  geoid: '0552580'
+  boundary_layer: city
+  census_class: C1
+  census_class_source: Census TIGER/Line 2026 place file (tl_2026_05_place), CLASSFP
+  enabled: true
+- slug: mississippi-county
+  level: county
+  kind: county
+  name: Mississippi County
+  geoid: '05093'
+  boundary_layer: county
+  census_class: H1
+  census_class_source: Census TIGER/Line 2026 county file (tl_2026_us_county), CLASSFP
+  enabled: true
+- slug: blytheville-school-district
+  level: schools
+  kind: school_district
+  name: Blytheville School District
+  geoid: '0503320'
+  boundary_layer: school_district
+  spine_id: '6179d3b9-775f-52e1-9b29-ee83bf6d78a0'
+  enabled: true
+- slug: osceola-school-district
+  level: schools
+  kind: school_district
+  name: Osceola School District
+  geoid: '0510950'
+  boundary_layer: school_district
+  spine_id: '8c649b75-c83b-5f06-ba60-63dc3ae8abb6'
+  enabled: true
+- slug: gosnell-school-district
+  level: schools
+  kind: school_district
+  name: Gosnell School District
+  geoid: '0500029'
+  boundary_layer: school_district
+  spine_id: '1eb08638-9889-5c1b-aac2-627394744bf8'
+  enabled: true
+- slug: armorel-school-district
+  level: schools
+  kind: school_district
+  name: Armorel School District
+  geoid: '0502550'
+  boundary_layer: school_district
+  spine_id: '1a199006-43c3-5e4a-a0e5-c3f9747a840b'
+  enabled: true
+- slug: rivercrest-school-district
+  level: schools
+  kind: school_district
+  name: Rivercrest School District
+  geoid: '0500045'
+  boundary_layer: school_district
+  spine_id: '06b95a02-db69-57a7-ab06-a5475f7a5c05'
+  enabled: true
+- slug: manila-school-district
+  level: schools
+  kind: school_district
+  name: Manila School District
+  geoid: '0500046'
+  boundary_layer: school_district
+  spine_id: '03a3f707-0144-59f5-9191-67371812a99a'
+  enabled: true
+bodies:
+- slug: blytheville-city-council
+  legacy_order: 11
+  jurisdiction: city-of-blytheville
+  level: city
+  kind: city_council
+  name: Blytheville City Council
+  short_name: City Council
+  website_url: https://cityofblytheville.gov/government/city-council
+  video_channel_url: null
+  seat_layer: city_ward
+  seat_key: Blytheville
+  enabled: true
+  tier: A
+  records_mode: online
+  coverage_state: live
+  coverage:
+    agendas: true
+    minutes: true
+    named_votes: false
+    video: false
+    note: >-
+      Agendas and minutes come from the city's Agendas & Minutes page, from 2025 on. A meeting's
+      outcomes appear once its minutes are posted. The minutes give each vote as a count and
+      name who made and seconded the motion.
+    votes_note: >-
+      The minutes give each vote as a count (for example 6/0) and name who made and seconded
+      the motion. They name a member only when that member voted no or abstained, so votes
+      are counts, not each member's position.
+  cadence: null
+  custodian: null
+  sources:
+  - key: agendas_minutes
+    roles: [agenda, minutes]
+    platform: null
+    adapter: null
+    url: https://cityofblytheville.gov/government/agendas-minutes
+    collector: blytheville-council
+    enabled: false
+  - key: roster
+    roles: [roster]
+    platform: null
+    adapter: null
+    url: https://cityofblytheville.gov/government/city-council
+    collector: blytheville-council
+    enabled: false
+- slug: osceola-city-council
+  legacy_order: 12
+  jurisdiction: city-of-osceola
+  level: city
+  kind: city_council
+  name: Osceola City Council
+  short_name: City Council
+  website_url: https://osceolaar.org/2026-public-documents
+  video_channel_url: null
+  seat_layer: city_ward
+  seat_key: Osceola
+  enabled: true
+  tier: A
+  records_mode: online
+  coverage_state: live
+  coverage:
+    agendas: true
+    minutes: true
+    named_votes: false
+    video: false
+    note: >-
+      Agendas and outcomes come from the monthly council packets on the city's website, from
+      2025 on. Outcomes come from the draft minutes printed in the next month's packet, before
+      the council approves them, so the latest meeting has none yet. Some packets are scans,
+      read by text recognition, and a few minutes are cut short in the packet. Council members
+      and their wards are not listed yet.
+    votes_note: >-
+      The minutes name who made and seconded each motion and say all members were in favor,
+      or name who voted no. They give no count, so votes are not each member's position.
+  cadence: null
+  custodian: null
+  sources:
+  - key: public_documents
+    roles: [packet, agenda, minutes]
+    platform: null
+    adapter: null
+    url: https://osceolaar.org/2026-public-documents
+    config:
+      url_pattern: https://osceolaar.org/{year}-public-documents
+    collector: osceola-council
+    enabled: false
+- slug: blytheville-school-board
+  legacy_order: 26
+  jurisdiction: blytheville-school-district
+  level: schools
+  kind: school_board
+  name: Blytheville School District Board of Education
+  short_name: Blytheville School Board
+  website_url: null
+  video_channel_url: null
+  seat_layer: school_zone
+  seat_key: '03320'
+  enabled: true
+  tier: A
+  records_mode: none
+  coverage_state: nothing_online
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: >-
+      The district is under state authority. Its posted records show decisions by the Arkansas
+      Commissioner of Education, not votes of a local board, and it has posted no board minutes
+      since March 2025.
+  cadence: null
+  custodian: null
+  sources: []
+- slug: armorel-school-board
+  legacy_order: 13
+  jurisdiction: armorel-school-district
+  level: schools
+  kind: school_board
+  name: Armorel School District Board of Education
+  short_name: Armorel School Board
+  website_url: https://armorelar.sites.thrillshare.com/page/board-of-education
+  video_channel_url: null
+  seat_layer: school_zone
+  seat_key: '02550'
+  enabled: true
+  tier: A
+  records_mode: online
+  coverage_state: live
+  coverage:
+    agendas: true
+    minutes: true
+    named_votes: true
+    video: false
+    note: >-
+      Agendas and minutes come from the district's website, from 2025 on. Board members' zones
+      come from the district's board page.
+  cadence: null
+  custodian: null
+  sources:
+  - key: thrillshare
+    roles: [agenda, minutes]
+    platform: apptegy
+    adapter: thrillshare
+    url: https://armorelar.sites.thrillshare.com/page/board-of-education
+    config:
+      api: https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s
+      section: 34139
+      agenda_folders: [20195373]
+      minutes_folders: [20195144]
+    collector: armorel
+    enabled: false
+- slug: gosnell-school-board
+  legacy_order: 14
+  jurisdiction: gosnell-school-district
+  level: schools
+  kind: school_board
+  name: Gosnell School District Board of Education
+  short_name: Gosnell School Board
+  website_url: https://gosnellar.sites.thrillshare.com/page/school-board
+  video_channel_url: null
+  seat_layer: school_zone
+  seat_key: '00029'
+  enabled: true
+  tier: A
+  records_mode: online
+  coverage_state: live
+  coverage:
+    agendas: false
+    minutes: true
+    named_votes: false
+    video: false
+    note: >-
+      Minutes come from the district's website, from 2025 on. Agendas are posted as scans
+      and are not read yet. Board members' zones are not published with the roster.
+    votes_note: >-
+      The minutes name who made and seconded each motion and record that all members voted
+      in favor; they do not list each member's vote.
+  cadence: null
+  custodian: null
+  sources:
+  - key: thrillshare
+    roles: [minutes]
+    platform: apptegy
+    adapter: thrillshare
+    url: https://gosnellar.sites.thrillshare.com/page/school-board
+    config:
+      api: https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s
+      section: 99478
+      agenda_folders: []
+      minutes_folders: [20199135]
+    collector: gosnell
+    enabled: false
+- slug: osceola-school-board
+  legacy_order: 15
+  jurisdiction: osceola-school-district
+  level: schools
+  kind: school_board
+  name: Osceola School District Board of Education
+  short_name: Osceola School Board
+  website_url: https://osceolasdar.sites.thrillshare.com/page/school-board
+  video_channel_url: null
+  seat_layer: school_zone
+  seat_key: '10950'
+  enabled: true
+  tier: A
+  records_mode: online
+  coverage_state: live
+  coverage:
+    agendas: true
+    minutes: true
+    named_votes: false
+    video: false
+    note: >-
+      Agendas and minutes are scans posted on the district's website, read with text recognition,
+      from 2025 on. Board members' zones are not published with the roster.
+    votes_note: >-
+      The minutes give vote counts ("Motion passed 5-0"), not each member's vote.
+  cadence: null
+  custodian: null
+  sources:
+  - key: thrillshare
+    roles: [agenda, minutes]
+    platform: apptegy
+    adapter: thrillshare
+    url: https://osceolasdar.sites.thrillshare.com/page/school-board
+    config:
+      api: https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s
+      section: 127149
+      agenda_folders: [20279384]
+      minutes_folders: [20279321]
+    collector: osceola
+    enabled: false
+- slug: manila-school-board
+  legacy_order: 16
+  jurisdiction: manila-school-district
+  level: schools
+  kind: school_board
+  name: Manila School District Board of Education
+  short_name: Manila School Board
+  website_url: https://manilaar.sites.thrillshare.com/page/school-board
+  video_channel_url: null
+  seat_layer: null
+  seat_key: null
+  enabled: true
+  tier: A
+  records_mode: online
+  coverage_state: live
+  coverage:
+    agendas: true
+    minutes: true
+    named_votes: false
+    video: false
+    note: >-
+      Agendas and minutes are scans posted on the district's website, read with text recognition,
+      from 2025 on. Agendas are posted only from July 2026 on. The district's website has
+      no board roster.
+    votes_note: >-
+      The minutes give vote counts ("Motion passed 7/0"), not each member's vote.
+  cadence: null
+  custodian: null
+  sources:
+  - key: thrillshare
+    roles: [agenda, minutes]
+    platform: apptegy
+    adapter: thrillshare
+    url: https://manilaar.sites.thrillshare.com/page/school-board
+    config:
+      api: https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s
+      section: 248439
+      agenda_folders: [21455110]
+      minutes_folders: [21455098]
+    collector: manila
+    enabled: false
+- slug: mississippi-quorum-court
+  legacy_order: 25
+  jurisdiction: mississippi-county
+  level: county
+  kind: quorum_court
+  name: Mississippi County Quorum Court
+  short_name: Quorum Court
+  website_url: https://www.mississippicountyar.org/upages.php?id=84
+  video_channel_url: null
+  seat_layer: jp_district
+  seat_key: Mississippi
+  enabled: true
+  tier: A
+  records_mode: none
+  coverage_state: nothing_online
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: The county has posted no quorum court journals online since July 2024.
+  cadence: null
+  custodian: null
+  sources: []
+- slug: rivercrest-school-board
+  legacy_order: 27
+  jurisdiction: rivercrest-school-district
+  level: schools
+  kind: school_board
+  name: Rivercrest School District Board of Education
+  short_name: Rivercrest School Board
+  website_url: null
+  video_channel_url: null
+  seat_layer: school_zone
+  seat_key: '00045'
+  enabled: true
+  tier: A
+  records_mode: none
+  coverage_state: nothing_online
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: The district posts no board agendas or minutes online.
+  cadence: null
+  custodian: null
+  sources: []

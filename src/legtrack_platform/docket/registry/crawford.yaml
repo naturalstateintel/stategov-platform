@@ -1,0 +1,196 @@
+# Crawford County: the registry for The Square.
+# Schema: src/legtrack_platform/docket/registry/schema.py
+# Guide:  docs/docket-registry-yaml.md
+#
+# School districts only, written 2026-10-27 by statewide WS7 (plan section
+# 10, item 6). Each district here is one the geography spine
+# (docket/geo_spine_data, governments.csv.gz) puts in this county, and each
+# entry is disabled, so nothing here is served yet. The county, its cities
+# and towns come with WS8. Sources and coverage states follow the WS8a rules
+# (benton.yaml's header): platforms and URLs come only from the lane 03 and
+# lane 04 research and their stored survey files, nothing was fetched to
+# write this file, and a board with no researched records location stays
+# coverage_state unknown with no sources. School boards are tier A.
+
+schema_version: 1
+scope: county
+county:
+  name: Crawford County
+  fips: '05033'
+places: []
+jurisdictions:
+- slug: van-buren-school-district
+  level: schools
+  kind: school_district
+  name: Van Buren School District
+  geoid: '0513410'
+  boundary_layer: school_district
+  spine_id: 'e607530f-547b-59e6-a362-1243e71813a4'
+  enabled: false
+- slug: alma-school-district
+  level: schools
+  kind: school_district
+  name: Alma School District
+  geoid: '0502250'
+  boundary_layer: school_district
+  spine_id: '823c7645-e043-5351-870b-6eda625694c2'
+  enabled: false
+- slug: cedarville-school-district
+  level: schools
+  kind: school_district
+  name: Cedarville School District
+  geoid: '0504080'
+  boundary_layer: school_district
+  spine_id: 'acf5227b-e1ea-5264-aff4-ddabaaee3740'
+  enabled: false
+- slug: mountainburg-schools
+  level: schools
+  kind: school_district
+  name: Mountainburg Schools
+  geoid: '0510260'
+  boundary_layer: school_district
+  spine_id: '0c1e9771-8b02-5604-9d4f-2dd7eb292b18'
+  enabled: false
+bodies:
+# Evidence: lane 03 (03-agenda-platforms.md) and lane 04 (04-school-districts.md;
+# ~/square-research/04-school on Office): BoardDocs; lane 04 site census (district_sites.csv):
+# the district site runs on Finalsite.
+- slug: van-buren-school-board
+  jurisdiction: van-buren-school-district
+  level: schools
+  kind: school_board
+  name: Van Buren School District Board of Directors
+  short_name: School Board
+  website_url: null
+  video_channel_url: null
+  seat_layer: school_zone
+  seat_key: '13410'
+  enabled: false
+  tier: A
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources:
+  - key: boarddocs
+    roles: [agenda, packet, minutes]
+    platform: boarddocs
+    adapter: boarddocs
+    url: https://go.boarddocs.com/ar/vbsd/Board.nsf/Public
+    collector: null
+    enabled: false
+# Evidence: lane 03 Apptegy sitemap pass (~/square-survey/apptegy_out_k.json on Office): board
+# agenda or minutes folder in the sitemap (2 found); lane 04 site census (district_sites.csv):
+# the district site runs on Apptegy.
+- slug: alma-school-board
+  jurisdiction: alma-school-district
+  level: schools
+  kind: school_board
+  name: Alma School District Board of Directors
+  short_name: School Board
+  website_url: null
+  video_channel_url: null
+  seat_layer: school_zone
+  seat_key: '02250'
+  enabled: false
+  tier: A
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources:
+  - key: thrillshare
+    roles: [agenda, minutes]
+    platform: apptegy
+    adapter: thrillshare
+    url: https://www.almasd.net/documents/district/school-board/school-board-minutes/382794
+    collector: null
+    enabled: false
+# Evidence: lane 03 Apptegy sitemap pass (~/square-survey/apptegy_out_k.json on Office): board
+# agenda or minutes folder in the sitemap (9 found); lane 04 site census (district_sites.csv):
+# the district site runs on Apptegy.
+- slug: cedarville-school-board
+  jurisdiction: cedarville-school-district
+  level: schools
+  kind: school_board
+  name: Cedarville School District Board of Directors
+  short_name: School Board
+  website_url: null
+  video_channel_url: null
+  seat_layer: school_zone
+  seat_key: '04080'
+  enabled: false
+  tier: A
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources:
+  - key: thrillshare
+    roles: [agenda, minutes]
+    platform: apptegy
+    adapter: thrillshare
+    url: https://www.cedarvilleschools.org/documents/school-board-meeting-agenda-&-minutes/210949
+    collector: null
+    enabled: false
+# Evidence: lane 04 (04-school-districts.md; ~/square-research/04-school on Office): Simbli
+# board site S=36031669; lane 03 Apptegy sitemap pass (~/square-survey/apptegy_out_k.json on
+# Office): board agenda or minutes folder in the sitemap (1 found); lane 04 site census
+# (district_sites.csv): the district site runs on Apptegy.
+- slug: mountainburg-school-board
+  jurisdiction: mountainburg-schools
+  level: schools
+  kind: school_board
+  name: Mountainburg Schools Board of Directors
+  short_name: School Board
+  website_url: null
+  video_channel_url: null
+  seat_layer: school_zone
+  seat_key: '10260'
+  enabled: false
+  tier: A
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources:
+  - key: simbli
+    roles: [agenda, minutes]
+    platform: simbli
+    adapter: simbli
+    url: https://simbli.eboardsolutions.com/SB_Meetings/SB_MeetingListing.aspx?S=36031669
+    config:
+      S: '36031669'
+    collector: null
+    enabled: false
+  - key: thrillshare
+    roles: [agenda, minutes]
+    platform: apptegy
+    adapter: thrillshare
+    url: https://www.mountainburg.org/documents/2021-2022/board-meeting-minutes/231058
+    collector: null
+    enabled: false

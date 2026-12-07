@@ -1,0 +1,177 @@
+# Franklin County: the registry for The Square.
+# Schema: src/legtrack_platform/docket/registry/schema.py
+# Guide:  docs/docket-registry-yaml.md
+#
+# School districts only, written 2026-10-27 by statewide WS7 (plan section
+# 10, item 6). Each district here is one the geography spine
+# (docket/geo_spine_data, governments.csv.gz) puts in this county, and each
+# entry is disabled, so nothing here is served yet. The county, its cities
+# and towns come with WS8. Sources and coverage states follow the WS8a rules
+# (benton.yaml's header): platforms and URLs come only from the lane 03 and
+# lane 04 research and their stored survey files, nothing was fetched to
+# write this file, and a board with no researched records location stays
+# coverage_state unknown with no sources. School boards are tier A.
+
+schema_version: 1
+scope: county
+county:
+  name: Franklin County
+  fips: '05047'
+places: []
+jurisdictions:
+- slug: ozark-school-district
+  level: schools
+  kind: school_district
+  name: Ozark School District
+  geoid: '0511010'
+  boundary_layer: school_district
+  spine_id: 'cb9ad258-5621-592c-8e80-bf1e1ef388c5'
+  enabled: false
+- slug: charleston-school-district
+  level: schools
+  kind: school_district
+  name: Charleston School District
+  geoid: '0504200'
+  boundary_layer: school_district
+  spine_id: 'b128a6f2-015c-5f06-92a5-add9c30c4964'
+  enabled: false
+- slug: mulberry-school-district
+  level: schools
+  kind: school_district
+  name: Mulberry School District
+  geoid: '0510290'
+  boundary_layer: school_district
+  spine_id: '89dfa510-f681-5ede-93f2-7501c30064e9'
+  enabled: false
+- slug: county-line-school-district
+  level: schools
+  kind: school_district
+  name: County Line School District
+  geoid: '0504740'
+  boundary_layer: school_district
+  spine_id: '0dd12ebe-56ae-52f6-98b7-c586ebb0f5f5'
+  enabled: false
+bodies:
+# Evidence: lane 04 (04-school-districts.md; ~/square-research/04-school on Office) and lane 03
+# school survey (~/square-survey/schools_out_class.json on Office): no board records location
+# found; lane 04 site census (district_sites.csv): the district site runs on Apptegy.
+# Fill pass 2026-10-28 (polite reads from docket-ingester; ~/square-survey/ws7/fill_out on
+# Office): still unknown: no board agenda or minutes folder found in the first 10 Thrillshare
+# listings (section 213794).
+- slug: ozark-school-board
+  jurisdiction: ozark-school-district
+  level: schools
+  kind: school_board
+  name: Ozark School District Board of Directors
+  short_name: School Board
+  website_url: null
+  video_channel_url: null
+  seat_layer: school_zone
+  seat_key: '11010'
+  enabled: false
+  tier: A
+  records_mode: null
+  coverage_state: unknown
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources: []
+# Evidence: lane 03 school survey (~/square-survey/schools_out_class.json on Office): board page
+# with 19 PDFs and 3 minutes links; lane 04 site census (district_sites.csv): the district site
+# runs on SmartSites (ParentSquare).
+- slug: charleston-school-board
+  jurisdiction: charleston-school-district
+  level: schools
+  kind: school_board
+  name: Charleston School District Board of Directors
+  short_name: School Board
+  website_url: null
+  video_channel_url: null
+  seat_layer: school_zone
+  seat_key: '04200'
+  enabled: false
+  tier: A
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources:
+  - key: board_page
+    roles: [agenda, minutes]
+    platform: smartsites
+    adapter: smartsites
+    url: https://www.tigers.wsc.k12.ar.us/board-meeting-agendas
+    collector: null
+    enabled: false
+# Evidence: lane 03 Apptegy sitemap pass (~/square-survey/apptegy_out_k.json on Office): board
+# agenda or minutes folder in the sitemap (8 found); lane 04 site census (district_sites.csv):
+# the district site runs on Apptegy.
+- slug: mulberry-pleasant-view-school-board
+  jurisdiction: mulberry-school-district
+  level: schools
+  kind: school_board
+  name: Mulberry School District Board of Directors
+  short_name: School Board
+  website_url: null
+  video_channel_url: null
+  enabled: false
+  tier: A
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources:
+  - key: thrillshare
+    roles: [agenda, minutes]
+    platform: apptegy
+    adapter: thrillshare
+    url: https://www.mpvschools.com/documents/state-required-documents/2025-2026/board-minutes-2025-26-&-board-meeting-dates/799904
+    collector: null
+    enabled: false
+# Evidence: lane 04 site census (district_sites.csv): the district site runs on SmartSites
+# (ParentSquare). The page lane 03 found (indians.wsc.k12.ar.us/109342_2) is the Wellness
+# Committee minutes page, not the board's (adapter dry run on 2026-10-27), so no board records
+# location is known yet.
+# Fill pass 2026-10-28 (polite reads from docket-ingester; ~/square-survey/ws7/fill_out on
+# Office): still unknown: the board pages read list no agenda or minutes files
+# (https://indians.wsc.k12.ar.us/109342_2 and /109350_2).
+- slug: county-line-school-board
+  jurisdiction: county-line-school-district
+  level: schools
+  kind: school_board
+  name: County Line School District Board of Directors
+  short_name: School Board
+  website_url: null
+  video_channel_url: null
+  seat_layer: school_zone
+  seat_key: '04740'
+  enabled: false
+  tier: A
+  records_mode: null
+  coverage_state: unknown
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources: []

@@ -1,0 +1,104 @@
+# Pike County: the registry for The Square.
+# Schema: src/legtrack_platform/docket/registry/schema.py
+# Guide:  docs/docket-registry-yaml.md
+#
+# School districts only, written 2026-10-27 by statewide WS7 (plan section
+# 10, item 6). Each district here is one the geography spine
+# (docket/geo_spine_data, governments.csv.gz) puts in this county, and each
+# entry is disabled, so nothing here is served yet. The county, its cities
+# and towns come with WS8. Sources and coverage states follow the WS8a rules
+# (benton.yaml's header): platforms and URLs come only from the lane 03 and
+# lane 04 research and their stored survey files, nothing was fetched to
+# write this file, and a board with no researched records location stays
+# coverage_state unknown with no sources. School boards are tier A.
+
+schema_version: 1
+scope: county
+county:
+  name: Pike County
+  fips: '05109'
+places: []
+jurisdictions:
+- slug: south-pike-county-school-district
+  level: schools
+  kind: school_district
+  name: South Pike County School District
+  geoid: '0510320'
+  boundary_layer: school_district
+  spine_id: '7d5954f3-b9f0-5388-8956-f0f427dca008'
+  enabled: false
+- slug: kirby-school-district
+  level: schools
+  kind: school_district
+  name: Kirby School District
+  geoid: '0508490'
+  boundary_layer: school_district
+  spine_id: '1d75d73b-9381-58d6-b2b6-4b122774b5fb'
+  enabled: false
+bodies:
+# Evidence: lane 03 Apptegy sitemap pass (~/square-survey/apptegy_out_k.json on Office): board
+# agenda or minutes folder in the sitemap (6 found); lane 04 site census (district_sites.csv):
+# the district site runs on Apptegy.
+- slug: south-pike-county-school-board
+  jurisdiction: south-pike-county-school-district
+  level: schools
+  kind: school_board
+  name: South Pike County School District Board of Directors
+  short_name: School Board
+  website_url: null
+  video_channel_url: null
+  seat_layer: school_zone
+  seat_key: '10320'
+  enabled: false
+  tier: A
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources:
+  - key: thrillshare
+    roles: [agenda, minutes]
+    platform: apptegy
+    adapter: thrillshare
+    url: https://southpikecountyar.sites.thrillshare.com/documents/state-required-information/school-board-/school-board-minutes/11135
+    collector: null
+    enabled: false
+# Evidence: lane 03 Apptegy sitemap pass (~/square-survey/apptegy_out_k.json on Office): board
+# agenda or minutes folder in the sitemap (3 found); lane 04 site census (district_sites.csv):
+# the district site runs on Apptegy.
+- slug: kirby-school-board
+  jurisdiction: kirby-school-district
+  level: schools
+  kind: school_board
+  name: Kirby School District Board of Directors
+  short_name: School Board
+  website_url: null
+  video_channel_url: null
+  seat_layer: school_zone
+  seat_key: '08490'
+  enabled: false
+  tier: A
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources:
+  - key: thrillshare
+    roles: [agenda, minutes]
+    platform: apptegy
+    adapter: thrillshare
+    url: https://www.kirbytrojans.net/documents/state-required-information/board-of-education/2021-2022/september-21-22-regular-board-minutes/260204
+    collector: null
+    enabled: false

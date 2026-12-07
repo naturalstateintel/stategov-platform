@@ -1,0 +1,104 @@
+# Prairie County: the registry for The Square.
+# Schema: src/legtrack_platform/docket/registry/schema.py
+# Guide:  docs/docket-registry-yaml.md
+#
+# School districts only, written 2026-10-27 by statewide WS7 (plan section
+# 10, item 6). Each district here is one the geography spine
+# (docket/geo_spine_data, governments.csv.gz) puts in this county, and each
+# entry is disabled, so nothing here is served yet. The county, its cities
+# and towns come with WS8. Sources and coverage states follow the WS8a rules
+# (benton.yaml's header): platforms and URLs come only from the lane 03 and
+# lane 04 research and their stored survey files, nothing was fetched to
+# write this file, and a board with no researched records location stays
+# coverage_state unknown with no sources. School boards are tier A.
+
+schema_version: 1
+scope: county
+county:
+  name: Prairie County
+  fips: '05117'
+places: []
+jurisdictions:
+- slug: hazen-school-district
+  level: schools
+  kind: school_district
+  name: Hazen School District
+  geoid: '0507530'
+  boundary_layer: school_district
+  spine_id: 'f3227917-8ea0-5cc2-97fd-0b3ca501d34a'
+  enabled: false
+- slug: des-arc-public-schools
+  level: schools
+  kind: school_district
+  name: Des Arc Public Schools
+  geoid: '0505190'
+  boundary_layer: school_district
+  spine_id: '5247063d-03fb-5452-a1a6-24b72ff22ffa'
+  enabled: false
+bodies:
+# Evidence: lane 03 Apptegy sitemap pass (~/square-survey/apptegy_out_k.json on Office): board
+# agenda or minutes folder in the sitemap (11 found); lane 04 site census (district_sites.csv):
+# the district site runs on Apptegy.
+- slug: hazen-school-board
+  jurisdiction: hazen-school-district
+  level: schools
+  kind: school_board
+  name: Hazen School District Board of Directors
+  short_name: School Board
+  website_url: null
+  video_channel_url: null
+  seat_layer: school_zone
+  seat_key: '07530'
+  enabled: false
+  tier: A
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources:
+  - key: thrillshare
+    roles: [agenda, minutes]
+    platform: apptegy
+    adapter: thrillshare
+    url: https://www.hazen.k12.ar.us/documents/state-required-info/required-data-files/school-board-minutes/2021-2022/370707
+    collector: null
+    enabled: false
+# Evidence: lane 03 Apptegy sitemap pass (~/square-survey/apptegy_out_k.json on Office): board
+# agenda or minutes folder in the sitemap (6 found); lane 04 site census (district_sites.csv):
+# the district site runs on Apptegy.
+- slug: des-arc-school-board
+  jurisdiction: des-arc-public-schools
+  level: schools
+  kind: school_board
+  name: Des Arc Public Schools Board of Directors
+  short_name: School Board
+  website_url: null
+  video_channel_url: null
+  seat_layer: school_zone
+  seat_key: '05190'
+  enabled: false
+  tier: A
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources:
+  - key: thrillshare
+    roles: [agenda, minutes]
+    platform: apptegy
+    adapter: thrillshare
+    url: https://www.desarcschools.org/documents/school-board/board-minutes-2025-2026/851565
+    collector: null
+    enabled: false
