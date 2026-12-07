@@ -1,0 +1,1150 @@
+# Benton County: the registry for The Square.
+# Schema: src/legtrack_platform/docket/registry/schema.py
+# Guide:  docs/docket-registry-yaml.md
+#
+# Big-eight stub, written 2026-10-26 by statewide WS8a (plan section 10, item 12).
+# Every government here is one the geography spine (docket/geo_spine_data,
+# governments.csv.gz) puts in this county, and every entry is disabled, so
+# nothing here is served yet. Platforms, URLs and coverage states come only
+# from the lane 03 and lane 04 research and their stored survey files; nothing
+# was fetched to write this file. A body with no researched records location
+# stays coverage_state unknown with no sources.
+#
+# Tier rule (lane 08 wave 1): quorum courts and school boards are tier A;
+# city councils are tier A at 2020 population 10,000 or more, otherwise B.
+# Custodians name an office only (county clerk from the Secretary of State
+# list, city clerk or recorder title from the Municipal League directory).
+# Names and contact details stay in the lane 05 working files on Office.
+# Seat layers are set only where the AGIO ward, JP district or school zone
+# layer has the government.
+
+schema_version: 1
+scope: county
+county:
+  name: Benton County
+  fips: '05007'
+places: []
+jurisdictions:
+- slug: benton-county
+  level: county
+  kind: county
+  name: Benton County
+  geoid: '05007'
+  boundary_layer: county
+  census_class: H1
+  census_class_source: Census TIGER/Line 2026 county file (tl_2026_us_county), CLASSFP
+  enabled: false
+- slug: city-of-rogers
+  level: city
+  kind: city
+  name: City of Rogers
+  geoid: '0560410'
+  boundary_layer: city
+  census_class: C1
+  census_class_source: Census TIGER/Line 2026 place file (tl_2026_05_place), CLASSFP
+  enabled: false
+- slug: city-of-bentonville
+  level: city
+  kind: city
+  name: City of Bentonville
+  geoid: '0505320'
+  boundary_layer: city
+  census_class: C1
+  census_class_source: Census TIGER/Line 2026 place file (tl_2026_05_place), CLASSFP
+  enabled: false
+- slug: city-of-bella-vista
+  level: city
+  kind: city
+  name: City of Bella Vista
+  geoid: '0504840'
+  boundary_layer: city
+  census_class: C1
+  census_class_source: Census TIGER/Line 2026 place file (tl_2026_05_place), CLASSFP
+  enabled: false
+- slug: city-of-centerton
+  level: city
+  kind: city
+  name: City of Centerton
+  geoid: '0512820'
+  boundary_layer: city
+  census_class: C1
+  census_class_source: Census TIGER/Line 2026 place file (tl_2026_05_place), CLASSFP
+  enabled: false
+- slug: city-of-siloam-springs
+  level: city
+  kind: city
+  name: City of Siloam Springs
+  geoid: '0564370'
+  boundary_layer: city
+  census_class: C1
+  census_class_source: Census TIGER/Line 2026 place file (tl_2026_05_place), CLASSFP
+  enabled: false
+- slug: city-of-lowell
+  level: city
+  kind: city
+  name: City of Lowell
+  geoid: '0541720'
+  boundary_layer: city
+  census_class: C1
+  census_class_source: Census TIGER/Line 2026 place file (tl_2026_05_place), CLASSFP
+  enabled: false
+- slug: city-of-pea-ridge
+  level: city
+  kind: city
+  name: City of Pea Ridge
+  geoid: '0554200'
+  boundary_layer: city
+  census_class: C1
+  census_class_source: Census TIGER/Line 2026 place file (tl_2026_05_place), CLASSFP
+  enabled: false
+- slug: city-of-cave-springs
+  level: city
+  kind: city
+  name: City of Cave Springs
+  geoid: '0512340'
+  boundary_layer: city
+  census_class: C1
+  census_class_source: Census TIGER/Line 2026 place file (tl_2026_05_place), CLASSFP
+  enabled: false
+- slug: city-of-gentry
+  level: city
+  kind: city
+  name: City of Gentry
+  geoid: '0526290'
+  boundary_layer: city
+  census_class: C1
+  census_class_source: Census TIGER/Line 2026 place file (tl_2026_05_place), CLASSFP
+  enabled: false
+- slug: city-of-gravette
+  level: city
+  kind: city
+  name: City of Gravette
+  geoid: '0528360'
+  boundary_layer: city
+  census_class: C1
+  census_class_source: Census TIGER/Line 2026 place file (tl_2026_05_place), CLASSFP
+  enabled: false
+- slug: city-of-little-flock
+  level: city
+  kind: city
+  name: City of Little Flock
+  geoid: '0540120'
+  boundary_layer: city
+  census_class: C1
+  census_class_source: Census TIGER/Line 2026 place file (tl_2026_05_place), CLASSFP
+  enabled: false
+- slug: city-of-decatur
+  level: city
+  kind: city
+  name: City of Decatur
+  geoid: '0517740'
+  boundary_layer: city
+  census_class: C1
+  census_class_source: Census TIGER/Line 2026 place file (tl_2026_05_place), CLASSFP
+  enabled: false
+- slug: city-of-highfill
+  level: city
+  kind: city
+  name: City of Highfill
+  geoid: '0532200'
+  boundary_layer: city
+  census_class: C1
+  census_class_source: Census TIGER/Line 2026 place file (tl_2026_05_place), CLASSFP
+  enabled: false
+- slug: city-of-garfield
+  level: city
+  kind: city
+  name: City of Garfield
+  geoid: '0525750'
+  boundary_layer: city
+  census_class: C1
+  census_class_source: Census TIGER/Line 2026 place file (tl_2026_05_place), CLASSFP
+  enabled: false
+- slug: town-of-avoca
+  level: city
+  kind: town
+  name: Town of Avoca
+  geoid: '0503040'
+  boundary_layer: city
+  census_class: C1
+  census_class_source: Census TIGER/Line 2026 place file (tl_2026_05_place), CLASSFP
+  enabled: false
+- slug: city-of-sulphur-springs
+  level: city
+  kind: city
+  name: City of Sulphur Springs
+  geoid: '0567760'
+  boundary_layer: city
+  census_class: C1
+  census_class_source: Census TIGER/Line 2026 place file (tl_2026_05_place), CLASSFP
+  enabled: false
+- slug: town-of-gateway
+  level: city
+  kind: town
+  name: Town of Gateway
+  geoid: '0526110'
+  boundary_layer: city
+  census_class: C1
+  census_class_source: Census TIGER/Line 2026 place file (tl_2026_05_place), CLASSFP
+  enabled: false
+- slug: town-of-springtown
+  level: city
+  kind: town
+  name: Town of Springtown
+  geoid: '0566200'
+  boundary_layer: city
+  census_class: C1
+  census_class_source: Census TIGER/Line 2026 place file (tl_2026_05_place), CLASSFP
+  enabled: false
+- slug: bentonville-public-schools
+  level: schools
+  kind: school_district
+  name: Bentonville Public Schools
+  geoid: '0503060'
+  boundary_layer: school_district
+  spine_id: 'dbffc03a-4202-55af-807c-4a22946b2e6c'
+  enabled: false
+- slug: rogers-public-schools
+  level: schools
+  kind: school_district
+  name: Rogers Public Schools
+  geoid: '0511970'
+  boundary_layer: school_district
+  spine_id: 'effff66d-618d-528e-823e-f8d2333c52dc'
+  enabled: false
+- slug: siloam-springs-schools
+  level: schools
+  kind: school_district
+  name: Siloam Springs Schools
+  geoid: '0512450'
+  boundary_layer: school_district
+  spine_id: 'a7b8b3a3-ee84-5ca3-bd5e-0a3b9b65023a'
+  enabled: false
+- slug: gravette-school-district
+  level: schools
+  kind: school_district
+  name: Gravette School District
+  geoid: '0506840'
+  boundary_layer: school_district
+  spine_id: '8eabc0c3-b48b-5449-9e28-f32f3594b2d5'
+  enabled: false
+- slug: pea-ridge-school-district
+  level: schools
+  kind: school_district
+  name: Pea Ridge School District
+  geoid: '0503030'
+  boundary_layer: school_district
+  spine_id: 'cc221eb5-79ba-5217-9a11-eee518c09617'
+  enabled: false
+- slug: gentry-public-schools
+  level: schools
+  kind: school_district
+  name: Gentry Public Schools
+  geoid: '0506540'
+  boundary_layer: school_district
+  spine_id: '692b3994-f874-5adf-a0fa-59baaedc46e0'
+  enabled: false
+- slug: decatur-school-district
+  level: schools
+  kind: school_district
+  name: Decatur School District
+  geoid: '0504980'
+  boundary_layer: school_district
+  spine_id: '24f01bb0-dc17-5366-ab49-2fed7a8a92c3'
+  enabled: false
+bodies:
+# Evidence: lane 03 (03-agenda-platforms.md): county site returns 403 (Cloudflare); agendas,
+# minutes and ordinances are on CIS Arkansas.
+- slug: benton-quorum-court
+  jurisdiction: benton-county
+  level: county
+  kind: quorum_court
+  name: Benton County Quorum Court
+  short_name: Quorum Court
+  website_url: null
+  video_channel_url: null
+  seat_layer: jp_district
+  seat_key: Benton
+  enabled: false
+  tier: A
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  # The Secretary of State county clerk list names this office (lane 05;
+  # ~/research/square-statewide-05/sos/clerks.txt on Office). Contact details stay out of the
+  # repo until verified.
+  custodian:
+    office: Benton County Clerk
+    request_tier: C
+  sources:
+  - key: cis
+    roles: [agenda, minutes]
+    platform: cis_arkansas
+    adapter: cis_arkansas
+    url: https://documents.cisarkansas.com/
+    config:
+      county: Benton
+    collector: null
+    enabled: false
+# Evidence: lane 03 (03-agenda-platforms.md): CivicClerk (rogersar), older AgendaCenter;
+# agendas, packets and minutes from 2020.
+- slug: rogers-city-council
+  jurisdiction: city-of-rogers
+  level: city
+  kind: city_council
+  name: Rogers City Council
+  short_name: City Council
+  website_url: https://www.rogersar.gov/632/Agendas-Minutes
+  video_channel_url: null
+  seat_layer: city_ward
+  seat_key: Rogers
+  enabled: false
+  tier: A
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  # The Arkansas Municipal League 2026 directory lists a clerk for this government (lane 05;
+  # ~/research/square-statewide-05/aml/aml_cities.csv on Office). Contact details stay out of
+  # the repo.
+  custodian:
+    office: Rogers City Clerk
+    request_tier: C
+  sources:
+  - key: civicclerk
+    roles: [agenda, packet, minutes]
+    platform: civicclerk
+    adapter: civicclerk
+    url: https://rogersar.civicclerk.com/BoardView
+    collector: null
+    enabled: false
+# Evidence: lane 03 (03-agenda-platforms.md): CivicPlus /592/Agendas-Minutes with a CivicClerk
+# link.
+- slug: bentonville-city-council
+  jurisdiction: city-of-bentonville
+  level: city
+  kind: city_council
+  name: Bentonville City Council
+  short_name: City Council
+  website_url: https://www.bentonville.ar.gov/592/Agendas-Minutes
+  video_channel_url: null
+  seat_layer: city_ward
+  seat_key: Bentonville
+  enabled: false
+  tier: A
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  # The Arkansas Municipal League 2026 directory lists a clerk for this government (lane 05;
+  # ~/research/square-statewide-05/aml/aml_cities.csv on Office). Contact details stay out of
+  # the repo.
+  custodian:
+    office: Bentonville City Clerk
+    request_tier: C
+  sources:
+  - key: civicclerk
+    roles: [agenda, minutes]
+    platform: civicclerk
+    adapter: civicclerk
+    url: https://bentonvillear.portal.civicclerk.com/
+    collector: null
+    enabled: false
+  - key: site
+    roles: [agenda, minutes]
+    platform: civicplus
+    adapter: null
+    url: https://www.bentonville.ar.gov/592/Agendas-Minutes
+    collector: null
+    enabled: false
+# Evidence: lane 03 (03-agenda-platforms.md): Revize page plus CivicClerk.
+- slug: bella-vista-city-council
+  jurisdiction: city-of-bella-vista
+  level: city
+  kind: city_council
+  name: Bella Vista City Council
+  short_name: City Council
+  website_url: https://bellavistaar.gov/government/elected_officials/agendas___minutes.php
+  video_channel_url: null
+  seat_layer: city_ward
+  seat_key: Bella Vista
+  enabled: false
+  tier: A
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  # The Arkansas Municipal League 2026 directory lists a clerk for this government (lane 05;
+  # ~/research/square-statewide-05/aml/aml_cities.csv on Office). Contact details stay out of
+  # the repo.
+  custodian:
+    office: Bella Vista City Clerk
+    request_tier: C
+  sources:
+  - key: civicclerk
+    roles: [agenda, minutes]
+    platform: civicclerk
+    adapter: civicclerk
+    url: https://bellavistaar.portal.civicclerk.com/
+    collector: null
+    enabled: false
+  - key: site
+    roles: [agenda, minutes]
+    platform: revize
+    adapter: pdf_list
+    url: https://bellavistaar.gov/government/elected_officials/agendas___minutes.php
+    collector: null
+    enabled: false
+# Evidence: lane 03 survey (~/square-survey/cities_out_class.json on Office): Revize council
+# page, 1 PDF and 1 minutes link.
+- slug: centerton-city-council
+  jurisdiction: city-of-centerton
+  level: city
+  kind: city_council
+  name: Centerton City Council
+  short_name: City Council
+  website_url: https://centertonar.gov/government/boards_commissions/city_council/index.php
+  video_channel_url: null
+  seat_layer: city_ward
+  seat_key: Centerton
+  enabled: false
+  tier: A
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  # The Arkansas Municipal League 2026 directory lists a clerk for this government (lane 05;
+  # ~/research/square-statewide-05/aml/aml_cities.csv on Office). Contact details stay out of
+  # the repo.
+  custodian:
+    office: Centerton City Clerk
+    request_tier: C
+  sources:
+  - key: site
+    roles: [agenda, minutes]
+    platform: revize
+    adapter: pdf_list
+    url: https://centertonar.gov/government/boards_commissions/city_council/index.php
+    collector: null
+    enabled: false
+# Evidence: lane 03 (03-agenda-platforms.md): CivicPlus AgendaCenter (Board of Directors).
+- slug: siloam-springs-board-of-directors
+  jurisdiction: city-of-siloam-springs
+  level: city
+  kind: city_council
+  name: Siloam Springs Board of Directors
+  short_name: Board of Directors
+  website_url: null
+  video_channel_url: null
+  seat_layer: city_ward
+  seat_key: Siloam Springs
+  enabled: false
+  tier: A
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  # The Arkansas Municipal League 2026 directory lists a clerk for this government (lane 05;
+  # ~/research/square-statewide-05/aml/aml_cities.csv on Office). Contact details stay out of
+  # the repo.
+  custodian:
+    office: Siloam Springs City Clerk
+    request_tier: C
+  sources:
+  - key: agendacenter
+    roles: [agenda, minutes]
+    platform: civicplus
+    adapter: agendacenter
+    url: https://siloamsprings.gov/agendacenter
+    collector: null
+    enabled: false
+# Evidence: lane 03 (03-agenda-platforms.md): site returned 403 to the survey.
+- slug: lowell-city-council
+  jurisdiction: city-of-lowell
+  level: city
+  kind: city_council
+  name: Lowell City Council
+  short_name: City Council
+  website_url: null
+  video_channel_url: null
+  seat_layer: city_ward
+  seat_key: Lowell
+  enabled: false
+  tier: B
+  records_mode: null
+  coverage_state: unknown
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  # The Arkansas Municipal League 2026 directory lists a clerk/treasurer for this government
+  # (lane 05; ~/research/square-statewide-05/aml/aml_cities.csv on Office). Contact details stay
+  # out of the repo.
+  custodian:
+    office: Lowell City Clerk/Treasurer
+    request_tier: C
+  sources: []
+# Evidence: lane 03 survey (~/square-survey/cities_out_class.json on Office): WordPress minutes
+# page, 95 PDFs, 2022-2026.
+- slug: pea-ridge-city-council
+  jurisdiction: city-of-pea-ridge
+  level: city
+  kind: city_council
+  name: Pea Ridge City Council
+  short_name: City Council
+  website_url: https://cityofpearidgear.gov/city-council-meeting-minutes/
+  video_channel_url: null
+  seat_layer: city_ward
+  seat_key: Pea Ridge
+  enabled: false
+  tier: B
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  # The Arkansas Municipal League 2026 directory lists a clerk/treasurer for this government
+  # (lane 05; ~/research/square-statewide-05/aml/aml_cities.csv on Office). Contact details stay
+  # out of the repo.
+  custodian:
+    office: Pea Ridge City Clerk/Treasurer
+    request_tier: C
+  sources:
+  - key: site
+    roles: [agenda, minutes]
+    platform: wordpress
+    adapter: pdf_list
+    url: https://cityofpearidgear.gov/city-council-meeting-minutes/
+    collector: null
+    enabled: false
+# Evidence: lane 03 (03-agenda-platforms.md): Apptegy council page found; lane 03 lists it as a
+# Thrillshare city, but no documents folder was recorded.
+- slug: cave-springs-city-council
+  jurisdiction: city-of-cave-springs
+  level: city
+  kind: city_council
+  name: Cave Springs City Council
+  short_name: City Council
+  website_url: null
+  video_channel_url: null
+  seat_layer: city_ward
+  seat_key: Cave Springs
+  enabled: false
+  tier: B
+  records_mode: null
+  coverage_state: unknown
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  # The Arkansas Municipal League 2026 directory lists a clerk/treasurer for this government
+  # (lane 05; ~/research/square-statewide-05/aml/aml_cities.csv on Office). Contact details stay
+  # out of the repo.
+  custodian:
+    office: Cave Springs City Clerk/Treasurer
+    request_tier: C
+  sources: []
+# Evidence: lane 03 survey (~/square-survey/cities_out_class.json on Office): Wix agendas page,
+# 2 minutes links, 0 PDFs.
+- slug: gentry-city-council
+  jurisdiction: city-of-gentry
+  level: city
+  kind: city_council
+  name: Gentry City Council
+  short_name: City Council
+  website_url: https://www.gentryar.gov/copy-of-agendas
+  video_channel_url: null
+  seat_layer: city_ward
+  seat_key: Gentry
+  enabled: false
+  tier: B
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  # The Arkansas Municipal League 2026 directory lists a clerk for this government (lane 05;
+  # ~/research/square-statewide-05/aml/aml_cities.csv on Office). Contact details stay out of
+  # the repo.
+  custodian:
+    office: Gentry City Clerk
+    request_tier: C
+  sources:
+  - key: site
+    roles: [agenda, minutes]
+    platform: wix
+    adapter: pdf_list
+    url: https://www.gentryar.gov/copy-of-agendas
+    collector: null
+    enabled: false
+# Evidence: lane 03 (03-agenda-platforms.md): survey found no council records page.
+- slug: gravette-city-council
+  jurisdiction: city-of-gravette
+  level: city
+  kind: city_council
+  name: Gravette City Council
+  short_name: City Council
+  website_url: null
+  video_channel_url: null
+  seat_layer: city_ward
+  seat_key: Gravette
+  enabled: false
+  tier: B
+  records_mode: null
+  coverage_state: unknown
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  # The Arkansas Municipal League 2026 directory lists a clerk/treasurer for this government
+  # (lane 05; ~/research/square-statewide-05/aml/aml_cities.csv on Office). Contact details stay
+  # out of the repo.
+  custodian:
+    office: Gravette City Clerk/Treasurer
+    request_tier: C
+  sources: []
+# Evidence: lane 03 (03-agenda-platforms.md): site did not load for the survey.
+- slug: little-flock-city-council
+  jurisdiction: city-of-little-flock
+  level: city
+  kind: city_council
+  name: Little Flock City Council
+  short_name: City Council
+  website_url: null
+  video_channel_url: null
+  seat_layer: city_ward
+  seat_key: Little Flock
+  enabled: false
+  tier: B
+  records_mode: null
+  coverage_state: unknown
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  # The Arkansas Municipal League 2026 directory lists a recorder/treasurer for this government
+  # (lane 05; ~/research/square-statewide-05/aml/aml_cities.csv on Office). Contact details stay
+  # out of the repo.
+  custodian:
+    office: Little Flock Recorder/Treasurer
+    request_tier: C
+  sources: []
+# Evidence: lane 03 survey (~/square-survey/cities_out_class.json on Office): Squarespace page,
+# 9 PDFs, 2026.
+- slug: decatur-city-council
+  jurisdiction: city-of-decatur
+  level: city
+  kind: city_council
+  name: Decatur City Council
+  short_name: City Council
+  website_url: https://www.decaturar.gov/agendas-minutes
+  video_channel_url: null
+  seat_layer: city_ward
+  seat_key: Decatur
+  enabled: false
+  tier: B
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  # The Arkansas Municipal League 2026 directory lists a recorder/treasurer for this government
+  # (lane 05; ~/research/square-statewide-05/aml/aml_cities.csv on Office). Contact details stay
+  # out of the repo.
+  custodian:
+    office: Decatur Recorder/Treasurer
+    request_tier: C
+  sources:
+  - key: site
+    roles: [agenda, minutes]
+    platform: squarespace
+    adapter: pdf_list
+    url: https://www.decaturar.gov/agendas-minutes
+    collector: null
+    enabled: false
+# Evidence: lane 03 (03-agenda-platforms.md): WordPress council and planning pages found, 0
+# documents counted.
+- slug: highfill-city-council
+  jurisdiction: city-of-highfill
+  level: city
+  kind: city_council
+  name: Highfill City Council
+  short_name: City Council
+  website_url: null
+  video_channel_url: null
+  seat_layer: city_ward
+  seat_key: Highfill
+  enabled: false
+  tier: B
+  records_mode: null
+  coverage_state: unknown
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  # The Arkansas Municipal League 2026 directory lists a recorder/treasurer for this government
+  # (lane 05; ~/research/square-statewide-05/aml/aml_cities.csv on Office). Contact details stay
+  # out of the repo.
+  custodian:
+    office: Highfill Recorder/Treasurer
+    request_tier: C
+  sources: []
+# Evidence: lane 03 survey (~/square-survey/cities_out_class.json on Office): minutes page, 7
+# PDFs, 2021 only.
+- slug: garfield-city-council
+  jurisdiction: city-of-garfield
+  level: city
+  kind: city_council
+  name: Garfield City Council
+  short_name: City Council
+  website_url: https://garfieldar.gov/council-meeting-minutes
+  video_channel_url: null
+  seat_layer: city_ward
+  seat_key: Garfield
+  enabled: false
+  tier: B
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  # The Arkansas Municipal League 2026 directory lists a recorder/treasurer for this government
+  # (lane 05; ~/research/square-statewide-05/aml/aml_cities.csv on Office). Contact details stay
+  # out of the repo.
+  custodian:
+    office: Garfield Recorder/Treasurer
+    request_tier: C
+  sources:
+  - key: site
+    roles: [agenda, minutes]
+    platform: null
+    adapter: pdf_list
+    url: https://garfieldar.gov/council-meeting-minutes
+    collector: null
+    enabled: false
+# Evidence: lane 03 survey (~/square-survey/cities_out_class.json on Office): town council page,
+# 120 PDFs, 2018-2026.
+- slug: avoca-town-council
+  jurisdiction: town-of-avoca
+  level: city
+  kind: city_council
+  name: Avoca Town Council
+  short_name: Town Council
+  website_url: https://www.avocaarkansas.gov/Town-hall/Town-council.aspx
+  video_channel_url: null
+  enabled: false
+  tier: B
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  # The Arkansas Municipal League 2026 directory lists a recorder/treasurer for this government
+  # (lane 05; ~/research/square-statewide-05/aml/aml_cities.csv on Office). Contact details stay
+  # out of the repo.
+  custodian:
+    office: Avoca Recorder/Treasurer
+    request_tier: C
+  sources:
+  - key: site
+    roles: [agenda, minutes]
+    platform: null
+    adapter: pdf_list
+    url: https://www.avocaarkansas.gov/Town-hall/Town-council.aspx
+    collector: null
+    enabled: false
+# Evidence: lane 03 survey (~/square-survey/cities_out_class.json on Office): minutes page, 7
+# PDFs, 2026.
+- slug: sulphur-springs-city-council
+  jurisdiction: city-of-sulphur-springs
+  level: city
+  kind: city_council
+  name: Sulphur Springs City Council
+  short_name: City Council
+  website_url: https://sulphurspringsar.gov/minutes
+  video_channel_url: null
+  seat_layer: city_ward
+  seat_key: Sulphur Springs
+  enabled: false
+  tier: B
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  # The Arkansas Municipal League 2026 directory lists a recorder/treasurer for this government
+  # (lane 05; ~/research/square-statewide-05/aml/aml_cities.csv on Office). Contact details stay
+  # out of the repo.
+  custodian:
+    office: Sulphur Springs Recorder/Treasurer
+    request_tier: C
+  sources:
+  - key: site
+    roles: [agenda, minutes]
+    platform: null
+    adapter: pdf_list
+    url: https://sulphurspringsar.gov/minutes
+    collector: null
+    enabled: false
+# Evidence: lane 03 (03-agenda-platforms.md): no records page found.
+- slug: gateway-town-council
+  jurisdiction: town-of-gateway
+  level: city
+  kind: city_council
+  name: Gateway Town Council
+  short_name: Town Council
+  website_url: null
+  video_channel_url: null
+  enabled: false
+  tier: B
+  records_mode: null
+  coverage_state: unknown
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  # The Arkansas Municipal League 2026 directory lists a recorder/treasurer for this government
+  # (lane 05; ~/research/square-statewide-05/aml/aml_cities.csv on Office). Contact details stay
+  # out of the repo.
+  custodian:
+    office: Gateway Recorder/Treasurer
+    request_tier: C
+  sources: []
+# Evidence: lane 03 (03-agenda-platforms.md): no records page found.
+- slug: springtown-town-council
+  jurisdiction: town-of-springtown
+  level: city
+  kind: city_council
+  name: Springtown Town Council
+  short_name: Town Council
+  website_url: null
+  video_channel_url: null
+  enabled: false
+  tier: B
+  records_mode: null
+  coverage_state: unknown
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  # The Arkansas Municipal League 2026 directory lists a recorder/treasurer for this government
+  # (lane 05; ~/research/square-statewide-05/aml/aml_cities.csv on Office). Contact details stay
+  # out of the repo.
+  custodian:
+    office: Springtown Recorder/Treasurer
+    request_tier: C
+  sources: []
+# Evidence: lane 04 (04-school-districts.md; ~/square-research/04-school on Office): Diligent
+# Community portal linked from the district site.
+- slug: bentonville-school-board
+  jurisdiction: bentonville-public-schools
+  level: schools
+  kind: school_board
+  name: Bentonville Public Schools Board of Directors
+  short_name: School Board
+  website_url: null
+  video_channel_url: null
+  seat_layer: school_zone
+  seat_key: '03060'
+  enabled: false
+  tier: A
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources:
+  - key: diligent
+    roles: [agenda, minutes]
+    platform: diligent
+    adapter: diligent
+    url: https://bentonvillek12.community.highbond.com/Portal/
+    collector: null
+    enabled: false
+# Evidence: lane 03 school survey (~/square-survey/schools_out_class.json on Office): board page
+# with 2 PDFs and 1 minutes links; lane 04 (04-school-districts.md; ~/square-research/04-school
+# on Office): the district uses Diligent Community; the portal URL was not recorded.
+- slug: rogers-school-board
+  jurisdiction: rogers-public-schools
+  level: schools
+  kind: school_board
+  name: Rogers Public Schools Board of Directors
+  short_name: School Board
+  website_url: null
+  video_channel_url: null
+  seat_layer: school_zone
+  seat_key: '11970'
+  enabled: false
+  tier: A
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources:
+  - key: board_page
+    roles: [agenda, minutes]
+    platform: smartsites
+    adapter: smartsites
+    url: https://www.rogersschools.net/board-of-education
+    collector: null
+    enabled: false
+# Evidence: lane 04 (04-school-districts.md; ~/square-research/04-school on Office) and lane 03
+# school survey (~/square-survey/schools_out_class.json on Office): no board records location
+# found.
+# Fill pass 2026-10-28 (polite reads from docket-ingester; ~/square-survey/ws7/fill_out on
+# Office): the board page links a Google Drive folder named Minutes; no agendas found. No
+# adapter reads Drive, so this page lists nothing yet.
+- slug: siloam-springs-school-board
+  jurisdiction: siloam-springs-schools
+  level: schools
+  kind: school_board
+  name: Siloam Springs Schools Board of Directors
+  short_name: School Board
+  website_url: null
+  video_channel_url: null
+  seat_layer: school_zone
+  seat_key: '12450'
+  enabled: false
+  tier: A
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources:
+  - key: board_page
+    roles: [minutes]
+    platform: apptegy
+    adapter: null
+    url: https://www.siloamschools.com/page/school-board/
+    collector: null
+    enabled: false
+# Evidence: lane 03 Apptegy sitemap pass (~/square-survey/apptegy_out_k.json on Office): board
+# agenda or minutes folder in the sitemap (5 found).
+- slug: gravette-school-board
+  jurisdiction: gravette-school-district
+  level: schools
+  kind: school_board
+  name: Gravette School District Board of Directors
+  short_name: School Board
+  website_url: null
+  video_channel_url: null
+  seat_layer: school_zone
+  seat_key: '06840'
+  enabled: false
+  tier: A
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources:
+  - key: thrillshare
+    roles: [agenda, minutes]
+    platform: apptegy
+    adapter: thrillshare
+    url: https://gravettesdar.sites.thrillshare.com/documents/school-board/agendas-and-minutes/227399
+    collector: null
+    enabled: false
+# Evidence: lane 04 (04-school-districts.md; ~/square-research/04-school on Office) and lane 03
+# school survey (~/square-survey/schools_out_class.json on Office): no board records location
+# found.
+# Fill pass 2026-10-28 (polite reads from docket-ingester; ~/square-survey/ws7/fill_out on
+# Office): the board page links one Google Drive folder per school year ("2026-2027 Meeting
+# Agendas & Minutes", back to 2021-2022). No adapter reads Drive, so this page lists nothing
+# yet.
+- slug: pea-ridge-school-board
+  jurisdiction: pea-ridge-school-district
+  level: schools
+  kind: school_board
+  name: Pea Ridge School District Board of Directors
+  short_name: School Board
+  website_url: null
+  video_channel_url: null
+  seat_layer: school_zone
+  seat_key: '03030'
+  enabled: false
+  tier: A
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources:
+  - key: board_page
+    roles: [agenda, minutes]
+    platform: smartsites
+    adapter: smartsites
+    url: https://www.pearidgek12.com/school-board
+    collector: null
+    enabled: false
+# Evidence: lane 04 (04-school-districts.md; ~/square-research/04-school on Office) and lane 03
+# school survey (~/square-survey/schools_out_class.json on Office): no board records location
+# found.
+# Fill pass 2026-10-28 (polite reads from docket-ingester; ~/square-survey/ws7/fill_out on
+# Office): the board page links Google Drive folders Board Meeting Agendas, Board Meeting
+# Materials and Board Meeting Minutes. No adapter reads Drive, so this page lists nothing yet.
+- slug: gentry-school-board
+  jurisdiction: gentry-public-schools
+  level: schools
+  kind: school_board
+  name: Gentry Public Schools Board of Directors
+  short_name: School Board
+  website_url: null
+  video_channel_url: null
+  seat_layer: school_zone
+  seat_key: '06540'
+  enabled: false
+  tier: A
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources:
+  - key: board_page
+    roles: [agenda, minutes]
+    platform: apptegy
+    adapter: null
+    url: https://www.gentrypioneers.com/page/school-board/
+    collector: null
+    enabled: false
+# Evidence: lane 03 school survey (~/square-survey/schools_out_class.json on Office): board page
+# with 7 PDFs and 2 minutes links.
+- slug: decatur-school-board
+  jurisdiction: decatur-school-district
+  level: schools
+  kind: school_board
+  name: Decatur School District Board of Directors
+  short_name: School Board
+  website_url: null
+  video_channel_url: null
+  seat_layer: school_zone
+  seat_key: '04980'
+  enabled: false
+  tier: A
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources:
+  - key: board_page
+    roles: [agenda, minutes]
+    platform: null
+    adapter: pdf_list
+    url: https://www.decatursd.com/board-meeting-dates
+    collector: null
+    enabled: false

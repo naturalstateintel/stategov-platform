@@ -1,0 +1,187 @@
+import asyncio
+import contextlib
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
+from . import __version__
+from .alert_policy import LockedError, PolicyError
+from .api import (
+    ai_connections,
+    ai_content,
+    alert_channels,
+    alert_policy,
+    anomalies,
+    bills,
+    calendar,
+    changes,
+    clerk_webhooks,
+    committees,
+    constant_contact,
+    diff_events,
+    docket,
+    docket_devices,
+    docket_health,
+    docket_photos,
+    editorial_overlays,
+    email_prefs,
+    embeddings_sync,
+    follows,
+    follows_service,
+    global_search,
+    health,
+    hearings,
+    hot_bills,
+    internal_onboarding,
+    legislators,
+    live,
+    me,
+    money,
+    org_ai_policy,
+    org_audit,
+    org_members,
+    org_reports,
+    org_review,
+    org_workspace,
+    public_trackers,
+    reviews,
+    semantic_search,
+    sessions,
+    social,
+    tenant_changes,
+    tenant_watch,
+)
+from .body_limit import EMAIL_BODY_LIMIT_BYTES, ORG_REPORT_BODY_LIMIT_BYTES, BodySizeLimitMiddleware
+from .config import get_settings
+from .log_redaction import install_access_log_redaction
+from .org_audit import AuditContextMiddleware
+from .org_mail import api as org_mail_api
+from .security_headers import CSP_REPORT_MAX_BYTES, CSP_REPORT_PATH, SecurityHeadersMiddleware
+from .security_headers import router as security_router
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    # Keeps the core's Arkansas Watch cache current (money/refresh.py).
+    refresher = None
+    if get_settings().money_refresh_enabled:
+        from .money.refresh import run_forever
+
+        refresher = asyncio.create_task(run_forever())
+    yield
+    if refresher is not None:
+        refresher.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await refresher
+
+
+def create_app() -> FastAPI:
+    settings = get_settings()
+    # The calendar feed's token rides in its path; keep it out of access logs.
+    install_access_log_redaction()
+    app = FastAPI(
+        title="StateLeg Platform API",
+        version=__version__,
+        lifespan=lifespan,
+    )
+    # Cap bodies on the account-less email routes before anything parses them.
+    app.add_middleware(
+        BodySizeLimitMiddleware,
+        path_prefix="/api/email/",
+        max_bytes=EMAIL_BODY_LIMIT_BYTES,
+    )
+    # Same cap on the bill review routes; two of them take posts with no account.
+    app.add_middleware(
+        BodySizeLimitMiddleware,
+        path_prefix="/api/reviews",
+        max_bytes=EMAIL_BODY_LIMIT_BYTES,
+    )
+    # Shared reports take a Word template upload (4 MB, sent as base64) and report text.
+    app.add_middleware(
+        BodySizeLimitMiddleware,
+        path_prefix="/api/org/report",
+        max_bytes=ORG_REPORT_BODY_LIMIT_BYTES,
+    )
+    # The app's CSP violation reports come from any browser, signed in or not.
+    app.add_middleware(
+        BodySizeLimitMiddleware,
+        path_prefix=CSP_REPORT_PATH,
+        max_bytes=CSP_REPORT_MAX_BYTES,
+    )
+    # The audit log's IP address and user agent for each request (org_audit.py).
+    app.add_middleware(AuditContextMiddleware)
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.cors_origins,
+        allow_origin_regex=settings.cors_origin_regex or None,
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+    # Outermost, so every response gets the headers, a 413 or a CORS preflight included.
+    app.add_middleware(SecurityHeadersMiddleware)
+    app.include_router(health.router)
+    # Unified alert control: lock and validation refusals carry a top-level code.
+    app.add_exception_handler(LockedError, alert_policy.locked_error_handler)
+    app.add_exception_handler(PolicyError, alert_policy.policy_error_handler)
+    app.include_router(alert_policy.router, prefix="/api")
+    app.include_router(alert_channels.router, prefix="/api")
+    app.include_router(ai_connections.router, prefix="/api")
+    app.include_router(ai_content.router, prefix="/api")
+    app.include_router(anomalies.router, prefix="/api")
+    app.include_router(bills.router, prefix="/api")
+    for path in ("/admin/editorial-overlays", "/api/admin/editorial-overlays", "/api/operator/overlays"):
+        app.include_router(editorial_overlays.router, prefix=path)
+    # /me/calendar/* (Clerk) plus the public, token-authenticated
+    # /calendar/<token>.ics subscribe feed.
+    app.include_router(calendar.router, prefix="/api")
+    app.include_router(changes.router, prefix="/api")
+    app.include_router(clerk_webhooks.router, prefix="/api")
+    app.include_router(committees.router, prefix="/api")
+    app.include_router(constant_contact.router, prefix="/api")
+    app.include_router(diff_events.router, prefix="/api")
+    app.include_router(docket.router, prefix="/api")
+    app.include_router(docket_devices.router, prefix="/api")
+    app.include_router(docket_health.router, prefix="/api")
+    app.include_router(docket_photos.router, prefix="/api")
+    # Public, token-authenticated, no CurrentUser. These are the unsubscribe and
+    # preferences pages a recipient with no app account has to be able to open.
+    app.include_router(email_prefs.router, prefix="/api")
+    app.include_router(embeddings_sync.router, prefix="/api")
+    app.include_router(follows.router, prefix="/api")
+    app.include_router(follows_service.router, prefix="/api")
+    app.include_router(global_search.router, prefix="/api")
+    app.include_router(hearings.router, prefix="/api")
+    app.include_router(hot_bills.router, prefix="/api")
+    app.include_router(internal_onboarding.router, prefix="/api")
+    app.include_router(legislators.router, prefix="/api")
+    app.include_router(live.router, prefix="/api")
+    app.include_router(me.router, prefix="/api")
+    app.include_router(money.router, prefix="/api")
+    # Before org_workspace, whose GET /org/{collection} would otherwise take /org/audit.
+    app.include_router(org_ai_policy.router, prefix="/api")
+    app.include_router(org_audit.router, prefix="/api")
+    # Also before org_workspace: /org/invitations, /org/access-roster and
+    # DELETE /org/members/{id} would otherwise match its /org/{collection} routes.
+    app.include_router(org_members.router, prefix="/api")
+    app.include_router(org_reports.router, prefix="/api")
+    # The org review desk: lanes by bill number, reviews, referrals to sections.
+    app.include_router(org_review.router, prefix="/api")
+    app.include_router(public_trackers.router, prefix="/api")
+    app.include_router(org_workspace.router, prefix="/api")
+    # Send a bill for comment. The /reviews/public/* routes need no account:
+    # the token in the link is the whole credential.
+    app.include_router(reviews.router, prefix="/api")
+    app.include_router(security_router, prefix="/api")
+    app.include_router(org_mail_api.router, prefix="/api")
+    app.include_router(semantic_search.router, prefix="/api")
+    app.include_router(sessions.router, prefix="/api")
+    app.include_router(social.router, prefix="/api")
+    app.include_router(social.admin_router, prefix="/api")
+    app.include_router(tenant_changes.router, prefix="/api")
+    app.include_router(tenant_watch.router, prefix="/api")
+    return app
+
+
+app = create_app()

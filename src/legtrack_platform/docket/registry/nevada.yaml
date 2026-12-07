@@ -1,0 +1,104 @@
+# Nevada County: the registry for The Square.
+# Schema: src/legtrack_platform/docket/registry/schema.py
+# Guide:  docs/docket-registry-yaml.md
+#
+# School districts only, written 2026-10-27 by statewide WS7 (plan section
+# 10, item 6). Each district here is one the geography spine
+# (docket/geo_spine_data, governments.csv.gz) puts in this county, and each
+# entry is disabled, so nothing here is served yet. The county, its cities
+# and towns come with WS8. Sources and coverage states follow the WS8a rules
+# (benton.yaml's header): platforms and URLs come only from the lane 03 and
+# lane 04 research and their stored survey files, nothing was fetched to
+# write this file, and a board with no researched records location stays
+# coverage_state unknown with no sources. School boards are tier A.
+
+schema_version: 1
+scope: county
+county:
+  name: Nevada County
+  fips: '05099'
+places: []
+jurisdictions:
+- slug: prescott-school-district
+  level: schools
+  kind: school_district
+  name: Prescott School District
+  geoid: '0511820'
+  boundary_layer: school_district
+  spine_id: '359808d3-4660-5ee9-92c5-043a57b42950'
+  enabled: false
+- slug: nevada-school-district
+  level: schools
+  kind: school_district
+  name: Nevada School District
+  geoid: '0500030'
+  boundary_layer: school_district
+  spine_id: '708048d5-1556-590c-b92f-ed6fe93a9005'
+  enabled: false
+bodies:
+# Evidence: lane 03 Apptegy sitemap pass (~/square-survey/apptegy_out_k.json on Office): board
+# agenda or minutes folder in the sitemap (5 found); lane 04 site census (district_sites.csv):
+# the district site runs on Apptegy.
+- slug: prescott-school-board
+  jurisdiction: prescott-school-district
+  level: schools
+  kind: school_board
+  name: Prescott School District Board of Directors
+  short_name: School Board
+  website_url: null
+  video_channel_url: null
+  seat_layer: school_zone
+  seat_key: '11820'
+  enabled: false
+  tier: A
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources:
+  - key: thrillshare
+    roles: [agenda, minutes]
+    platform: apptegy
+    adapter: thrillshare
+    url: https://www.curleywolves.org/documents/state-required/school-board-meeting-minutes/42932
+    collector: null
+    enabled: false
+# Evidence: lane 03 Apptegy sitemap pass (~/square-survey/apptegy_out_k.json on Office): board
+# agenda or minutes folder in the sitemap (3 found); lane 04 site census (district_sites.csv):
+# the district site runs on Apptegy.
+- slug: nevada-school-board
+  jurisdiction: nevada-school-district
+  level: schools
+  kind: school_board
+  name: Nevada School District Board of Directors
+  short_name: School Board
+  website_url: null
+  video_channel_url: null
+  seat_layer: school_zone
+  seat_key: '00030'
+  enabled: false
+  tier: A
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources:
+  - key: thrillshare
+    roles: [agenda, minutes]
+    platform: apptegy
+    adapter: thrillshare
+    url: https://nevadasdar.sites.thrillshare.com/documents/school-board/2025-2026/minutes/858025
+    collector: null
+    enabled: false

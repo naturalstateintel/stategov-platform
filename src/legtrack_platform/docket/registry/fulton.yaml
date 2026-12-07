@@ -1,0 +1,138 @@
+# Fulton County: the registry for The Square.
+# Schema: src/legtrack_platform/docket/registry/schema.py
+# Guide:  docs/docket-registry-yaml.md
+#
+# School districts only, written 2026-10-27 by statewide WS7 (plan section
+# 10, item 6). Each district here is one the geography spine
+# (docket/geo_spine_data, governments.csv.gz) puts in this county, and each
+# entry is disabled, so nothing here is served yet. The county, its cities
+# and towns come with WS8. Sources and coverage states follow the WS8a rules
+# (benton.yaml's header): platforms and URLs come only from the lane 03 and
+# lane 04 research and their stored survey files, nothing was fetched to
+# write this file, and a board with no researched records location stays
+# coverage_state unknown with no sources. School boards are tier A.
+
+schema_version: 1
+scope: county
+county:
+  name: Fulton County
+  fips: '05049'
+places: []
+jurisdictions:
+- slug: salem-school-district
+  level: schools
+  kind: school_district
+  name: Salem School District
+  geoid: '0512090'
+  boundary_layer: school_district
+  spine_id: 'c7b7a18a-7fa1-582c-87ba-dfd710dc0957'
+  enabled: false
+- slug: viola-school-district
+  level: schools
+  kind: school_district
+  name: Viola School District
+  geoid: '0513560'
+  boundary_layer: school_district
+  spine_id: '5ec312d5-4349-5818-83ab-2b8d1d5deb64'
+  enabled: false
+- slug: mammoth-spring-schools
+  level: schools
+  kind: school_district
+  name: Mammoth Spring Schools
+  geoid: '0509270'
+  boundary_layer: school_district
+  spine_id: '6d91f854-cd4f-5be4-91b9-af4c37d86235'
+  enabled: false
+bodies:
+# Evidence: lane 03 school survey (~/square-survey/schools_out_class.json on Office): board page
+# with 2 PDFs and 1 minutes links.
+- slug: salem-school-board
+  jurisdiction: salem-school-district
+  level: schools
+  kind: school_board
+  name: Salem School District Board of Directors
+  short_name: School Board
+  website_url: null
+  video_channel_url: null
+  enabled: false
+  tier: A
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources:
+  - key: board_page
+    roles: [agenda, minutes]
+    platform: null
+    adapter: pdf_list
+    url: https://www.salemschools.net/district/school-board
+    collector: null
+    enabled: false
+# Evidence: lane 03 Apptegy sitemap pass (~/square-survey/apptegy_out_k.json on Office): board
+# agenda or minutes folder in the sitemap (8 found); lane 04 site census (district_sites.csv):
+# the district site runs on Apptegy.
+- slug: viola-school-board
+  jurisdiction: viola-school-district
+  level: schools
+  kind: school_board
+  name: Viola School District Board of Directors
+  short_name: School Board
+  website_url: null
+  video_channel_url: null
+  enabled: false
+  tier: A
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources:
+  - key: thrillshare
+    roles: [agenda, minutes]
+    platform: apptegy
+    adapter: thrillshare
+    url: https://violaar.sites.thrillshare.com/documents/state-required-information/board-agendas/826031
+    collector: null
+    enabled: false
+# Evidence: lane 03 Apptegy sitemap pass (~/square-survey/apptegy_out_k.json on Office): board
+# agenda or minutes folder in the sitemap (12 found); lane 04 site census (district_sites.csv):
+# the district site runs on Apptegy.
+- slug: mammoth-spring-school-board
+  jurisdiction: mammoth-spring-schools
+  level: schools
+  kind: school_board
+  name: Mammoth Spring Schools Board of Directors
+  short_name: School Board
+  website_url: null
+  video_channel_url: null
+  enabled: false
+  tier: A
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources:
+  - key: thrillshare
+    roles: [agenda, minutes]
+    platform: apptegy
+    adapter: thrillshare
+    url: https://www.mammothspringschools.com/documents/state-required-information/board-agenda/148403
+    collector: null
+    enabled: false

@@ -1,0 +1,658 @@
+# Sebastian County: the registry for The Square.
+# Schema: src/legtrack_platform/docket/registry/schema.py
+# Guide:  docs/docket-registry-yaml.md
+#
+# Big-eight stub, written 2026-10-26 by statewide WS8a (plan section 10, item 12).
+# Every government here is one the geography spine (docket/geo_spine_data,
+# governments.csv.gz) puts in this county, and every entry is disabled, so
+# nothing here is served yet. Platforms, URLs and coverage states come only
+# from the lane 03 and lane 04 research and their stored survey files; nothing
+# was fetched to write this file. A body with no researched records location
+# stays coverage_state unknown with no sources.
+#
+# Tier rule (lane 08 wave 1): quorum courts and school boards are tier A;
+# city councils are tier A at 2020 population 10,000 or more, otherwise B.
+# Custodians name an office only (county clerk from the Secretary of State
+# list, city clerk or recorder title from the Municipal League directory).
+# Names and contact details stay in the lane 05 working files on Office.
+# Seat layers are set only where the AGIO ward, JP district or school zone
+# layer has the government.
+
+schema_version: 1
+scope: county
+county:
+  name: Sebastian County
+  fips: '05131'
+places: []
+jurisdictions:
+- slug: sebastian-county
+  level: county
+  kind: county
+  name: Sebastian County
+  geoid: '05131'
+  boundary_layer: county
+  census_class: H1
+  census_class_source: Census TIGER/Line 2026 county file (tl_2026_us_county), CLASSFP
+  enabled: false
+- slug: city-of-fort-smith
+  level: city
+  kind: city
+  name: City of Fort Smith
+  geoid: '0524550'
+  boundary_layer: city
+  census_class: C1
+  census_class_source: Census TIGER/Line 2026 place file (tl_2026_05_place), CLASSFP
+  enabled: false
+- slug: city-of-greenwood
+  level: city
+  kind: city
+  name: City of Greenwood
+  geoid: '0528780'
+  boundary_layer: city
+  census_class: C1
+  census_class_source: Census TIGER/Line 2026 place file (tl_2026_05_place), CLASSFP
+  enabled: false
+- slug: city-of-barling
+  level: city
+  kind: city
+  name: City of Barling
+  geoid: '0503640'
+  boundary_layer: city
+  census_class: C1
+  census_class_source: Census TIGER/Line 2026 place file (tl_2026_05_place), CLASSFP
+  enabled: false
+- slug: city-of-lavaca
+  level: city
+  kind: city
+  name: City of Lavaca
+  geoid: '0538890'
+  boundary_layer: city
+  census_class: C1
+  census_class_source: Census TIGER/Line 2026 place file (tl_2026_05_place), CLASSFP
+  enabled: false
+- slug: city-of-hackett
+  level: city
+  kind: city
+  name: City of Hackett
+  geoid: '0529290'
+  boundary_layer: city
+  census_class: C1
+  census_class_source: Census TIGER/Line 2026 place file (tl_2026_05_place), CLASSFP
+  enabled: false
+- slug: city-of-bonanza
+  level: city
+  kind: city
+  name: City of Bonanza
+  geoid: '0507540'
+  boundary_layer: city
+  census_class: C1
+  census_class_source: Census TIGER/Line 2026 place file (tl_2026_05_place), CLASSFP
+  enabled: false
+- slug: city-of-hartford
+  level: city
+  kind: city
+  name: City of Hartford
+  geoid: '0530490'
+  boundary_layer: city
+  census_class: C1
+  census_class_source: Census TIGER/Line 2026 place file (tl_2026_05_place), CLASSFP
+  enabled: false
+- slug: city-of-huntington
+  level: city
+  kind: city
+  name: City of Huntington
+  geoid: '0533940'
+  boundary_layer: city
+  census_class: C1
+  census_class_source: Census TIGER/Line 2026 place file (tl_2026_05_place), CLASSFP
+  enabled: false
+- slug: city-of-central-city
+  level: city
+  kind: city
+  name: City of Central City
+  geoid: '0513120'
+  boundary_layer: city
+  census_class: C1
+  census_class_source: Census TIGER/Line 2026 place file (tl_2026_05_place), CLASSFP
+  enabled: false
+- slug: town-of-midland
+  level: city
+  kind: town
+  name: Town of Midland
+  geoid: '0545500'
+  boundary_layer: city
+  census_class: C1
+  census_class_source: Census TIGER/Line 2026 place file (tl_2026_05_place), CLASSFP
+  enabled: false
+- slug: fort-smith-public-schools
+  level: schools
+  kind: school_district
+  name: Fort Smith Public Schools
+  geoid: '0506330'
+  boundary_layer: school_district
+  spine_id: 'd67582e3-000f-5106-a8b6-e693231ccd3c'
+  enabled: false
+- slug: greenwood-school-district
+  level: schools
+  kind: school_district
+  name: Greenwood School District
+  geoid: '0506990'
+  boundary_layer: school_district
+  spine_id: '00b64bbf-a39b-5dab-81c9-e6cb88578cb2'
+  enabled: false
+- slug: hackett-public-schools
+  level: schools
+  kind: school_district
+  name: Hackett Public Schools
+  geoid: '0507170'
+  boundary_layer: school_district
+  spine_id: 'ce276396-99f9-50c5-b5b0-5381f2b4ea76'
+  enabled: false
+- slug: mansfield-school-district
+  level: schools
+  kind: school_district
+  name: Mansfield School District
+  geoid: '0509330'
+  boundary_layer: school_district
+  spine_id: '8c845dbb-e4c1-53db-aeca-5fd159d1e191'
+  enabled: false
+- slug: lavaca-public-schools
+  level: schools
+  kind: school_district
+  name: Lavaca Public Schools
+  geoid: '0508730'
+  boundary_layer: school_district
+  spine_id: '287bb822-691f-52ee-b490-c6dfc13dc119'
+  enabled: false
+bodies:
+# Evidence: lane 03 (03-agenda-platforms.md): county site with 121 PDFs, 2018-2026; SharePoint.
+- slug: sebastian-quorum-court
+  jurisdiction: sebastian-county
+  level: county
+  kind: quorum_court
+  name: Sebastian County Quorum Court
+  short_name: Quorum Court
+  website_url: https://sebastiancountyar.gov/Help-Me/View/Public-Meeting-Information
+  video_channel_url: null
+  seat_layer: jp_district
+  seat_key: Sebastian
+  enabled: false
+  tier: A
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  # The Secretary of State county clerk list names this office (lane 05;
+  # ~/research/square-statewide-05/sos/clerks.txt on Office). Contact details stay out of the
+  # repo until verified.
+  custodian:
+    office: Sebastian County Clerk
+    request_tier: C
+  sources:
+  - key: meetings
+    roles: [agenda, minutes]
+    platform: null
+    adapter: pdf_list
+    url: https://sebastiancountyar.gov/Help-Me/View/Public-Meeting-Information
+    collector: null
+    enabled: false
+# Evidence: lane 03 (03-agenda-platforms.md): Granicus view_id=4 with RSS; agendas, minutes and
+# video back to 2000.
+- slug: fort-smith-board-of-directors
+  jurisdiction: city-of-fort-smith
+  level: city
+  kind: city_council
+  name: Fort Smith Board of Directors
+  short_name: Board of Directors
+  website_url: https://www.fortsmithar.gov/government/meetings-agendas
+  video_channel_url: null
+  seat_layer: city_ward
+  seat_key: Fort Smith
+  enabled: false
+  tier: A
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  # The Arkansas Municipal League 2026 directory lists a clerk for this government (lane 05;
+  # ~/research/square-statewide-05/aml/aml_cities.csv on Office). Contact details stay out of
+  # the repo.
+  custodian:
+    office: Fort Smith City Clerk
+    request_tier: C
+  sources:
+  - key: granicus
+    roles: [agenda, minutes, video]
+    platform: granicus
+    adapter: granicus
+    url: https://fortsmithar.granicus.com/ViewPublisher.php?view_id=4
+    collector: null
+    enabled: false
+# Evidence: lane 03 (03-agenda-platforms.md): site did not load for the survey.
+- slug: greenwood-city-council
+  jurisdiction: city-of-greenwood
+  level: city
+  kind: city_council
+  name: Greenwood City Council
+  short_name: City Council
+  website_url: null
+  video_channel_url: null
+  seat_layer: city_ward
+  seat_key: Greenwood
+  enabled: false
+  tier: B
+  records_mode: null
+  coverage_state: unknown
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  # The Arkansas Municipal League 2026 directory lists a clerk/treasurer for this government
+  # (lane 05; ~/research/square-statewide-05/aml/aml_cities.csv on Office). Contact details stay
+  # out of the repo.
+  custodian:
+    office: Greenwood City Clerk/Treasurer
+    request_tier: C
+  sources: []
+# Evidence: lane 03 (03-agenda-platforms.md): site returned 403 to the survey.
+- slug: barling-city-council
+  jurisdiction: city-of-barling
+  level: city
+  kind: city_council
+  name: Barling City Council
+  short_name: City Council
+  website_url: null
+  video_channel_url: null
+  seat_layer: city_ward
+  seat_key: Barling
+  enabled: false
+  tier: B
+  records_mode: null
+  coverage_state: unknown
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  # The Arkansas Municipal League 2026 directory lists a clerk for this government (lane 05;
+  # ~/research/square-statewide-05/aml/aml_cities.csv on Office). Contact details stay out of
+  # the repo.
+  custodian:
+    office: Barling City Clerk
+    request_tier: C
+  sources: []
+# Evidence: lane 03 survey (~/square-survey/cities_out_class.json on Office): council minutes
+# page, 10 PDFs, 2025-2026.
+- slug: lavaca-city-council
+  jurisdiction: city-of-lavaca
+  level: city
+  kind: city_council
+  name: Lavaca City Council
+  short_name: City Council
+  website_url: https://cityoflavacaar.gov/city-council-meeting-minutes
+  video_channel_url: null
+  seat_layer: city_ward
+  seat_key: Lavaca
+  enabled: false
+  tier: B
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  # The Arkansas Municipal League 2026 directory lists a recorder/treasurer for this government
+  # (lane 05; ~/research/square-statewide-05/aml/aml_cities.csv on Office). Contact details stay
+  # out of the repo.
+  custodian:
+    office: Lavaca Recorder/Treasurer
+    request_tier: C
+  sources:
+  - key: site
+    roles: [agenda, minutes]
+    platform: null
+    adapter: pdf_list
+    url: https://cityoflavacaar.gov/city-council-meeting-minutes
+    collector: null
+    enabled: false
+# Evidence: lane 03 (03-agenda-platforms.md): no records page found.
+- slug: hackett-city-council
+  jurisdiction: city-of-hackett
+  level: city
+  kind: city_council
+  name: Hackett City Council
+  short_name: City Council
+  website_url: null
+  video_channel_url: null
+  seat_layer: city_ward
+  seat_key: Hackett
+  enabled: false
+  tier: B
+  records_mode: null
+  coverage_state: unknown
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  # The Arkansas Municipal League 2026 directory lists a recorder for this government (lane 05;
+  # ~/research/square-statewide-05/aml/aml_cities.csv on Office). Contact details stay out of
+  # the repo.
+  custodian:
+    office: Hackett City Recorder
+    request_tier: C
+  sources: []
+# Evidence: lane 03 (03-agenda-platforms.md): site did not load for the survey.
+- slug: bonanza-city-council
+  jurisdiction: city-of-bonanza
+  level: city
+  kind: city_council
+  name: Bonanza City Council
+  short_name: City Council
+  website_url: null
+  video_channel_url: null
+  seat_layer: city_ward
+  seat_key: Bonanza
+  enabled: false
+  tier: B
+  records_mode: null
+  coverage_state: unknown
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources: []
+# Evidence: lane 03 (03-agenda-platforms.md): no records page found.
+- slug: hartford-city-council
+  jurisdiction: city-of-hartford
+  level: city
+  kind: city_council
+  name: Hartford City Council
+  short_name: City Council
+  website_url: null
+  video_channel_url: null
+  seat_layer: city_ward
+  seat_key: Hartford
+  enabled: false
+  tier: B
+  records_mode: null
+  coverage_state: unknown
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  # The Arkansas Municipal League 2026 directory lists a recorder/treasurer for this government
+  # (lane 05; ~/research/square-statewide-05/aml/aml_cities.csv on Office). Contact details stay
+  # out of the repo.
+  custodian:
+    office: Hartford Recorder/Treasurer
+    request_tier: C
+  sources: []
+# Evidence: lane 03 (03-agenda-platforms.md): no records page found.
+- slug: huntington-city-council
+  jurisdiction: city-of-huntington
+  level: city
+  kind: city_council
+  name: Huntington City Council
+  short_name: City Council
+  website_url: null
+  video_channel_url: null
+  seat_layer: city_ward
+  seat_key: Huntington
+  enabled: false
+  tier: B
+  records_mode: null
+  coverage_state: unknown
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  # The Arkansas Municipal League 2026 directory lists a recorder/treasurer for this government
+  # (lane 05; ~/research/square-statewide-05/aml/aml_cities.csv on Office). Contact details stay
+  # out of the repo.
+  custodian:
+    office: Huntington Recorder/Treasurer
+    request_tier: C
+  sources: []
+# Evidence: lane 03 (03-agenda-platforms.md): site did not load for the survey.
+- slug: central-city-city-council
+  jurisdiction: city-of-central-city
+  level: city
+  kind: city_council
+  name: Central City City Council
+  short_name: City Council
+  website_url: null
+  video_channel_url: null
+  enabled: false
+  tier: B
+  records_mode: null
+  coverage_state: unknown
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  # The Arkansas Municipal League 2026 directory lists a recorder/treasurer for this government
+  # (lane 05; ~/research/square-statewide-05/aml/aml_cities.csv on Office). Contact details stay
+  # out of the repo.
+  custodian:
+    office: Central City Recorder/Treasurer
+    request_tier: C
+  sources: []
+# Evidence: lane 03 (03-agenda-platforms.md): no records page found.
+- slug: midland-town-council
+  jurisdiction: town-of-midland
+  level: city
+  kind: city_council
+  name: Midland Town Council
+  short_name: Town Council
+  website_url: null
+  video_channel_url: null
+  enabled: false
+  tier: B
+  records_mode: null
+  coverage_state: unknown
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  # The Arkansas Municipal League 2026 directory lists a recorder/treasurer for this government
+  # (lane 05; ~/research/square-statewide-05/aml/aml_cities.csv on Office). Contact details stay
+  # out of the repo.
+  custodian:
+    office: Midland Recorder/Treasurer
+    request_tier: C
+  sources: []
+# Evidence: lane 03 (03-agenda-platforms.md) and lane 04 (04-school-districts.md;
+# ~/square-research/04-school on Office): BoardBook org 1150.
+- slug: fort-smith-school-board
+  jurisdiction: fort-smith-public-schools
+  level: schools
+  kind: school_board
+  name: Fort Smith Public Schools Board of Directors
+  short_name: School Board
+  website_url: null
+  video_channel_url: null
+  seat_layer: school_zone
+  seat_key: '06330'
+  enabled: false
+  tier: A
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources:
+  - key: boardbook
+    roles: [agenda, packet, minutes]
+    platform: boardbook
+    adapter: boardbook
+    url: https://meetings.boardbook.org/Public/Organization/1150
+    config:
+      organization_id: 1150
+    collector: null
+    enabled: false
+# Evidence: lane 03 Apptegy sitemap pass (~/square-survey/apptegy_out_k.json on Office): board
+# agenda or minutes folder in the sitemap (10 found).
+- slug: greenwood-school-board
+  jurisdiction: greenwood-school-district
+  level: schools
+  kind: school_board
+  name: Greenwood School District Board of Directors
+  short_name: School Board
+  website_url: null
+  video_channel_url: null
+  seat_layer: school_zone
+  seat_key: '06990'
+  enabled: false
+  tier: A
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources:
+  - key: thrillshare
+    roles: [agenda, minutes]
+    platform: apptegy
+    adapter: thrillshare
+    url: https://www.greenwoodk12.com/documents/state-required-information-directory-/school-board-minutes-/2025-school-board-minutes/757872
+    collector: null
+    enabled: false
+# Evidence: lane 04 (04-school-districts.md; ~/square-research/04-school on Office) and lane 03
+# school survey (~/square-survey/schools_out_class.json on Office): no board records location
+# found.
+# Fill pass 2026-10-28 (polite reads from docket-ingester; ~/square-survey/ws7/fill_out on
+# Office): still unknown: the home page links no board page.
+- slug: hackett-school-board
+  jurisdiction: hackett-public-schools
+  level: schools
+  kind: school_board
+  name: Hackett Public Schools Board of Directors
+  short_name: School Board
+  website_url: null
+  video_channel_url: null
+  seat_layer: school_zone
+  seat_key: '07170'
+  enabled: false
+  tier: A
+  records_mode: null
+  coverage_state: unknown
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources: []
+# Evidence: lane 03 school survey (~/square-survey/schools_out_class.json on Office): board page
+# with 0 PDFs and 188 minutes links.
+- slug: mansfield-school-board
+  jurisdiction: mansfield-school-district
+  level: schools
+  kind: school_board
+  name: Mansfield School District Board of Directors
+  short_name: School Board
+  website_url: null
+  video_channel_url: null
+  seat_layer: school_zone
+  seat_key: '09330'
+  enabled: false
+  tier: A
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources:
+  - key: board_page
+    roles: [agenda, minutes]
+    platform: smartsites
+    adapter: smartsites
+    url: https://www.mansfieldtigers.org/board-minutes-of-regular-special-bo
+    collector: null
+    enabled: false
+# Evidence: lane 03 Apptegy sitemap pass (~/square-survey/apptegy_out_k.json on Office): board
+# agenda or minutes folder in the sitemap (2 found).
+- slug: lavaca-school-board
+  jurisdiction: lavaca-public-schools
+  level: schools
+  kind: school_board
+  name: Lavaca Public Schools Board of Directors
+  short_name: School Board
+  website_url: null
+  video_channel_url: null
+  seat_layer: school_zone
+  seat_key: '08730'
+  enabled: false
+  tier: A
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources:
+  - key: thrillshare
+    roles: [agenda, minutes]
+    platform: apptegy
+    adapter: thrillshare
+    url: https://www.lavacaschools.com/documents/administration/school-board/board-minutes/480585
+    collector: null
+    enabled: false

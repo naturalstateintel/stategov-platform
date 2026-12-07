@@ -1,0 +1,104 @@
+# St. Francis County: the registry for The Square.
+# Schema: src/legtrack_platform/docket/registry/schema.py
+# Guide:  docs/docket-registry-yaml.md
+#
+# School districts only, written 2026-10-27 by statewide WS7 (plan section
+# 10, item 6). Each district here is one the geography spine
+# (docket/geo_spine_data, governments.csv.gz) puts in this county, and each
+# entry is disabled, so nothing here is served yet. The county, its cities
+# and towns come with WS8. Sources and coverage states follow the WS8a rules
+# (benton.yaml's header): platforms and URLs come only from the lane 03 and
+# lane 04 research and their stored survey files, nothing was fetched to
+# write this file, and a board with no researched records location stays
+# coverage_state unknown with no sources. School boards are tier A.
+
+schema_version: 1
+scope: county
+county:
+  name: St. Francis County
+  fips: '05123'
+places: []
+jurisdictions:
+- slug: forrest-city-school-district
+  level: schools
+  kind: school_district
+  name: Forrest City School District
+  geoid: '0506270'
+  boundary_layer: school_district
+  spine_id: 'c325d99c-bf4d-5127-8f02-0adf10b0909e'
+  enabled: false
+- slug: palestine-wheatley-school-district
+  level: schools
+  kind: school_district
+  name: Palestine-Wheatley School District
+  geoid: '0500051'
+  boundary_layer: school_district
+  spine_id: 'f19527c4-d74d-5747-871b-dfda968931a0'
+  enabled: false
+bodies:
+# Evidence: lane 03 school survey (~/square-survey/schools_out_class.json on Office): board page
+# with 124 PDFs and 121 minutes links; lane 04 site census (district_sites.csv): the district
+# site runs on SmartSites (ParentSquare).
+- slug: forrest-city-school-board
+  jurisdiction: forrest-city-school-district
+  level: schools
+  kind: school_board
+  name: Forrest City School District Board of Directors
+  short_name: School Board
+  website_url: null
+  video_channel_url: null
+  seat_layer: school_zone
+  seat_key: '06270'
+  enabled: false
+  tier: A
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources:
+  - key: board_page
+    roles: [agenda, minutes]
+    platform: smartsites
+    adapter: smartsites
+    url: https://www.mustang.grsc.k12.ar.us/board-meeting-minutes
+    collector: null
+    enabled: false
+# Evidence: lane 03 Apptegy sitemap pass (~/square-survey/apptegy_out_k.json on Office): board
+# agenda or minutes folder in the sitemap (11 found); lane 04 site census (district_sites.csv):
+# the district site runs on Apptegy.
+- slug: palestine-wheatley-school-board
+  jurisdiction: palestine-wheatley-school-district
+  level: schools
+  kind: school_board
+  name: Palestine-Wheatley School District Board of Directors
+  short_name: School Board
+  website_url: null
+  video_channel_url: null
+  seat_layer: school_zone
+  seat_key: '00051'
+  enabled: false
+  tier: A
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources:
+  - key: thrillshare
+    roles: [agenda, minutes]
+    platform: apptegy
+    adapter: thrillshare
+    url: https://www.pwsd.k12.ar.us/documents/state-required-information/board-minutes/507036
+    collector: null
+    enabled: false

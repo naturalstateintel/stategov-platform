@@ -1,0 +1,1891 @@
+{
+ "since": "2025-10-27",
+ "runs": [
+  {
+   "adapter": "thrillshare",
+   "source": {
+    "body": "pottsville-school-board",
+    "key": "thrillshare",
+    "url": "https://pottsvillesdar.sites.thrillshare.com/documents/board-meeting-agendas/829258",
+    "config": {},
+    "name": "Pottsville Public Schools Board of Directors"
+   },
+   "refs": [
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/4562/Psd/2262355f-eec1-4841-b023-93c76cc97934/October-Agenda.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/4562/Psd/2262355f-eec1-4841-b023-93c76cc97934/October-Agenda.pdf?disposition=inline",
+     "role": "agenda",
+     "external_key": "thrillshare:2262355f-eec1-4841-b023-93c76cc97934",
+     "meeting_date_hint": null,
+     "title": "October Agenda",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/4562/Psd/048df37a-b506-49c1-a746-a2b810ef108c/May-Agenda.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/4562/Psd/048df37a-b506-49c1-a746-a2b810ef108c/May-Agenda.pdf?disposition=inline",
+     "role": "agenda",
+     "external_key": "thrillshare:048df37a-b506-49c1-a746-a2b810ef108c",
+     "meeting_date_hint": null,
+     "title": "May Agenda",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/4562/Psd/32c017ea-529c-461d-8cea-dcedc9aba3d9/April-Agenda.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/4562/Psd/32c017ea-529c-461d-8cea-dcedc9aba3d9/April-Agenda.pdf?disposition=inline",
+     "role": "agenda",
+     "external_key": "thrillshare:32c017ea-529c-461d-8cea-dcedc9aba3d9",
+     "meeting_date_hint": null,
+     "title": "April Agenda",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/4562/Psd/fe2e4d61-01f4-4110-b3e5-23f3d554f862/June-Agenda.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/4562/Psd/fe2e4d61-01f4-4110-b3e5-23f3d554f862/June-Agenda.pdf?disposition=inline",
+     "role": "agenda",
+     "external_key": "thrillshare:fe2e4d61-01f4-4110-b3e5-23f3d554f862",
+     "meeting_date_hint": null,
+     "title": "June Agenda",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/4562/Psd/71ee8a65-e5ad-457a-a709-7dc2d12fa50d/August_Agenda.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/4562/Psd/71ee8a65-e5ad-457a-a709-7dc2d12fa50d/August_Agenda.pdf?disposition=inline",
+     "role": "agenda",
+     "external_key": "thrillshare:71ee8a65-e5ad-457a-a709-7dc2d12fa50d",
+     "meeting_date_hint": null,
+     "title": "August Agenda",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/4562/Psd/b06107e2-1d86-4b59-9318-7d1f51fb69e8/July_Agenda.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/4562/Psd/b06107e2-1d86-4b59-9318-7d1f51fb69e8/July_Agenda.pdf?disposition=inline",
+     "role": "agenda",
+     "external_key": "thrillshare:b06107e2-1d86-4b59-9318-7d1f51fb69e8",
+     "meeting_date_hint": null,
+     "title": "July Agenda",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/4562/Psd/ce8f35a5-d7e0-47d3-a1a6-d0c89bad6c13/September_Agenda.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/4562/Psd/ce8f35a5-d7e0-47d3-a1a6-d0c89bad6c13/September_Agenda.pdf?disposition=inline",
+     "role": "agenda",
+     "external_key": "thrillshare:ce8f35a5-d7e0-47d3-a1a6-d0c89bad6c13",
+     "meeting_date_hint": null,
+     "title": "September Agenda",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/4562/Psd/ff042104-4d0a-4dfb-b261-b86221f4f78f/October_Agenda.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/4562/Psd/ff042104-4d0a-4dfb-b261-b86221f4f78f/October_Agenda.pdf?disposition=inline",
+     "role": "agenda",
+     "external_key": "thrillshare:ff042104-4d0a-4dfb-b261-b86221f4f78f",
+     "meeting_date_hint": null,
+     "title": "October Agenda",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/4562/Psd/e78805ff-aab9-4500-9f68-d21051d7feb9/December-Agenda.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/4562/Psd/e78805ff-aab9-4500-9f68-d21051d7feb9/December-Agenda.pdf?disposition=inline",
+     "role": "agenda",
+     "external_key": "thrillshare:e78805ff-aab9-4500-9f68-d21051d7feb9",
+     "meeting_date_hint": null,
+     "title": "December Agenda",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/4562/Psd/61fbb3ff-2df4-4a19-acf1-c8920db03e22/November-Agenda.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/4562/Psd/61fbb3ff-2df4-4a19-acf1-c8920db03e22/November-Agenda.pdf?disposition=inline",
+     "role": "agenda",
+     "external_key": "thrillshare:61fbb3ff-2df4-4a19-acf1-c8920db03e22",
+     "meeting_date_hint": null,
+     "title": "November Agenda",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/4562/Psd/7e7c92fc-270e-4965-983d-2f201f71ab49/January-Agenda.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/4562/Psd/7e7c92fc-270e-4965-983d-2f201f71ab49/January-Agenda.pdf?disposition=inline",
+     "role": "agenda",
+     "external_key": "thrillshare:7e7c92fc-270e-4965-983d-2f201f71ab49",
+     "meeting_date_hint": null,
+     "title": "January Agenda",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/4562/Psd/52958ddf-7e7f-4c63-978a-0050f958d7d4/March-Agenda.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/4562/Psd/52958ddf-7e7f-4c63-978a-0050f958d7d4/March-Agenda.pdf?disposition=inline",
+     "role": "agenda",
+     "external_key": "thrillshare:52958ddf-7e7f-4c63-978a-0050f958d7d4",
+     "meeting_date_hint": null,
+     "title": "March Agenda",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/4562/Psd/0248c53c-a228-4094-add4-21af2b71070f/August-Agenda.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/4562/Psd/0248c53c-a228-4094-add4-21af2b71070f/August-Agenda.pdf?disposition=inline",
+     "role": "agenda",
+     "external_key": "thrillshare:0248c53c-a228-4094-add4-21af2b71070f",
+     "meeting_date_hint": null,
+     "title": "August Agenda",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/4562/Psd/718d16b2-6b4c-4aca-a066-dea1985d5ac8/February-Agenda.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/4562/Psd/718d16b2-6b4c-4aca-a066-dea1985d5ac8/February-Agenda.pdf?disposition=inline",
+     "role": "agenda",
+     "external_key": "thrillshare:718d16b2-6b4c-4aca-a066-dea1985d5ac8",
+     "meeting_date_hint": null,
+     "title": "February Agenda",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/4562/Psd/a669ad27-5b89-49db-b9f1-fdd883da6c11/April-Agenda.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/4562/Psd/a669ad27-5b89-49db-b9f1-fdd883da6c11/April-Agenda.pdf?disposition=inline",
+     "role": "agenda",
+     "external_key": "thrillshare:a669ad27-5b89-49db-b9f1-fdd883da6c11",
+     "meeting_date_hint": null,
+     "title": "April Agenda",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/4562/Psd/64db1777-d4e0-4be7-bafe-17dc72862186/July-Agenda.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/4562/Psd/64db1777-d4e0-4be7-bafe-17dc72862186/July-Agenda.pdf?disposition=inline",
+     "role": "agenda",
+     "external_key": "thrillshare:64db1777-d4e0-4be7-bafe-17dc72862186",
+     "meeting_date_hint": null,
+     "title": "July Agenda",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/4562/Psd/f806ee0d-424a-4280-82f9-76c0c3f90503/September-Agenda.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/4562/Psd/f806ee0d-424a-4280-82f9-76c0c3f90503/September-Agenda.pdf?disposition=inline",
+     "role": "agenda",
+     "external_key": "thrillshare:f806ee0d-424a-4280-82f9-76c0c3f90503",
+     "meeting_date_hint": null,
+     "title": "September Agenda",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/4562/Psd/b84b14fe-6dd5-4c65-8f15-eeed260b3b76/September.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/4562/Psd/b84b14fe-6dd5-4c65-8f15-eeed260b3b76/September.pdf?disposition=inline",
+     "role": "minutes",
+     "external_key": "thrillshare:b84b14fe-6dd5-4c65-8f15-eeed260b3b76",
+     "meeting_date_hint": null,
+     "title": "September",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/4562/Psd/ac3d58d7-5a19-4861-b81a-d25698786acd/March.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/4562/Psd/ac3d58d7-5a19-4861-b81a-d25698786acd/March.pdf?disposition=inline",
+     "role": "minutes",
+     "external_key": "thrillshare:ac3d58d7-5a19-4861-b81a-d25698786acd",
+     "meeting_date_hint": null,
+     "title": "March",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/4562/Psd/bd0503fc-f528-4197-b5ab-fa609efd6fd7/January.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/4562/Psd/bd0503fc-f528-4197-b5ab-fa609efd6fd7/January.pdf?disposition=inline",
+     "role": "minutes",
+     "external_key": "thrillshare:bd0503fc-f528-4197-b5ab-fa609efd6fd7",
+     "meeting_date_hint": null,
+     "title": "January",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/4562/Psd/f482057d-f96e-4836-99f2-094a09f57c79/February.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/4562/Psd/f482057d-f96e-4836-99f2-094a09f57c79/February.pdf?disposition=inline",
+     "role": "minutes",
+     "external_key": "thrillshare:f482057d-f96e-4836-99f2-094a09f57c79",
+     "meeting_date_hint": null,
+     "title": "February",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/4562/Psd/3d765a4e-f41a-4ac1-8005-6568d3549155/May.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/4562/Psd/3d765a4e-f41a-4ac1-8005-6568d3549155/May.pdf?disposition=inline",
+     "role": "minutes",
+     "external_key": "thrillshare:3d765a4e-f41a-4ac1-8005-6568d3549155",
+     "meeting_date_hint": null,
+     "title": "May",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/4562/Psd/62ec6afe-6b01-4d8b-92e3-586e325deb09/December.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/4562/Psd/62ec6afe-6b01-4d8b-92e3-586e325deb09/December.pdf?disposition=inline",
+     "role": "minutes",
+     "external_key": "thrillshare:62ec6afe-6b01-4d8b-92e3-586e325deb09",
+     "meeting_date_hint": null,
+     "title": "December",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/4562/Psd/0a50a962-67ff-4d36-98ba-a66667bc44e5/July.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/4562/Psd/0a50a962-67ff-4d36-98ba-a66667bc44e5/July.pdf?disposition=inline",
+     "role": "minutes",
+     "external_key": "thrillshare:0a50a962-67ff-4d36-98ba-a66667bc44e5",
+     "meeting_date_hint": null,
+     "title": "July",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/4562/Psd/ba33ce53-4642-4373-9f86-330d47a843f9/August.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/4562/Psd/ba33ce53-4642-4373-9f86-330d47a843f9/August.pdf?disposition=inline",
+     "role": "minutes",
+     "external_key": "thrillshare:ba33ce53-4642-4373-9f86-330d47a843f9",
+     "meeting_date_hint": null,
+     "title": "August",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/4562/Psd/ceace0c3-9f4a-45f7-b74a-8b8f8573bdbe/October.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/4562/Psd/ceace0c3-9f4a-45f7-b74a-8b8f8573bdbe/October.pdf?disposition=inline",
+     "role": "minutes",
+     "external_key": "thrillshare:ceace0c3-9f4a-45f7-b74a-8b8f8573bdbe",
+     "meeting_date_hint": null,
+     "title": "October",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/4562/Psd/32646973-0368-4bf4-a9e1-f2c4755ceb6d/November.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/4562/Psd/32646973-0368-4bf4-a9e1-f2c4755ceb6d/November.pdf?disposition=inline",
+     "role": "minutes",
+     "external_key": "thrillshare:32646973-0368-4bf4-a9e1-f2c4755ceb6d",
+     "meeting_date_hint": null,
+     "title": "November",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/4562/Psd/27400620-62ff-47c2-8c2d-fd58b3cc31b8/April-Special.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/4562/Psd/27400620-62ff-47c2-8c2d-fd58b3cc31b8/April-Special.pdf?disposition=inline",
+     "role": "minutes",
+     "external_key": "thrillshare:27400620-62ff-47c2-8c2d-fd58b3cc31b8",
+     "meeting_date_hint": null,
+     "title": "April Special",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/4562/Psd/b591fd49-2ba1-41a4-bb75-5c3c7a995ed4/April.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/4562/Psd/b591fd49-2ba1-41a4-bb75-5c3c7a995ed4/April.pdf?disposition=inline",
+     "role": "minutes",
+     "external_key": "thrillshare:b591fd49-2ba1-41a4-bb75-5c3c7a995ed4",
+     "meeting_date_hint": null,
+     "title": "April",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/4562/Psd/1dbea6d9-5a37-4741-88c2-ef1ba3441647/June.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/4562/Psd/1dbea6d9-5a37-4741-88c2-ef1ba3441647/June.pdf?disposition=inline",
+     "role": "minutes",
+     "external_key": "thrillshare:1dbea6d9-5a37-4741-88c2-ef1ba3441647",
+     "meeting_date_hint": null,
+     "title": "June",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/4562/Psd/81bef4cb-3de9-4469-9fed-ee41e748b1dd/July.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/4562/Psd/81bef4cb-3de9-4469-9fed-ee41e748b1dd/July.pdf?disposition=inline",
+     "role": "minutes",
+     "external_key": "thrillshare:81bef4cb-3de9-4469-9fed-ee41e748b1dd",
+     "meeting_date_hint": null,
+     "title": "July",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/4562/Psd/8373d4d0-c286-4228-abbc-8edc061063b2/September.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/4562/Psd/8373d4d0-c286-4228-abbc-8edc061063b2/September.pdf?disposition=inline",
+     "role": "minutes",
+     "external_key": "thrillshare:8373d4d0-c286-4228-abbc-8edc061063b2",
+     "meeting_date_hint": null,
+     "title": "September",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/4562/Psd/f547dbe6-9595-4dae-9185-091d06eb62c3/August.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/4562/Psd/f547dbe6-9595-4dae-9185-091d06eb62c3/August.pdf?disposition=inline",
+     "role": "minutes",
+     "external_key": "thrillshare:f547dbe6-9595-4dae-9185-091d06eb62c3",
+     "meeting_date_hint": null,
+     "title": "August",
+     "posted_at": null,
+     "size_hint": null
+    }
+   ],
+   "found": {
+    "section": 352566,
+    "agenda_folders": [
+     23058680
+    ],
+    "minutes_folders": [
+     23058595,
+     23058604,
+     29279008
+    ]
+   }
+  },
+  {
+   "adapter": "thrillshare",
+   "source": {
+    "body": "harrison-school-board",
+    "key": "thrillshare",
+    "url": "https://www.harrisongoblins.org/documents/district/board-of-education/meeting-agenda/453868",
+    "config": {},
+    "name": "Harrison School District Board of Directors"
+   },
+   "refs": [
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/3805/Hps/1241819d-95b0-4096-a283-cfd8aebd7ab2/APRIL-30%2C-2026.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/3805/Hps/1241819d-95b0-4096-a283-cfd8aebd7ab2/APRIL-30%2C-2026.pdf?disposition=inline",
+     "role": "agenda",
+     "external_key": "thrillshare:1241819d-95b0-4096-a283-cfd8aebd7ab2",
+     "meeting_date_hint": "2026-04-30",
+     "title": "APRIL 30, 2026",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/3805/Hps/15d911dc-0524-4c60-bbd6-ac5a03880a28/FEBRUARY-17%2C-2026-%281%29.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/3805/Hps/15d911dc-0524-4c60-bbd6-ac5a03880a28/FEBRUARY-17%2C-2026-%281%29.pdf?disposition=inline",
+     "role": "agenda",
+     "external_key": "thrillshare:15d911dc-0524-4c60-bbd6-ac5a03880a28",
+     "meeting_date_hint": "2026-02-17",
+     "title": "FEBRUARY 17, 2026",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/3805/Hps/9c7897c6-0dc5-4f6f-b4a5-02e0a9de2db7/MAY-19%2C-2026.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/3805/Hps/9c7897c6-0dc5-4f6f-b4a5-02e0a9de2db7/MAY-19%2C-2026.pdf?disposition=inline",
+     "role": "agenda",
+     "external_key": "thrillshare:9c7897c6-0dc5-4f6f-b4a5-02e0a9de2db7",
+     "meeting_date_hint": "2026-05-19",
+     "title": "MAY 19, 2026",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/3805/Hps/14228981-3f0a-4d68-b08a-96d1f48a0859/APRIL-21%2C-2026.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/3805/Hps/14228981-3f0a-4d68-b08a-96d1f48a0859/APRIL-21%2C-2026.pdf?disposition=inline",
+     "role": "agenda",
+     "external_key": "thrillshare:14228981-3f0a-4d68-b08a-96d1f48a0859",
+     "meeting_date_hint": "2026-04-21",
+     "title": "APRIL 21, 2026",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/3805/Hps/b3c7cde8-4f71-4a6c-9d4b-2361087b3fd2/JUNE-16%2C-2026.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/3805/Hps/b3c7cde8-4f71-4a6c-9d4b-2361087b3fd2/JUNE-16%2C-2026.pdf?disposition=inline",
+     "role": "agenda",
+     "external_key": "thrillshare:b3c7cde8-4f71-4a6c-9d4b-2361087b3fd2",
+     "meeting_date_hint": "2026-06-16",
+     "title": "JUNE 16, 2026",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/3805/Hps/594b5385-df3b-4693-a992-8c109fb6deed/NOVEMBER-6%2C-2025.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/3805/Hps/594b5385-df3b-4693-a992-8c109fb6deed/NOVEMBER-6%2C-2025.pdf?disposition=inline",
+     "role": "agenda",
+     "external_key": "thrillshare:594b5385-df3b-4693-a992-8c109fb6deed",
+     "meeting_date_hint": "2025-11-06",
+     "title": "NOVEMBER 6, 2025",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/3805/Hps/6f269061-c00d-468d-bbc3-5fb74fe087bc/DECEMBER-16%2C-2025.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/3805/Hps/6f269061-c00d-468d-bbc3-5fb74fe087bc/DECEMBER-16%2C-2025.pdf?disposition=inline",
+     "role": "agenda",
+     "external_key": "thrillshare:6f269061-c00d-468d-bbc3-5fb74fe087bc",
+     "meeting_date_hint": "2025-12-16",
+     "title": "DECEMBER 16, 2025",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/3805/Hps/26dd0f5c-b329-4705-ba08-77d369db601c/2026-27-Final-Calendar---FINAL-2026-2027-Calendar-%2B.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/3805/Hps/26dd0f5c-b329-4705-ba08-77d369db601c/2026-27-Final-Calendar---FINAL-2026-2027-Calendar-%2B.pdf?disposition=inline",
+     "role": "agenda",
+     "external_key": "thrillshare:26dd0f5c-b329-4705-ba08-77d369db601c",
+     "meeting_date_hint": null,
+     "title": "2026-27 Final Calendar - FINAL 2026-2027 Calendar +",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/3805/Hps/f0ce9a95-0275-467e-9014-5eff3544db42/JANUARY-13%2C-2026.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/3805/Hps/f0ce9a95-0275-467e-9014-5eff3544db42/JANUARY-13%2C-2026.pdf?disposition=inline",
+     "role": "agenda",
+     "external_key": "thrillshare:f0ce9a95-0275-467e-9014-5eff3544db42",
+     "meeting_date_hint": "2026-01-13",
+     "title": "JANUARY 13, 2026",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/3805/Hps/4e9bfddf-da77-4ad6-85cc-3963c560ccf5/JULY-21%2C-2026.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/3805/Hps/4e9bfddf-da77-4ad6-85cc-3963c560ccf5/JULY-21%2C-2026.pdf?disposition=inline",
+     "role": "agenda",
+     "external_key": "thrillshare:4e9bfddf-da77-4ad6-85cc-3963c560ccf5",
+     "meeting_date_hint": "2026-07-21",
+     "title": "JULY 21, 2026",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/3805/Hps/fc7e613d-5ac3-40d6-9fff-27b71dcd48fc/JUNE-1%2C-2026.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/3805/Hps/fc7e613d-5ac3-40d6-9fff-27b71dcd48fc/JUNE-1%2C-2026.pdf?disposition=inline",
+     "role": "agenda",
+     "external_key": "thrillshare:fc7e613d-5ac3-40d6-9fff-27b71dcd48fc",
+     "meeting_date_hint": "2026-06-01",
+     "title": "JUNE 1, 2026",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/3805/Hps/5643f195-f72d-457c-9cbe-98354ab83cd3/NOVEMBER-18%2C-2025.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/3805/Hps/5643f195-f72d-457c-9cbe-98354ab83cd3/NOVEMBER-18%2C-2025.pdf?disposition=inline",
+     "role": "minutes",
+     "external_key": "thrillshare:5643f195-f72d-457c-9cbe-98354ab83cd3",
+     "meeting_date_hint": "2025-11-18",
+     "title": "NOVEMBER 18, 2025",
+     "posted_at": null,
+     "size_hint": null
+    }
+   ],
+   "found": {
+    "section": 270439,
+    "agenda_folders": [
+     18987697,
+     18987595
+    ],
+    "minutes_folders": [
+     18987592
+    ]
+   }
+  },
+  {
+   "adapter": "thrillshare",
+   "source": {
+    "body": "hermitage-school-board",
+    "key": "thrillshare",
+    "url": "https://hermitageschoolsar.sites.thrillshare.com/documents/state-required-information/board-meeting-agendas-and--minutes/2025-2026-board-agendas-and-minutes/834889",
+    "config": {},
+    "name": "Hermitage School District Board of Directors"
+   },
+   "refs": [
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/830/Hermitage_Schools/acf491de-3c5b-40ac-affa-d7bea60cecf6/5-8_2025_Special_Board_Agenda.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/830/Hermitage_Schools/acf491de-3c5b-40ac-affa-d7bea60cecf6/5-8_2025_Special_Board_Agenda.pdf?disposition=inline",
+     "role": "agenda",
+     "external_key": "thrillshare:acf491de-3c5b-40ac-affa-d7bea60cecf6",
+     "meeting_date_hint": null,
+     "title": "2024-2025 Board Agendas and Minutes / 5-8 2025 Special Board Agenda",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/830/Hermitage_Schools/99dcc5ce-2007-4fdc-8f3a-d1dc424d1f98/March-31%2C-2026-Special-Board-Agenda-.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/830/Hermitage_Schools/99dcc5ce-2007-4fdc-8f3a-d1dc424d1f98/March-31%2C-2026-Special-Board-Agenda-.pdf?disposition=inline",
+     "role": "agenda",
+     "external_key": "thrillshare:99dcc5ce-2007-4fdc-8f3a-d1dc424d1f98",
+     "meeting_date_hint": "2026-03-31",
+     "title": "2025-2026 Board Agendas and Minutes / March 31, 2026 Special Board Agenda",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/830/Hermitage_Schools/86b9144b-403a-420e-8bd4-84b48a85e68f/November-17%2C-2025-Board-Meeting-Agenda-Revised-11-14-2025.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/830/Hermitage_Schools/86b9144b-403a-420e-8bd4-84b48a85e68f/November-17%2C-2025-Board-Meeting-Agenda-Revised-11-14-2025.pdf?disposition=inline",
+     "role": "agenda",
+     "external_key": "thrillshare:86b9144b-403a-420e-8bd4-84b48a85e68f",
+     "meeting_date_hint": "2025-11-14",
+     "title": "2025-2026 Board Agendas and Minutes / November 17, 2025 Board Meeting Agenda Revised 11-14-2025",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/830/Hermitage_Schools/30df56d6-676f-4a24-9009-02b64a2d8f4d/December-8%2C-2025-Board-Meeting-Agenda.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/830/Hermitage_Schools/30df56d6-676f-4a24-9009-02b64a2d8f4d/December-8%2C-2025-Board-Meeting-Agenda.pdf?disposition=inline",
+     "role": "agenda",
+     "external_key": "thrillshare:30df56d6-676f-4a24-9009-02b64a2d8f4d",
+     "meeting_date_hint": "2025-12-08",
+     "title": "2025-2026 Board Agendas and Minutes / December 8, 2025 Board Meeting Agenda",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/830/Hermitage_Schools/d0aef76d-e246-4162-9d4b-f0a91511c304/December-8%2C-2025-Board-Meeting-Minutes-.docx.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/830/Hermitage_Schools/d0aef76d-e246-4162-9d4b-f0a91511c304/December-8%2C-2025-Board-Meeting-Minutes-.docx.pdf?disposition=inline",
+     "role": "minutes",
+     "external_key": "thrillshare:d0aef76d-e246-4162-9d4b-f0a91511c304",
+     "meeting_date_hint": "2025-12-08",
+     "title": "2025-2026 Board Agendas and Minutes / December 8, 2025 Board Meeting Minutes .docx",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/830/Hermitage_Schools/146940d3-5498-4e14-aca0-5553a033d898/January-20%2C-2026-Special-Board-Meeting-Minutes-.docx.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/830/Hermitage_Schools/146940d3-5498-4e14-aca0-5553a033d898/January-20%2C-2026-Special-Board-Meeting-Minutes-.docx.pdf?disposition=inline",
+     "role": "minutes",
+     "external_key": "thrillshare:146940d3-5498-4e14-aca0-5553a033d898",
+     "meeting_date_hint": "2026-01-20",
+     "title": "2025-2026 Board Agendas and Minutes / January 20, 2026 Special Board Meeting Minutes .docx",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/830/Hermitage_Schools/7de3547b-8075-418f-8d90-81e85e7a334c/February-9%2C-2026-Board-Agenda.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/830/Hermitage_Schools/7de3547b-8075-418f-8d90-81e85e7a334c/February-9%2C-2026-Board-Agenda.pdf?disposition=inline",
+     "role": "agenda",
+     "external_key": "thrillshare:7de3547b-8075-418f-8d90-81e85e7a334c",
+     "meeting_date_hint": "2026-02-09",
+     "title": "2025-2026 Board Agendas and Minutes / February 9, 2026 Board Agenda",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/830/Hermitage_Schools/92dbf13f-4931-4f2a-8027-6ad82635c545/March-9%2C-2026-Board-Agenda-.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/830/Hermitage_Schools/92dbf13f-4931-4f2a-8027-6ad82635c545/March-9%2C-2026-Board-Agenda-.pdf?disposition=inline",
+     "role": "agenda",
+     "external_key": "thrillshare:92dbf13f-4931-4f2a-8027-6ad82635c545",
+     "meeting_date_hint": "2026-03-09",
+     "title": "2025-2026 Board Agendas and Minutes / March 9, 2026 Board Agenda",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/830/Hermitage_Schools/22c24dbe-b4b4-436d-be12-4d9c160c535a/March-31%2C-2026-Special-Board-Meeting-Minutes-.docx.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/830/Hermitage_Schools/22c24dbe-b4b4-436d-be12-4d9c160c535a/March-31%2C-2026-Special-Board-Meeting-Minutes-.docx.pdf?disposition=inline",
+     "role": "minutes",
+     "external_key": "thrillshare:22c24dbe-b4b4-436d-be12-4d9c160c535a",
+     "meeting_date_hint": "2026-03-31",
+     "title": "2025-2026 Board Agendas and Minutes / March 31, 2026 Special Board Meeting Minutes .docx",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/830/Hermitage_Schools/17f2e050-8193-43b3-a901-21dd10f87ab3/April-20%2C-2026-Board-Meeting-Minutes.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/830/Hermitage_Schools/17f2e050-8193-43b3-a901-21dd10f87ab3/April-20%2C-2026-Board-Meeting-Minutes.pdf?disposition=inline",
+     "role": "minutes",
+     "external_key": "thrillshare:17f2e050-8193-43b3-a901-21dd10f87ab3",
+     "meeting_date_hint": "2026-04-20",
+     "title": "2025-2026 Board Agendas and Minutes / April 20, 2026 Board Meeting Minutes",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/830/Hermitage_Schools/7d89052e-6b9d-4247-82f3-6e523410cad4/May-26%2C-2026-Special-Board-Mtg-Agenda.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/830/Hermitage_Schools/7d89052e-6b9d-4247-82f3-6e523410cad4/May-26%2C-2026-Special-Board-Mtg-Agenda.pdf?disposition=inline",
+     "role": "agenda",
+     "external_key": "thrillshare:7d89052e-6b9d-4247-82f3-6e523410cad4",
+     "meeting_date_hint": "2026-05-26",
+     "title": "2025-2026 Board Agendas and Minutes / May 26, 2026 Special Board Mtg Agenda",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/830/Hermitage_Schools/fbe2d19a-ff6c-4fb6-87ee-3181fe2e6fc0/May-26%2C-2026-Special-Board-Meeting-Minutes.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/830/Hermitage_Schools/fbe2d19a-ff6c-4fb6-87ee-3181fe2e6fc0/May-26%2C-2026-Special-Board-Meeting-Minutes.pdf?disposition=inline",
+     "role": "minutes",
+     "external_key": "thrillshare:fbe2d19a-ff6c-4fb6-87ee-3181fe2e6fc0",
+     "meeting_date_hint": "2026-05-26",
+     "title": "2025-2026 Board Agendas and Minutes / May 26, 2026 Special Board Meeting Minutes",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/830/Hermitage_Schools/8d87a98f-a19e-43ce-8545-8e448a0a983f/June-8%2C-2026-Board-Meeting-Agenda.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/830/Hermitage_Schools/8d87a98f-a19e-43ce-8545-8e448a0a983f/June-8%2C-2026-Board-Meeting-Agenda.pdf?disposition=inline",
+     "role": "agenda",
+     "external_key": "thrillshare:8d87a98f-a19e-43ce-8545-8e448a0a983f",
+     "meeting_date_hint": "2026-06-08",
+     "title": "2025-2026 Board Agendas and Minutes / June 8, 2026 Board Meeting Agenda",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/830/Hermitage_Schools/2dfb03c3-bf2e-4875-bc99-1941f66e4aa6/May-11%2C--2026-Board-Meeting-Minutes-.docx.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/830/Hermitage_Schools/2dfb03c3-bf2e-4875-bc99-1941f66e4aa6/May-11%2C--2026-Board-Meeting-Minutes-.docx.pdf?disposition=inline",
+     "role": "minutes",
+     "external_key": "thrillshare:2dfb03c3-bf2e-4875-bc99-1941f66e4aa6",
+     "meeting_date_hint": "2026-05-11",
+     "title": "2025-2026 Board Agendas and Minutes / May 11, 2026 Board Meeting Minutes .docx",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/830/Hermitage_Schools/39dd4fad-f30e-4597-a20f-cd467ab37a36/February-4%2C-2026-Special-Board-Meeting-Minutes-.docx.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/830/Hermitage_Schools/39dd4fad-f30e-4597-a20f-cd467ab37a36/February-4%2C-2026-Special-Board-Meeting-Minutes-.docx.pdf?disposition=inline",
+     "role": "minutes",
+     "external_key": "thrillshare:39dd4fad-f30e-4597-a20f-cd467ab37a36",
+     "meeting_date_hint": "2026-02-04",
+     "title": "2025-2026 Board Agendas and Minutes / February 4, 2026 Special Board Meeting Minutes .docx",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/830/Hermitage_Schools/7979b1d0-b4b4-4089-aef9-0df10be11e7f/April-20%2C-2026-Special-Board-Agenda-.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/830/Hermitage_Schools/7979b1d0-b4b4-4089-aef9-0df10be11e7f/April-20%2C-2026-Special-Board-Agenda-.pdf?disposition=inline",
+     "role": "agenda",
+     "external_key": "thrillshare:7979b1d0-b4b4-4089-aef9-0df10be11e7f",
+     "meeting_date_hint": "2026-04-20",
+     "title": "2025-2026 Board Agendas and Minutes / April 20, 2026 Special Board Agenda",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/830/Hermitage_Schools/660a2328-af12-4bf5-b486-29754ef4ddb2/April-13%2C-2026-Board-Agenda.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/830/Hermitage_Schools/660a2328-af12-4bf5-b486-29754ef4ddb2/April-13%2C-2026-Board-Agenda.pdf?disposition=inline",
+     "role": "agenda",
+     "external_key": "thrillshare:660a2328-af12-4bf5-b486-29754ef4ddb2",
+     "meeting_date_hint": "2026-04-13",
+     "title": "2025-2026 Board Agendas and Minutes / April 13, 2026 Board Agenda",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/830/Hermitage_Schools/f47687fc-e621-481b-8d69-2034f6ddf168/March-9%2C-2026-Board-Meeting-Minutes.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/830/Hermitage_Schools/f47687fc-e621-481b-8d69-2034f6ddf168/March-9%2C-2026-Board-Meeting-Minutes.pdf?disposition=inline",
+     "role": "minutes",
+     "external_key": "thrillshare:f47687fc-e621-481b-8d69-2034f6ddf168",
+     "meeting_date_hint": "2026-03-09",
+     "title": "2025-2026 Board Agendas and Minutes / March 9, 2026 Board Meeting Minutes",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/830/Hermitage_Schools/2beb9fab-afb7-49e5-b53e-6bac394d5c1a/April-13%2C-2026-Board-Meeting-Minutes-.docx.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/830/Hermitage_Schools/2beb9fab-afb7-49e5-b53e-6bac394d5c1a/April-13%2C-2026-Board-Meeting-Minutes-.docx.pdf?disposition=inline",
+     "role": "minutes",
+     "external_key": "thrillshare:2beb9fab-afb7-49e5-b53e-6bac394d5c1a",
+     "meeting_date_hint": "2026-04-13",
+     "title": "2025-2026 Board Agendas and Minutes / April 13, 2026 Board Meeting Minutes .docx",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/830/Hermitage_Schools/4ba9785f-82d1-409f-a3ee-0f3db5c41c75/May-11%2C-2026-Board-Agenda.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/830/Hermitage_Schools/4ba9785f-82d1-409f-a3ee-0f3db5c41c75/May-11%2C-2026-Board-Agenda.pdf?disposition=inline",
+     "role": "agenda",
+     "external_key": "thrillshare:4ba9785f-82d1-409f-a3ee-0f3db5c41c75",
+     "meeting_date_hint": "2026-05-11",
+     "title": "2025-2026 Board Agendas and Minutes / May 11, 2026 Board Agenda",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/830/Hermitage_Schools/389009aa-c8c8-4224-8902-a28b518851e4/November-17%2C-2025-Board-Meeting-Minutes-.docx.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/830/Hermitage_Schools/389009aa-c8c8-4224-8902-a28b518851e4/November-17%2C-2025-Board-Meeting-Minutes-.docx.pdf?disposition=inline",
+     "role": "minutes",
+     "external_key": "thrillshare:389009aa-c8c8-4224-8902-a28b518851e4",
+     "meeting_date_hint": "2025-11-17",
+     "title": "2025-2026 Board Agendas and Minutes / November 17, 2025 Board Meeting Minutes .docx",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/830/Hermitage_Schools/8a4ba8f3-28f6-4697-b474-e90aade39ef7/February-9%2C-2026-Board-Meeting-Minutes-.docx.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/830/Hermitage_Schools/8a4ba8f3-28f6-4697-b474-e90aade39ef7/February-9%2C-2026-Board-Meeting-Minutes-.docx.pdf?disposition=inline",
+     "role": "minutes",
+     "external_key": "thrillshare:8a4ba8f3-28f6-4697-b474-e90aade39ef7",
+     "meeting_date_hint": "2026-02-09",
+     "title": "2025-2026 Board Agendas and Minutes / February 9, 2026 Board Meeting Minutes .docx",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/830/Hermitage_Schools/1c5b7f5f-c447-44c2-823e-b4e6fd2f81ce/February-4%2C-2026-Special-Board-Agenda.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/830/Hermitage_Schools/1c5b7f5f-c447-44c2-823e-b4e6fd2f81ce/February-4%2C-2026-Special-Board-Agenda.pdf?disposition=inline",
+     "role": "agenda",
+     "external_key": "thrillshare:1c5b7f5f-c447-44c2-823e-b4e6fd2f81ce",
+     "meeting_date_hint": "2026-02-04",
+     "title": "2025-2026 Board Agendas and Minutes / February 4, 2026 Special Board Agenda",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/830/Hermitage_Schools/b8a441b7-2dc9-4ae8-a8ba-2dcfe30d0955/June-8%2C-2026-Board-Meeting-Minutes.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/830/Hermitage_Schools/b8a441b7-2dc9-4ae8-a8ba-2dcfe30d0955/June-8%2C-2026-Board-Meeting-Minutes.pdf?disposition=inline",
+     "role": "minutes",
+     "external_key": "thrillshare:b8a441b7-2dc9-4ae8-a8ba-2dcfe30d0955",
+     "meeting_date_hint": "2026-06-08",
+     "title": "2025-2026 Board Agendas and Minutes / June 8, 2026 Board Meeting Minutes",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/830/Hermitage_Schools/77f51ec1-e60a-4f42-b8af-e5cbd2878430/January-12%2C-2026-Board-Meeting-Minutes-.docx.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/830/Hermitage_Schools/77f51ec1-e60a-4f42-b8af-e5cbd2878430/January-12%2C-2026-Board-Meeting-Minutes-.docx.pdf?disposition=inline",
+     "role": "minutes",
+     "external_key": "thrillshare:77f51ec1-e60a-4f42-b8af-e5cbd2878430",
+     "meeting_date_hint": "2026-01-12",
+     "title": "2025-2026 Board Agendas and Minutes / January 12, 2026 Board Meeting Minutes .docx",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/830/Hermitage_Schools/20367a34-352f-453b-a1e6-1548c890730b/September-24%2C-2026-Board-Meeting-Minutes-.docx.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/830/Hermitage_Schools/20367a34-352f-453b-a1e6-1548c890730b/September-24%2C-2026-Board-Meeting-Minutes-.docx.pdf?disposition=inline",
+     "role": "minutes",
+     "external_key": "thrillshare:20367a34-352f-453b-a1e6-1548c890730b",
+     "meeting_date_hint": "2026-09-24",
+     "title": "2026-2027 Board Meeting Agendas and Minutes / September 24, 2026 Board Meeting Minutes .docx",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/830/Hermitage_Schools/1dbb994e-5035-4fca-b340-8fa9c16b0d98/September-14%2C-2026-Board-Meeting-Minutes-.docx.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/830/Hermitage_Schools/1dbb994e-5035-4fca-b340-8fa9c16b0d98/September-14%2C-2026-Board-Meeting-Minutes-.docx.pdf?disposition=inline",
+     "role": "minutes",
+     "external_key": "thrillshare:1dbb994e-5035-4fca-b340-8fa9c16b0d98",
+     "meeting_date_hint": "2026-09-14",
+     "title": "2026-2027 Board Meeting Agendas and Minutes / September 14, 2026 Board Meeting Minutes .docx",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/830/Hermitage_Schools/f8a5a8e0-1a61-493c-9c9c-61ba543f757d/July-13%2C-2026-Board-Meeting-Agenda.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/830/Hermitage_Schools/f8a5a8e0-1a61-493c-9c9c-61ba543f757d/July-13%2C-2026-Board-Meeting-Agenda.pdf?disposition=inline",
+     "role": "agenda",
+     "external_key": "thrillshare:f8a5a8e0-1a61-493c-9c9c-61ba543f757d",
+     "meeting_date_hint": "2026-07-13",
+     "title": "2026-2027 Board Meeting Agendas and Minutes / July 13, 2026 Board Meeting Agenda",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/830/Hermitage_Schools/7971bf51-f66c-4ca3-96b9-a1476d766891/August-10%2C-2026-Board-Meeting-Agenda.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/830/Hermitage_Schools/7971bf51-f66c-4ca3-96b9-a1476d766891/August-10%2C-2026-Board-Meeting-Agenda.pdf?disposition=inline",
+     "role": "agenda",
+     "external_key": "thrillshare:7971bf51-f66c-4ca3-96b9-a1476d766891",
+     "meeting_date_hint": "2026-08-10",
+     "title": "2026-2027 Board Meeting Agendas and Minutes / August 10, 2026 Board Meeting Agenda",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/830/Hermitage_Schools/93969c4e-350c-4ee1-8e3d-919eba9986c7/September-24%2C-2026-Board-Meeting-Agenda.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/830/Hermitage_Schools/93969c4e-350c-4ee1-8e3d-919eba9986c7/September-24%2C-2026-Board-Meeting-Agenda.pdf?disposition=inline",
+     "role": "agenda",
+     "external_key": "thrillshare:93969c4e-350c-4ee1-8e3d-919eba9986c7",
+     "meeting_date_hint": "2026-09-24",
+     "title": "2026-2027 Board Meeting Agendas and Minutes / September 24, 2026 Special Board Meeting Agenda",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/830/Hermitage_Schools/c883dc87-7981-4d81-a7c7-1d96113f8b69/August-10%2C-2026-Board-Meeting-Minutes-.docx.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/830/Hermitage_Schools/c883dc87-7981-4d81-a7c7-1d96113f8b69/August-10%2C-2026-Board-Meeting-Minutes-.docx.pdf?disposition=inline",
+     "role": "minutes",
+     "external_key": "thrillshare:c883dc87-7981-4d81-a7c7-1d96113f8b69",
+     "meeting_date_hint": "2026-08-10",
+     "title": "2026-2027 Board Meeting Agendas and Minutes / August 10, 2026 Board Meeting Minutes .docx",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/830/Hermitage_Schools/67e0da13-be7a-4894-96fd-6db80f99ef67/July-13%2C-2026-Board-Meeting-Agenda-Revised.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/830/Hermitage_Schools/67e0da13-be7a-4894-96fd-6db80f99ef67/July-13%2C-2026-Board-Meeting-Agenda-Revised.pdf?disposition=inline",
+     "role": "agenda",
+     "external_key": "thrillshare:67e0da13-be7a-4894-96fd-6db80f99ef67",
+     "meeting_date_hint": "2026-07-13",
+     "title": "2026-2027 Board Meeting Agendas and Minutes / July 13, 2026 Board Meeting Agenda Revised",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/830/Hermitage_Schools/dcb705df-8336-47dd-8b00-10b32d9991e7/July-13%2C-2026-Board-Meeting-Minutes.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/830/Hermitage_Schools/dcb705df-8336-47dd-8b00-10b32d9991e7/July-13%2C-2026-Board-Meeting-Minutes.pdf?disposition=inline",
+     "role": "minutes",
+     "external_key": "thrillshare:dcb705df-8336-47dd-8b00-10b32d9991e7",
+     "meeting_date_hint": "2026-07-13",
+     "title": "2026-2027 Board Meeting Agendas and Minutes / July 13, 2026 Board Meeting Minutes",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/830/Hermitage_Schools/9ae02bb6-df06-4e23-918c-91779041dc42/September-14%2C-2026-Board-Meeting-Agenda.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/830/Hermitage_Schools/9ae02bb6-df06-4e23-918c-91779041dc42/September-14%2C-2026-Board-Meeting-Agenda.pdf?disposition=inline",
+     "role": "agenda",
+     "external_key": "thrillshare:9ae02bb6-df06-4e23-918c-91779041dc42",
+     "meeting_date_hint": "2026-09-14",
+     "title": "2026-2027 Board Meeting Agendas and Minutes / September 14, 2026 Board Meeting Agenda",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/830/Hermitage_Schools/9cd32762-8d4b-4ae3-beee-67a0d1c2dd32/October-12%2C-2026-Board-Meeting-Agenda.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/830/Hermitage_Schools/9cd32762-8d4b-4ae3-beee-67a0d1c2dd32/October-12%2C-2026-Board-Meeting-Agenda.pdf?disposition=inline",
+     "role": "agenda",
+     "external_key": "thrillshare:9cd32762-8d4b-4ae3-beee-67a0d1c2dd32",
+     "meeting_date_hint": "2026-10-12",
+     "title": "2026-2027 Board Meeting Agendas and Minutes / October 12, 2026 Board Meeting Agenda",
+     "posted_at": null,
+     "size_hint": null
+    }
+   ],
+   "found": {
+    "section": 49565,
+    "mixed_folders": [
+     20639537
+    ]
+   }
+  },
+  {
+   "adapter": "thrillshare",
+   "source": {
+    "body": "corning-school-board",
+    "key": "thrillshare",
+    "url": "https://corningschooldistrictar.sites.thrillshare.com/documents/state-required-information/school-board/2025-2026-minutes/821632",
+    "config": {},
+    "name": "Corning Public Schools Board of Directors"
+   },
+   "refs": [
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/1736/Csd/264de7d4-2095-4d9a-adaa-2fe2f9f19fa1/June-16%2C-2026.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/1736/Csd/264de7d4-2095-4d9a-adaa-2fe2f9f19fa1/June-16%2C-2026.pdf?disposition=inline",
+     "role": "agenda",
+     "external_key": "thrillshare:264de7d4-2095-4d9a-adaa-2fe2f9f19fa1",
+     "meeting_date_hint": "2026-06-16",
+     "title": "June 16, 2026",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/1736/Csd/44cbc429-d43f-441e-bfbf-9a563aa07525/June-15%2C-2026.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/1736/Csd/44cbc429-d43f-441e-bfbf-9a563aa07525/June-15%2C-2026.pdf?disposition=inline",
+     "role": "agenda",
+     "external_key": "thrillshare:44cbc429-d43f-441e-bfbf-9a563aa07525",
+     "meeting_date_hint": "2026-06-15",
+     "title": "June 15, 2026",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/1736/Csd/1fae548e-bcfd-4313-9ab1-f977a1efcdd6/Agenda-November-13-2025-Special-Meeting.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/1736/Csd/1fae548e-bcfd-4313-9ab1-f977a1efcdd6/Agenda-November-13-2025-Special-Meeting.pdf?disposition=inline",
+     "role": "agenda",
+     "external_key": "thrillshare:1fae548e-bcfd-4313-9ab1-f977a1efcdd6",
+     "meeting_date_hint": "2025-11-13",
+     "title": "November 13 2025 Special Meeting",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/1736/Csd/71aa1303-610d-433d-8529-a9e234370384/November-17-2025.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/1736/Csd/71aa1303-610d-433d-8529-a9e234370384/November-17-2025.pdf?disposition=inline",
+     "role": "agenda",
+     "external_key": "thrillshare:71aa1303-610d-433d-8529-a9e234370384",
+     "meeting_date_hint": "2025-11-17",
+     "title": "November 17 2025",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/1736/Csd/9777b96a-ce1b-415b-8443-d7c3b2c3eaff/May-21%2C2026--Special-Meeting.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/1736/Csd/9777b96a-ce1b-415b-8443-d7c3b2c3eaff/May-21%2C2026--Special-Meeting.pdf?disposition=inline",
+     "role": "agenda",
+     "external_key": "thrillshare:9777b96a-ce1b-415b-8443-d7c3b2c3eaff",
+     "meeting_date_hint": "2026-05-21",
+     "title": "May 21, 2026 Special Meeting",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/1736/Csd/da9ad4c4-1d99-4de2-87aa-bf9db511304e/School-Board-Meeting-Agenda-March-16%2C-2026-%282%29.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/1736/Csd/da9ad4c4-1d99-4de2-87aa-bf9db511304e/School-Board-Meeting-Agenda-March-16%2C-2026-%282%29.pdf?disposition=inline",
+     "role": "agenda",
+     "external_key": "thrillshare:da9ad4c4-1d99-4de2-87aa-bf9db511304e",
+     "meeting_date_hint": "2026-03-16",
+     "title": "March 16, 2026",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/1736/Csd/c4eb9d04-f506-4c2b-a873-23a9055d0ef8/April-20%2C-2026.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/1736/Csd/c4eb9d04-f506-4c2b-a873-23a9055d0ef8/April-20%2C-2026.pdf?disposition=inline",
+     "role": "agenda",
+     "external_key": "thrillshare:c4eb9d04-f506-4c2b-a873-23a9055d0ef8",
+     "meeting_date_hint": "2026-04-20",
+     "title": "April 20, 2026",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/1736/Csd/787984fb-5928-4c72-9d99-7191184ce630/May-18%2C-2026.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/1736/Csd/787984fb-5928-4c72-9d99-7191184ce630/May-18%2C-2026.pdf?disposition=inline",
+     "role": "agenda",
+     "external_key": "thrillshare:787984fb-5928-4c72-9d99-7191184ce630",
+     "meeting_date_hint": "2026-05-18",
+     "title": "May 18, 2026",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/1736/Csd/3045e148-c8b8-4982-ae94-2616a5e90836/Agenda-February-9-2026-.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/1736/Csd/3045e148-c8b8-4982-ae94-2616a5e90836/Agenda-February-9-2026-.pdf?disposition=inline",
+     "role": "agenda",
+     "external_key": "thrillshare:3045e148-c8b8-4982-ae94-2616a5e90836",
+     "meeting_date_hint": "2026-02-09",
+     "title": "February 9 2026",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/1736/Csd/27fd257f-06a0-43b7-9edd-1196f58c353e/Agenda-December-18-2025.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/1736/Csd/27fd257f-06a0-43b7-9edd-1196f58c353e/Agenda-December-18-2025.pdf?disposition=inline",
+     "role": "agenda",
+     "external_key": "thrillshare:27fd257f-06a0-43b7-9edd-1196f58c353e",
+     "meeting_date_hint": "2025-12-18",
+     "title": "December 18, 2025",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/1736/Csd/cf9f97b8-02f0-44e1-b669-76e35654a36f/Agenda-Special-December-22-2025.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/1736/Csd/cf9f97b8-02f0-44e1-b669-76e35654a36f/Agenda-Special-December-22-2025.pdf?disposition=inline",
+     "role": "agenda",
+     "external_key": "thrillshare:cf9f97b8-02f0-44e1-b669-76e35654a36f",
+     "meeting_date_hint": "2025-12-22",
+     "title": "December 22, 2025 Special Meeting",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/1736/Csd/966814ec-9498-4bb8-80c1-96bbbe1ca301/Agenda-January-19%2C-2026.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/1736/Csd/966814ec-9498-4bb8-80c1-96bbbe1ca301/Agenda-January-19%2C-2026.pdf?disposition=inline",
+     "role": "agenda",
+     "external_key": "thrillshare:966814ec-9498-4bb8-80c1-96bbbe1ca301",
+     "meeting_date_hint": "2026-01-19",
+     "title": "January 19, 2026",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/1736/Csd/41871f38-091e-49f9-9dbe-0f31a77102b8/School-Board-Meeting-Agenda-March-16%2C-2026.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/1736/Csd/41871f38-091e-49f9-9dbe-0f31a77102b8/School-Board-Meeting-Agenda-March-16%2C-2026.pdf?disposition=inline",
+     "role": "agenda",
+     "external_key": "thrillshare:41871f38-091e-49f9-9dbe-0f31a77102b8",
+     "meeting_date_hint": "2026-03-16",
+     "title": "March 16, 2026",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/1736/Csd/21761155-bcfc-4d12-885a-0bd1703e3121/School-Board-Meeting-Agenda-March-16%2C-2026-%281%29.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/1736/Csd/21761155-bcfc-4d12-885a-0bd1703e3121/School-Board-Meeting-Agenda-March-16%2C-2026-%281%29.pdf?disposition=inline",
+     "role": "agenda",
+     "external_key": "thrillshare:21761155-bcfc-4d12-885a-0bd1703e3121",
+     "meeting_date_hint": "2026-03-16",
+     "title": "March 16, 2026",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/1736/Csd/a1232b31-9834-41b8-858c-3c8e59b0a662/October-19%2C-2026.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/1736/Csd/a1232b31-9834-41b8-858c-3c8e59b0a662/October-19%2C-2026.pdf?disposition=inline",
+     "role": "agenda",
+     "external_key": "thrillshare:a1232b31-9834-41b8-858c-3c8e59b0a662",
+     "meeting_date_hint": "2026-10-19",
+     "title": "October 19, 2026",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/1736/Csd/08ec6376-1194-479d-8bdf-682635ee6285/Agenda-July-20%2C-2026.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/1736/Csd/08ec6376-1194-479d-8bdf-682635ee6285/Agenda-July-20%2C-2026.pdf?disposition=inline",
+     "role": "agenda",
+     "external_key": "thrillshare:08ec6376-1194-479d-8bdf-682635ee6285",
+     "meeting_date_hint": "2026-07-20",
+     "title": "July 20, 2026",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/1736/Csd/821c95e5-6271-4f41-ac18-a230c22d51e0/August-17%2C-2026.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/1736/Csd/821c95e5-6271-4f41-ac18-a230c22d51e0/August-17%2C-2026.pdf?disposition=inline",
+     "role": "agenda",
+     "external_key": "thrillshare:821c95e5-6271-4f41-ac18-a230c22d51e0",
+     "meeting_date_hint": "2026-08-17",
+     "title": "August 17, 2026",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/1736/Csd/2304a1fb-4985-4ce8-92e4-fadb2adb0439/Annual-Report-Agenda-September-28-2026.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/1736/Csd/2304a1fb-4985-4ce8-92e4-fadb2adb0439/Annual-Report-Agenda-September-28-2026.pdf?disposition=inline",
+     "role": "agenda",
+     "external_key": "thrillshare:2304a1fb-4985-4ce8-92e4-fadb2adb0439",
+     "meeting_date_hint": "2026-09-28",
+     "title": "September 28, 2026-Annual Report",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/1736/Csd/ac2197c4-d57a-4a61-874b-30a8b86a96c2/August-2026-Minutes.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/1736/Csd/ac2197c4-d57a-4a61-874b-30a8b86a96c2/August-2026-Minutes.pdf?disposition=inline",
+     "role": "minutes",
+     "external_key": "thrillshare:ac2197c4-d57a-4a61-874b-30a8b86a96c2",
+     "meeting_date_hint": "2026-08-17",
+     "title": "August 17, 2026",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/1736/Csd/e81df721-d8a2-4f13-b4ab-784064ce0fef/October-19%2C-2026-.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/1736/Csd/e81df721-d8a2-4f13-b4ab-784064ce0fef/October-19%2C-2026-.pdf?disposition=inline",
+     "role": "minutes",
+     "external_key": "thrillshare:e81df721-d8a2-4f13-b4ab-784064ce0fef",
+     "meeting_date_hint": "2026-10-19",
+     "title": "October 19, 2026",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/1736/Csd/5911b0b9-c29f-434b-be69-5689df2a7435/July-20%2C2026.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/1736/Csd/5911b0b9-c29f-434b-be69-5689df2a7435/July-20%2C2026.pdf?disposition=inline",
+     "role": "minutes",
+     "external_key": "thrillshare:5911b0b9-c29f-434b-be69-5689df2a7435",
+     "meeting_date_hint": null,
+     "title": "July 20,2026",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/1736/Csd/d2975460-7c36-40c1-92eb-908a1cac4088/September-28%2C-2026.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/1736/Csd/d2975460-7c36-40c1-92eb-908a1cac4088/September-28%2C-2026.pdf?disposition=inline",
+     "role": "minutes",
+     "external_key": "thrillshare:d2975460-7c36-40c1-92eb-908a1cac4088",
+     "meeting_date_hint": "2026-09-28",
+     "title": "September 28, 2026",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/1736/Csd/d1413bde-bcec-453e-b5cf-95dca93ae622/May-18%2C-2026-MInutes.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/1736/Csd/d1413bde-bcec-453e-b5cf-95dca93ae622/May-18%2C-2026-MInutes.pdf?disposition=inline",
+     "role": "minutes",
+     "external_key": "thrillshare:d1413bde-bcec-453e-b5cf-95dca93ae622",
+     "meeting_date_hint": "2026-05-18",
+     "title": "May 18, 2026",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/1736/Csd/c39b56cc-56cb-4424-8898-d3996e66a6ff/November-17%2C-2025-.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/1736/Csd/c39b56cc-56cb-4424-8898-d3996e66a6ff/November-17%2C-2025-.pdf?disposition=inline",
+     "role": "minutes",
+     "external_key": "thrillshare:c39b56cc-56cb-4424-8898-d3996e66a6ff",
+     "meeting_date_hint": "2025-11-17",
+     "title": "November 17, 2025",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/1736/Csd/a7bc46cc-7584-4fd5-b56b-0756b9b31bb2/December-22-2025-special--meeting-Minutes-corrected.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/1736/Csd/a7bc46cc-7584-4fd5-b56b-0756b9b31bb2/December-22-2025-special--meeting-Minutes-corrected.pdf?disposition=inline",
+     "role": "minutes",
+     "external_key": "thrillshare:a7bc46cc-7584-4fd5-b56b-0756b9b31bb2",
+     "meeting_date_hint": "2025-12-22",
+     "title": "December 22, 2025 Special Meeting-Corrected Minutes",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/1736/Csd/10df61e4-e471-4204-92ac-e6e4d098ae54/January-19%2C-2026-.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/1736/Csd/10df61e4-e471-4204-92ac-e6e4d098ae54/January-19%2C-2026-.pdf?disposition=inline",
+     "role": "minutes",
+     "external_key": "thrillshare:10df61e4-e471-4204-92ac-e6e4d098ae54",
+     "meeting_date_hint": "2026-01-19",
+     "title": "January 19, 2026",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/1736/Csd/2566ce38-e2e0-4ce7-8f76-7599c94398f4/March-2026-Minutes-for-website.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/1736/Csd/2566ce38-e2e0-4ce7-8f76-7599c94398f4/March-2026-Minutes-for-website.pdf?disposition=inline",
+     "role": "minutes",
+     "external_key": "thrillshare:2566ce38-e2e0-4ce7-8f76-7599c94398f4",
+     "meeting_date_hint": "2026-03-16",
+     "title": "March 16, 2026",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/1736/Csd/cfa7efe0-9b41-459a-b837-7ba770ec8fe6/May-21%2C-2026-Special-Meeting.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/1736/Csd/cfa7efe0-9b41-459a-b837-7ba770ec8fe6/May-21%2C-2026-Special-Meeting.pdf?disposition=inline",
+     "role": "minutes",
+     "external_key": "thrillshare:cfa7efe0-9b41-459a-b837-7ba770ec8fe6",
+     "meeting_date_hint": "2026-05-21",
+     "title": "May 21, 2026 Special Meeting",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/1736/Csd/c69479d9-a8bc-43e0-b904-12a6aed502bc/December-22%2C-2025-Special-Meeting.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/1736/Csd/c69479d9-a8bc-43e0-b904-12a6aed502bc/December-22%2C-2025-Special-Meeting.pdf?disposition=inline",
+     "role": "minutes",
+     "external_key": "thrillshare:c69479d9-a8bc-43e0-b904-12a6aed502bc",
+     "meeting_date_hint": "2025-12-22",
+     "title": "December 22, 2025 Special Meeting",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/1736/Csd/128c4b8f-354a-419c-87a5-95b67aab26d8/February-9%2C-2026.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/1736/Csd/128c4b8f-354a-419c-87a5-95b67aab26d8/February-9%2C-2026.pdf?disposition=inline",
+     "role": "minutes",
+     "external_key": "thrillshare:128c4b8f-354a-419c-87a5-95b67aab26d8",
+     "meeting_date_hint": "2026-02-09",
+     "title": "February 9, 2026",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/1736/Csd/848920d4-f99a-4306-860c-0cb3a40ee684/April-20%2C2026.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/1736/Csd/848920d4-f99a-4306-860c-0cb3a40ee684/April-20%2C2026.pdf?disposition=inline",
+     "role": "minutes",
+     "external_key": "thrillshare:848920d4-f99a-4306-860c-0cb3a40ee684",
+     "meeting_date_hint": null,
+     "title": "April 20,2026",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/1736/Csd/da0cceeb-79a1-442f-bc9d-81ad92f21bd8/June-15%2C-2026-Board.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/1736/Csd/da0cceeb-79a1-442f-bc9d-81ad92f21bd8/June-15%2C-2026-Board.pdf?disposition=inline",
+     "role": "minutes",
+     "external_key": "thrillshare:da0cceeb-79a1-442f-bc9d-81ad92f21bd8",
+     "meeting_date_hint": "2026-06-15",
+     "title": "June 15, 2026",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/1736/Csd/f363437e-2c86-4948-a0e6-e436165963c5/November-13-2025-special--meeting-.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/1736/Csd/f363437e-2c86-4948-a0e6-e436165963c5/November-13-2025-special--meeting-.pdf?disposition=inline",
+     "role": "minutes",
+     "external_key": "thrillshare:f363437e-2c86-4948-a0e6-e436165963c5",
+     "meeting_date_hint": "2025-11-13",
+     "title": "November 13 2025 special meeting",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/1736/Csd/1f26dcc6-005e-40f5-9f93-3a1edbf02051/December-18%2C-2025-Minutes.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/1736/Csd/1f26dcc6-005e-40f5-9f93-3a1edbf02051/December-18%2C-2025-Minutes.pdf?disposition=inline",
+     "role": "minutes",
+     "external_key": "thrillshare:1f26dcc6-005e-40f5-9f93-3a1edbf02051",
+     "meeting_date_hint": "2025-12-18",
+     "title": "December 18, 2025",
+     "posted_at": null,
+     "size_hint": null
+    }
+   ],
+   "found": {
+    "section": 103987,
+    "agenda_folders": [
+     17587770,
+     28219978
+    ],
+    "minutes_folders": [
+     16991115,
+     28220688,
+     16991117
+    ]
+   }
+  },
+  {
+   "adapter": "thrillshare",
+   "source": {
+    "body": "magnolia-school-board",
+    "key": "thrillshare",
+    "url": "https://www.magnoliaschools.net/documents/district/state-required-information/mps-board-minutes/91067",
+    "config": {},
+    "name": "Magnolia School District Board of Directors"
+   },
+   "refs": [
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/1318/Msd/cc1f23d3-25ac-4531-87e7-747aa5dffcd6/School-Board-Minutes-%26-Agenda-Notice-.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/1318/Msd/cc1f23d3-25ac-4531-87e7-747aa5dffcd6/School-Board-Minutes-%26-Agenda-Notice-.pdf?disposition=inline",
+     "role": "minutes",
+     "external_key": "thrillshare:cc1f23d3-25ac-4531-87e7-747aa5dffcd6",
+     "meeting_date_hint": null,
+     "title": "2025-2026 Board Minutes / School Board Minutes & Agenda Notice",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/1318/Msd/7e39d73a-ece2-4704-819e-4d67eb651485/School-Board-Minutes-%26-Agenda-Notice-.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/1318/Msd/7e39d73a-ece2-4704-819e-4d67eb651485/School-Board-Minutes-%26-Agenda-Notice-.pdf?disposition=inline",
+     "role": "minutes",
+     "external_key": "thrillshare:7e39d73a-ece2-4704-819e-4d67eb651485",
+     "meeting_date_hint": null,
+     "title": "2024 - 2025 Board Minutes / School Board Minutes & Agenda Notice",
+     "posted_at": null,
+     "size_hint": null
+    }
+   ],
+   "found": {
+    "section": 78849,
+    "minutes_folders": [
+     16462392
+    ]
+   }
+  },
+  {
+   "adapter": "thrillshare",
+   "source": {
+    "body": "conway-school-board",
+    "key": "thrillshare",
+    "url": "https://www.conwayschools.org/documents/our-district/school-board-agendas/minutes/475269",
+    "config": {},
+    "name": "Conway Public Schools Board of Directors"
+   },
+   "refs": [
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/3965/Cps/57708916-d229-408f-865c-b28875b98217/22-23_School_Board_Signature_Page.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/3965/Cps/57708916-d229-408f-865c-b28875b98217/22-23_School_Board_Signature_Page.pdf?disposition=inline",
+     "role": "agenda",
+     "external_key": "thrillshare:57708916-d229-408f-865c-b28875b98217",
+     "meeting_date_hint": null,
+     "title": "Minutes / 22-23 School Board Signature Page",
+     "posted_at": null,
+     "size_hint": null
+    }
+   ],
+   "found": {
+    "section": 288004,
+    "agenda_folders": [
+     16951362,
+     16951484
+    ],
+    "minutes_folders": [
+     16951486
+    ]
+   }
+  },
+  {
+   "adapter": "thrillshare",
+   "source": {
+    "body": "el-dorado-school-board",
+    "key": "thrillshare",
+    "url": "https://eldoradoar.sites.thrillshare.com/documents/state-required-information/board-meeting-minutes/10436",
+    "config": {},
+    "name": "El Dorado School District Board of Directors"
+   },
+   "refs": [
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/172/District/e0f8bc87-7bf2-48c0-b2da-173ec53f69d9/June-8%2C-2026-Agenda.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/172/District/e0f8bc87-7bf2-48c0-b2da-173ec53f69d9/June-8%2C-2026-Agenda.pdf?disposition=inline",
+     "role": "agenda",
+     "external_key": "thrillshare:e0f8bc87-7bf2-48c0-b2da-173ec53f69d9",
+     "meeting_date_hint": "2026-06-08",
+     "title": "June 8, 2026 Agenda",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/172/District/11b28aac-10ea-445e-8845-5512584b6bc9/August-10%2C-2026-Agenda.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/172/District/11b28aac-10ea-445e-8845-5512584b6bc9/August-10%2C-2026-Agenda.pdf?disposition=inline",
+     "role": "agenda",
+     "external_key": "thrillshare:11b28aac-10ea-445e-8845-5512584b6bc9",
+     "meeting_date_hint": "2026-08-10",
+     "title": "August 10, 2026 Agenda",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/172/District/2ed7db5c-e795-4072-8ecd-1556cf232883/November-2025-Agenda-%281%29.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/172/District/2ed7db5c-e795-4072-8ecd-1556cf232883/November-2025-Agenda-%281%29.pdf?disposition=inline",
+     "role": "agenda",
+     "external_key": "thrillshare:2ed7db5c-e795-4072-8ecd-1556cf232883",
+     "meeting_date_hint": "2025-11-03",
+     "title": "November 3, 2025 Agenda",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/172/District/a5f52d4e-9655-4156-bd72-4f91beac633a/Special-Called-Meeting-January-29%2C-2026-AGENDA.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/172/District/a5f52d4e-9655-4156-bd72-4f91beac633a/Special-Called-Meeting-January-29%2C-2026-AGENDA.pdf?disposition=inline",
+     "role": "agenda",
+     "external_key": "thrillshare:a5f52d4e-9655-4156-bd72-4f91beac633a",
+     "meeting_date_hint": "2026-01-29",
+     "title": "January 29, 2026 - Special Called Meeting Agenda",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/172/District/94ba0d72-4e91-4610-a65f-da049725d06b/February-2026-Agenda-%281%29.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/172/District/94ba0d72-4e91-4610-a65f-da049725d06b/February-2026-Agenda-%281%29.pdf?disposition=inline",
+     "role": "agenda",
+     "external_key": "thrillshare:94ba0d72-4e91-4610-a65f-da049725d06b",
+     "meeting_date_hint": "2026-02-09",
+     "title": "February 9, 2026 Agenda",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/172/District/3530c2cb-cf1f-4bc4-a449-f51a9ea94c1b/March-2026-Agenda-%281%29.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/172/District/3530c2cb-cf1f-4bc4-a449-f51a9ea94c1b/March-2026-Agenda-%281%29.pdf?disposition=inline",
+     "role": "agenda",
+     "external_key": "thrillshare:3530c2cb-cf1f-4bc4-a449-f51a9ea94c1b",
+     "meeting_date_hint": "2026-03-09",
+     "title": "March 9, 2026 Agenda",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/172/District/a4f0630b-c90f-45c0-a549-491b779e2d3b/July-13%2C-2026-Agenda.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/172/District/a4f0630b-c90f-45c0-a549-491b779e2d3b/July-13%2C-2026-Agenda.pdf?disposition=inline",
+     "role": "agenda",
+     "external_key": "thrillshare:a4f0630b-c90f-45c0-a549-491b779e2d3b",
+     "meeting_date_hint": "2026-07-13",
+     "title": "July 13, 2026 Agenda",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/172/District/8671b008-5bcd-46e9-9f29-73ba2a8448b8/April-13%2C-2026-Agenda.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/172/District/8671b008-5bcd-46e9-9f29-73ba2a8448b8/April-13%2C-2026-Agenda.pdf?disposition=inline",
+     "role": "agenda",
+     "external_key": "thrillshare:8671b008-5bcd-46e9-9f29-73ba2a8448b8",
+     "meeting_date_hint": "2026-04-13",
+     "title": "April 13, 2026 Agenda",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/172/District/20b5140f-c378-449e-bb76-1e7a30f49781/January-15%2C-2026-Agenda-%281%29.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/172/District/20b5140f-c378-449e-bb76-1e7a30f49781/January-15%2C-2026-Agenda-%281%29.pdf?disposition=inline",
+     "role": "agenda",
+     "external_key": "thrillshare:20b5140f-c378-449e-bb76-1e7a30f49781",
+     "meeting_date_hint": "2026-01-15",
+     "title": "January 15, 2026 Agenda (1)",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/172/District/0428602e-f930-4833-bef4-f46a515878f6/December-8--Agenda-%281%29.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/172/District/0428602e-f930-4833-bef4-f46a515878f6/December-8--Agenda-%281%29.pdf?disposition=inline",
+     "role": "agenda",
+     "external_key": "thrillshare:0428602e-f930-4833-bef4-f46a515878f6",
+     "meeting_date_hint": null,
+     "title": "December 8 , 2025 Agenda",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/172/District/0014068a-0daa-4fd5-b90c-8c3137e4652e/May-11%2C-2026-Agenda.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/172/District/0014068a-0daa-4fd5-b90c-8c3137e4652e/May-11%2C-2026-Agenda.pdf?disposition=inline",
+     "role": "agenda",
+     "external_key": "thrillshare:0014068a-0daa-4fd5-b90c-8c3137e4652e",
+     "meeting_date_hint": "2026-05-11",
+     "title": "May 11, 2026 Agenda",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/172/District/51401baf-6ab5-4ad6-b2e2-4b391283b59c/September-2026-Agenda-%281%29.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/172/District/51401baf-6ab5-4ad6-b2e2-4b391283b59c/September-2026-Agenda-%281%29.pdf?disposition=inline",
+     "role": "agenda",
+     "external_key": "thrillshare:51401baf-6ab5-4ad6-b2e2-4b391283b59c",
+     "meeting_date_hint": "2026-09-14",
+     "title": "September 14, 2026 Agenda",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/172/District/a386309e-e6f6-442c-be1b-ce3d31ec0225/SCM-September-28%2C-2026-Agenda.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/172/District/a386309e-e6f6-442c-be1b-ce3d31ec0225/SCM-September-28%2C-2026-Agenda.pdf?disposition=inline",
+     "role": "agenda",
+     "external_key": "thrillshare:a386309e-e6f6-442c-be1b-ce3d31ec0225",
+     "meeting_date_hint": "2026-09-28",
+     "title": "Special Called Meeting - September 28, 2026 Agenda",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/172/District/a79c292e-a13a-4954-9ef2-b71481994366/October-2026-Agenda.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/172/District/a79c292e-a13a-4954-9ef2-b71481994366/October-2026-Agenda.pdf?disposition=inline",
+     "role": "agenda",
+     "external_key": "thrillshare:a79c292e-a13a-4954-9ef2-b71481994366",
+     "meeting_date_hint": null,
+     "title": "October 2026 Agenda",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/172/District/fb30499e-b438-412a-ad5a-9aa3e670c403/School_Board_Meeting_info.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/172/District/fb30499e-b438-412a-ad5a-9aa3e670c403/School_Board_Meeting_info.pdf?disposition=inline",
+     "role": "minutes",
+     "external_key": "thrillshare:fb30499e-b438-412a-ad5a-9aa3e670c403",
+     "meeting_date_hint": null,
+     "title": "School Board Meeting info",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/172/District/dd0de9fc-c4f6-48fd-b1ef-d6cc696d749f/September-14%2C-2026-Regular-Meeting.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/172/District/dd0de9fc-c4f6-48fd-b1ef-d6cc696d749f/September-14%2C-2026-Regular-Meeting.pdf?disposition=inline",
+     "role": "minutes",
+     "external_key": "thrillshare:dd0de9fc-c4f6-48fd-b1ef-d6cc696d749f",
+     "meeting_date_hint": "2026-09-14",
+     "title": "2026 Board Meeting Minutes / September 14, 2026 Regular Meeting",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/172/District/6cbd445f-e00e-408b-a773-7a643af0bf7b/Special-Called-Meeting-September-28%2C-2026-Minutes.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/172/District/6cbd445f-e00e-408b-a773-7a643af0bf7b/Special-Called-Meeting-September-28%2C-2026-Minutes.pdf?disposition=inline",
+     "role": "minutes",
+     "external_key": "thrillshare:6cbd445f-e00e-408b-a773-7a643af0bf7b",
+     "meeting_date_hint": "2026-09-28",
+     "title": "2026 Board Meeting Minutes / Special Called Meeting September 28, 2026 Minutes",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/172/District/83576340-99ad-4979-bdf1-bd21338bdd51/DH-September-21%2C-2026.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/172/District/83576340-99ad-4979-bdf1-bd21338bdd51/DH-September-21%2C-2026.pdf?disposition=inline",
+     "role": "minutes",
+     "external_key": "thrillshare:83576340-99ad-4979-bdf1-bd21338bdd51",
+     "meeting_date_hint": "2026-09-21",
+     "title": "2026 Board Meeting Minutes / Special Called Meeting September 21, 2026",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/172/District/34e69a96-2a2c-49ef-9141-93bb5fc53712/March-9%2C-2026-Regular-Meeting.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/172/District/34e69a96-2a2c-49ef-9141-93bb5fc53712/March-9%2C-2026-Regular-Meeting.pdf?disposition=inline",
+     "role": "minutes",
+     "external_key": "thrillshare:34e69a96-2a2c-49ef-9141-93bb5fc53712",
+     "meeting_date_hint": "2026-03-09",
+     "title": "2026 Board Meeting Minutes / March 9, 2026 Regular Meeting",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/172/District/8367c3ee-3ca1-469a-a157-24b56bb05c1c/April-13%2C-2026-Regular-Meeting-Minutes-for-Website.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/172/District/8367c3ee-3ca1-469a-a157-24b56bb05c1c/April-13%2C-2026-Regular-Meeting-Minutes-for-Website.pdf?disposition=inline",
+     "role": "minutes",
+     "external_key": "thrillshare:8367c3ee-3ca1-469a-a157-24b56bb05c1c",
+     "meeting_date_hint": "2026-04-13",
+     "title": "2026 Board Meeting Minutes / April 13, 2026 Regular Meeting",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/172/District/b5a3b010-ccd1-4679-90c9-455a6f2c6ba1/January-15%2C-2026-Regular-Meeting-for-website.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/172/District/b5a3b010-ccd1-4679-90c9-455a6f2c6ba1/January-15%2C-2026-Regular-Meeting-for-website.pdf?disposition=inline",
+     "role": "minutes",
+     "external_key": "thrillshare:b5a3b010-ccd1-4679-90c9-455a6f2c6ba1",
+     "meeting_date_hint": "2026-01-15",
+     "title": "2026 Board Meeting Minutes / January 15, 2026 Regular Meeting",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/172/District/aca32a54-1034-4637-a238-1a551d4632dc/February-9%2C-2026-Regular-Meeting.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/172/District/aca32a54-1034-4637-a238-1a551d4632dc/February-9%2C-2026-Regular-Meeting.pdf?disposition=inline",
+     "role": "minutes",
+     "external_key": "thrillshare:aca32a54-1034-4637-a238-1a551d4632dc",
+     "meeting_date_hint": "2026-02-09",
+     "title": "2026 Board Meeting Minutes / February 9, 2026 Regular Meeting",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/172/District/c82f4789-656e-4047-a47e-2a0338ace969/July-13%2C-2026.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/172/District/c82f4789-656e-4047-a47e-2a0338ace969/July-13%2C-2026.pdf?disposition=inline",
+     "role": "minutes",
+     "external_key": "thrillshare:c82f4789-656e-4047-a47e-2a0338ace969",
+     "meeting_date_hint": "2026-07-13",
+     "title": "2026 Board Meeting Minutes / July 13, 2026 Regular Meeting",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/172/District/20088720-028e-4993-9ea7-7790fb2ab2d6/May-11%2C-2026-Regular-Meeting.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/172/District/20088720-028e-4993-9ea7-7790fb2ab2d6/May-11%2C-2026-Regular-Meeting.pdf?disposition=inline",
+     "role": "minutes",
+     "external_key": "thrillshare:20088720-028e-4993-9ea7-7790fb2ab2d6",
+     "meeting_date_hint": "2026-05-11",
+     "title": "2026 Board Meeting Minutes / May 11, 2026 Regular Meeting",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/172/District/736f9e23-eec3-4ae2-9294-3da142b6afa1/June-8%2C-2026.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/172/District/736f9e23-eec3-4ae2-9294-3da142b6afa1/June-8%2C-2026.pdf?disposition=inline",
+     "role": "minutes",
+     "external_key": "thrillshare:736f9e23-eec3-4ae2-9294-3da142b6afa1",
+     "meeting_date_hint": "2026-06-08",
+     "title": "2026 Board Meeting Minutes / June 8, 2026 Regular Meeting",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/172/District/3b2ca21d-e437-4cb7-8019-8f130de333e5/Minutes-August-13%2C-2026.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/172/District/3b2ca21d-e437-4cb7-8019-8f130de333e5/Minutes-August-13%2C-2026.pdf?disposition=inline",
+     "role": "minutes",
+     "external_key": "thrillshare:3b2ca21d-e437-4cb7-8019-8f130de333e5",
+     "meeting_date_hint": "2026-08-13",
+     "title": "2026 Board Meeting Minutes / August 13, 2026 Regular Meeting",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/172/District/5d3e3724-1492-4ce7-8ee8-effd16866dd7/SCM-January-29%2C-2026.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/172/District/5d3e3724-1492-4ce7-8ee8-effd16866dd7/SCM-January-29%2C-2026.pdf?disposition=inline",
+     "role": "minutes",
+     "external_key": "thrillshare:5d3e3724-1492-4ce7-8ee8-effd16866dd7",
+     "meeting_date_hint": "2026-01-29",
+     "title": "Archived Board Meeting Minutes / 2025 Board Meeting Minutes / Special Called Meeting - January 29, 2026",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/172/District/3bb56e97-0f05-4898-aa25-96d2911624e5/November-3%2C-2025-Minutes-for-website.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/172/District/3bb56e97-0f05-4898-aa25-96d2911624e5/November-3%2C-2025-Minutes-for-website.pdf?disposition=inline",
+     "role": "minutes",
+     "external_key": "thrillshare:3bb56e97-0f05-4898-aa25-96d2911624e5",
+     "meeting_date_hint": "2025-11-03",
+     "title": "Archived Board Meeting Minutes / 2025 Board Meeting Minutes / Regular Meeting - November 3, 2025",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/172/District/7378579f-aa22-4b9e-8507-c1d17319d6b7/December-8%2C-2025-Minutes-for-website.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/172/District/7378579f-aa22-4b9e-8507-c1d17319d6b7/December-8%2C-2025-Minutes-for-website.pdf?disposition=inline",
+     "role": "minutes",
+     "external_key": "thrillshare:7378579f-aa22-4b9e-8507-c1d17319d6b7",
+     "meeting_date_hint": "2025-12-08",
+     "title": "Archived Board Meeting Minutes / 2025 Board Meeting Minutes / Regular Meeting - December 8, 2025",
+     "posted_at": null,
+     "size_hint": null
+    }
+   ],
+   "found": {
+    "section": 12959,
+    "agenda_folders": [
+     17299776
+    ],
+    "minutes_folders": [
+     16779994
+    ]
+   }
+  },
+  {
+   "adapter": "thrillshare",
+   "source": {
+    "body": "beebe-school-board",
+    "key": "thrillshare",
+    "url": "https://www.beebebadgers.org/documents/state-required-information/policy,-data,-and-informational-documents/school-board-minutes-&-agendas/2025-26-minutes-&-agendas/834490",
+    "config": {},
+    "name": "Beebe School District Board of Directors"
+   },
+   "refs": [
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/22/District/6ada1992-4b1c-4ea7-a223-2a77d8f414fe/April-Board-Meeting-Minutes-5.11.26.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/22/District/6ada1992-4b1c-4ea7-a223-2a77d8f414fe/April-Board-Meeting-Minutes-5.11.26.pdf?disposition=inline",
+     "role": "minutes",
+     "external_key": "thrillshare:6ada1992-4b1c-4ea7-a223-2a77d8f414fe",
+     "meeting_date_hint": "2026-05-11",
+     "title": "2025-26 Minutes & Agendas / April Board Meeting Minutes 5.11.26",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/22/District/aa5eaf14-3323-4e57-9be7-febc2fe71968/4a.-November-Board-Meeting-Minutes-11.17.25.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/22/District/aa5eaf14-3323-4e57-9be7-febc2fe71968/4a.-November-Board-Meeting-Minutes-11.17.25.pdf?disposition=inline",
+     "role": "minutes",
+     "external_key": "thrillshare:aa5eaf14-3323-4e57-9be7-febc2fe71968",
+     "meeting_date_hint": "2025-11-17",
+     "title": "2025-26 Minutes & Agendas / November Board Meeting Minutes 11.17.25",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/22/District/dc326b31-14f4-46d8-909d-f0342dfaf193/5a.-December-Board-Meeting-Minutes-12.15.25.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/22/District/dc326b31-14f4-46d8-909d-f0342dfaf193/5a.-December-Board-Meeting-Minutes-12.15.25.pdf?disposition=inline",
+     "role": "minutes",
+     "external_key": "thrillshare:dc326b31-14f4-46d8-909d-f0342dfaf193",
+     "meeting_date_hint": null,
+     "title": "2025-26 Minutes & Agendas / December Board Meeting Minutes 12.15",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/22/District/d41cab2c-a5c8-40f3-b4f4-46ffc35b7860/January-Board-Meeting-Agenda-1.12.26-Media.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/22/District/d41cab2c-a5c8-40f3-b4f4-46ffc35b7860/January-Board-Meeting-Agenda-1.12.26-Media.pdf?disposition=inline",
+     "role": "agenda",
+     "external_key": "thrillshare:d41cab2c-a5c8-40f3-b4f4-46ffc35b7860",
+     "meeting_date_hint": "2026-01-12",
+     "title": "2025-26 Minutes & Agendas / January Board Meeting Agenda 1.12.26",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/22/District/fc1d9fda-385d-4fa5-b439-7cdb3d0fa1b3/January-Board-Meeting-Minutes-1.12.26.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/22/District/fc1d9fda-385d-4fa5-b439-7cdb3d0fa1b3/January-Board-Meeting-Minutes-1.12.26.pdf?disposition=inline",
+     "role": "minutes",
+     "external_key": "thrillshare:fc1d9fda-385d-4fa5-b439-7cdb3d0fa1b3",
+     "meeting_date_hint": "2026-01-12",
+     "title": "2025-26 Minutes & Agendas / January Board Meeting Minutes 1.12.26",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/22/District/8ef6bf2c-8cec-460a-8dc9-a3227cf9cf0f/5a.-February-Board-Meeting-Minutes-3.16.26.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/22/District/8ef6bf2c-8cec-460a-8dc9-a3227cf9cf0f/5a.-February-Board-Meeting-Minutes-3.16.26.pdf?disposition=inline",
+     "role": "minutes",
+     "external_key": "thrillshare:8ef6bf2c-8cec-460a-8dc9-a3227cf9cf0f",
+     "meeting_date_hint": null,
+     "title": "2025-26 Minutes & Agendas / February Board Meeting Minutes 3.16",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/22/District/4bb31e75-1507-49b7-b836-559965e52ff9/5b.-March-Special-Board-Meeting-Minutes-3.12.26.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/22/District/4bb31e75-1507-49b7-b836-559965e52ff9/5b.-March-Special-Board-Meeting-Minutes-3.12.26.pdf?disposition=inline",
+     "role": "minutes",
+     "external_key": "thrillshare:4bb31e75-1507-49b7-b836-559965e52ff9",
+     "meeting_date_hint": null,
+     "title": "2025-26 Minutes & Agendas / March Special Board Meeting Minutes 3.12",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/22/District/f76c8df5-17de-41ed-9910-95846f8bba27/March-Board-Meeting-Minutes-4.20.26.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/22/District/f76c8df5-17de-41ed-9910-95846f8bba27/March-Board-Meeting-Minutes-4.20.26.pdf?disposition=inline",
+     "role": "minutes",
+     "external_key": "thrillshare:f76c8df5-17de-41ed-9910-95846f8bba27",
+     "meeting_date_hint": "2026-04-20",
+     "title": "2025-26 Minutes & Agendas / March Board Meeting Minutes 4.20.26",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/22/District/0c39cecb-056f-407a-88a5-6b6ddc727bb7/May-Board-Meeting-Agenda-5.11.26-media.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/22/District/0c39cecb-056f-407a-88a5-6b6ddc727bb7/May-Board-Meeting-Agenda-5.11.26-media.pdf?disposition=inline",
+     "role": "agenda",
+     "external_key": "thrillshare:0c39cecb-056f-407a-88a5-6b6ddc727bb7",
+     "meeting_date_hint": "2026-05-11",
+     "title": "2025-26 Minutes & Agendas / May Board Meeting Agenda 5.11.26 media",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/22/District/a513f000-6bdd-4b02-a1c4-ffdbabe7e586/May-Board-Meeting-Minutes-6.15.26.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/22/District/a513f000-6bdd-4b02-a1c4-ffdbabe7e586/May-Board-Meeting-Minutes-6.15.26.pdf?disposition=inline",
+     "role": "minutes",
+     "external_key": "thrillshare:a513f000-6bdd-4b02-a1c4-ffdbabe7e586",
+     "meeting_date_hint": "2026-06-15",
+     "title": "2025-26 Minutes & Agendas / May Board Meeting Minutes 6.15.26",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/22/District/126d607d-689a-4d40-81ca-831f3997cceb/June-Board-Meeting-Agenda-6.15.26-Media.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/22/District/126d607d-689a-4d40-81ca-831f3997cceb/June-Board-Meeting-Agenda-6.15.26-Media.pdf?disposition=inline",
+     "role": "agenda",
+     "external_key": "thrillshare:126d607d-689a-4d40-81ca-831f3997cceb",
+     "meeting_date_hint": "2026-06-15",
+     "title": "2025-26 Minutes & Agendas / June Board Meeting Agenda 6.15.26-Media",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/22/District/31f19914-92a4-4772-a12e-84eef6df6643/November_Board_Meeting_Agenda_11.17.25_media.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/22/District/31f19914-92a4-4772-a12e-84eef6df6643/November_Board_Meeting_Agenda_11.17.25_media.pdf?disposition=inline",
+     "role": "agenda",
+     "external_key": "thrillshare:31f19914-92a4-4772-a12e-84eef6df6643",
+     "meeting_date_hint": "2025-11-17",
+     "title": "2025-26 Minutes & Agendas / November Board Meeting Agenda 11.17.25",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/22/District/cd5f67a0-2e71-4954-aec3-92af26c15f2d/March-Special-Board-Meeting-Agenda-3.12.26.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/22/District/cd5f67a0-2e71-4954-aec3-92af26c15f2d/March-Special-Board-Meeting-Agenda-3.12.26.pdf?disposition=inline",
+     "role": "agenda",
+     "external_key": "thrillshare:cd5f67a0-2e71-4954-aec3-92af26c15f2d",
+     "meeting_date_hint": "2026-03-12",
+     "title": "2025-26 Minutes & Agendas / March Special Board Meeting Agenda 3.12.26",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/22/District/6b22fc5f-1aa6-4d15-a3b4-b6f4590b8c05/December-Board-Meeting-Agenda-12.15.25-Updated-Media.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/22/District/6b22fc5f-1aa6-4d15-a3b4-b6f4590b8c05/December-Board-Meeting-Agenda-12.15.25-Updated-Media.pdf?disposition=inline",
+     "role": "agenda",
+     "external_key": "thrillshare:6b22fc5f-1aa6-4d15-a3b4-b6f4590b8c05",
+     "meeting_date_hint": "2025-12-15",
+     "title": "2025-26 Minutes & Agendas / December Board Meeting Agenda 12.15.25",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/22/District/10c32d52-c6c2-4c74-b651-49e78911af9a/1.-March-Board-Meeting-Agenda-3.16.26-Media-%281%29.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/22/District/10c32d52-c6c2-4c74-b651-49e78911af9a/1.-March-Board-Meeting-Agenda-3.16.26-Media-%281%29.pdf?disposition=inline",
+     "role": "agenda",
+     "external_key": "thrillshare:10c32d52-c6c2-4c74-b651-49e78911af9a",
+     "meeting_date_hint": null,
+     "title": "2025-26 Minutes & Agendas / March Board Meeting Agenda 3.16",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/22/District/bfd2befc-5e06-442c-a624-bbd12ddd908d/February-Board-Meeting-Agenda-2.16.26-Media.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/22/District/bfd2befc-5e06-442c-a624-bbd12ddd908d/February-Board-Meeting-Agenda-2.16.26-Media.pdf?disposition=inline",
+     "role": "agenda",
+     "external_key": "thrillshare:bfd2befc-5e06-442c-a624-bbd12ddd908d",
+     "meeting_date_hint": "2026-02-16",
+     "title": "2025-26 Minutes & Agendas / February Board Meeting Agenda 2.16.26",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/22/District/5f5c8861-c987-4e90-a61d-89db3faeaf88/April-Board-Meeting-Agenda-4.20.26.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/22/District/5f5c8861-c987-4e90-a61d-89db3faeaf88/April-Board-Meeting-Agenda-4.20.26.pdf?disposition=inline",
+     "role": "agenda",
+     "external_key": "thrillshare:5f5c8861-c987-4e90-a61d-89db3faeaf88",
+     "meeting_date_hint": "2026-04-20",
+     "title": "2025-26 Minutes & Agendas / April Board Meeting Agenda 4.20.26",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/22/District/f132f12f-ae2a-454e-87c0-9293b79fc65e/June-Board-Meeting-Minutes-7.20.26.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/22/District/f132f12f-ae2a-454e-87c0-9293b79fc65e/June-Board-Meeting-Minutes-7.20.26.pdf?disposition=inline",
+     "role": "minutes",
+     "external_key": "thrillshare:f132f12f-ae2a-454e-87c0-9293b79fc65e",
+     "meeting_date_hint": "2026-07-20",
+     "title": "2025-26 Minutes & Agendas / June Board Meeting Minutes 7.20.26",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/22/District/b5ec201e-fc83-4ba9-b7d2-7c80d81e46fe/July-Board-Meeting-Minutes-7.20.26.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/22/District/b5ec201e-fc83-4ba9-b7d2-7c80d81e46fe/July-Board-Meeting-Minutes-7.20.26.pdf?disposition=inline",
+     "role": "minutes",
+     "external_key": "thrillshare:b5ec201e-fc83-4ba9-b7d2-7c80d81e46fe",
+     "meeting_date_hint": "2026-07-20",
+     "title": "2026-27 Minutes & Agendas / July Board Meeting Minutes 7.20.26",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/22/District/3465103d-a545-482d-9323-a66b88cc707a/October-Board-Meeting-Agenda-10.19.26-Media.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/22/District/3465103d-a545-482d-9323-a66b88cc707a/October-Board-Meeting-Agenda-10.19.26-Media.pdf?disposition=inline",
+     "role": "agenda",
+     "external_key": "thrillshare:3465103d-a545-482d-9323-a66b88cc707a",
+     "meeting_date_hint": "2026-10-19",
+     "title": "2026-27 Minutes & Agendas / October Board Meeting Agenda 10.19.26 Media",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/22/District/a6afba8b-781e-47e3-88fb-05d43499d258/September-Board-Meeting-Minutes-9.21.26.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/22/District/a6afba8b-781e-47e3-88fb-05d43499d258/September-Board-Meeting-Minutes-9.21.26.pdf?disposition=inline",
+     "role": "minutes",
+     "external_key": "thrillshare:a6afba8b-781e-47e3-88fb-05d43499d258",
+     "meeting_date_hint": "2026-09-21",
+     "title": "2026-27 Minutes & Agendas / September Board Meeting Minutes 9.21.26",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/22/District/a4c74130-7d48-4ece-bc4d-a0c4f1201b48/June-Work-Session-Strategic-Planning-Minutes-7.14.26.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/22/District/a4c74130-7d48-4ece-bc4d-a0c4f1201b48/June-Work-Session-Strategic-Planning-Minutes-7.14.26.pdf?disposition=inline",
+     "role": "minutes",
+     "external_key": "thrillshare:a4c74130-7d48-4ece-bc4d-a0c4f1201b48",
+     "meeting_date_hint": null,
+     "title": "2026-27 Minutes & Agendas / Work Session Strategic Planning Minutes 7.14",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/22/District/d1ced189-a0b9-4bb5-83f8-9655c64f5644/July-Board-Meeting-Agenda-7.20.26-Media-%282%29.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/22/District/d1ced189-a0b9-4bb5-83f8-9655c64f5644/July-Board-Meeting-Agenda-7.20.26-Media-%282%29.pdf?disposition=inline",
+     "role": "agenda",
+     "external_key": "thrillshare:d1ced189-a0b9-4bb5-83f8-9655c64f5644",
+     "meeting_date_hint": "2026-07-20",
+     "title": "2026-27 Minutes & Agendas / July Board Meeting Agenda 7.20.26 Media (2)",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/22/District/7eb468e2-5f49-49b3-8381-9b78cc89cebf/August-Board-Meeting-Agenda-8.17.26-Media.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/22/District/7eb468e2-5f49-49b3-8381-9b78cc89cebf/August-Board-Meeting-Agenda-8.17.26-Media.pdf?disposition=inline",
+     "role": "agenda",
+     "external_key": "thrillshare:7eb468e2-5f49-49b3-8381-9b78cc89cebf",
+     "meeting_date_hint": "2026-08-17",
+     "title": "2026-27 Minutes & Agendas / August Board Meeting Agenda 8.17.26 Media",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/22/District/77066703-d67a-4d01-b25a-92d7a747cb4d/September-Board-Meeting-Agenda-9.21.26-Media.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/22/District/77066703-d67a-4d01-b25a-92d7a747cb4d/September-Board-Meeting-Agenda-9.21.26-Media.pdf?disposition=inline",
+     "role": "agenda",
+     "external_key": "thrillshare:77066703-d67a-4d01-b25a-92d7a747cb4d",
+     "meeting_date_hint": "2026-09-21",
+     "title": "2026-27 Minutes & Agendas / September Board Meeting Agenda 9.21.26 Media",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/22/District/3af69bdb-89d7-4dec-811f-f21ffcb4d337/August-Board-Meeting-Minutes-8.17.26.pdf?disposition=inline",
+     "fetch_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/22/District/3af69bdb-89d7-4dec-811f-f21ffcb4d337/August-Board-Meeting-Minutes-8.17.26.pdf?disposition=inline",
+     "role": "minutes",
+     "external_key": "thrillshare:3af69bdb-89d7-4dec-811f-f21ffcb4d337",
+     "meeting_date_hint": "2026-08-17",
+     "title": "2026-27 Minutes & Agendas / August Board Meeting Minutes 8.17.26",
+     "posted_at": null,
+     "size_hint": null
+    }
+   ],
+   "found": {
+    "section": 2148,
+    "mixed_folders": [
+     21787069
+    ]
+   }
+  }
+ ]
+}

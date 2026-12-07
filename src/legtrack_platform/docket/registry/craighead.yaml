@@ -1,0 +1,765 @@
+# Craighead County: the registry for The Square.
+# Schema: src/legtrack_platform/docket/registry/schema.py
+# Guide:  docs/docket-registry-yaml.md
+#
+# Big-eight stub, written 2026-10-26 by statewide WS8a (plan section 10, item 12).
+# Every government here is one the geography spine (docket/geo_spine_data,
+# governments.csv.gz) puts in this county, and every entry is disabled, so
+# nothing here is served yet. Platforms, URLs and coverage states come only
+# from the lane 03 and lane 04 research and their stored survey files; nothing
+# was fetched to write this file. A body with no researched records location
+# stays coverage_state unknown with no sources.
+#
+# Tier rule (lane 08 wave 1): quorum courts and school boards are tier A;
+# city councils are tier A at 2020 population 10,000 or more, otherwise B.
+# Custodians name an office only (county clerk from the Secretary of State
+# list, city clerk or recorder title from the Municipal League directory).
+# Names and contact details stay in the lane 05 working files on Office.
+# Seat layers are set only where the AGIO ward, JP district or school zone
+# layer has the government.
+
+schema_version: 1
+scope: county
+county:
+  name: Craighead County
+  fips: '05031'
+places: []
+jurisdictions:
+- slug: craighead-county
+  level: county
+  kind: county
+  name: Craighead County
+  geoid: '05031'
+  boundary_layer: county
+  census_class: H1
+  census_class_source: Census TIGER/Line 2026 county file (tl_2026_us_county), CLASSFP
+  enabled: false
+- slug: city-of-jonesboro
+  level: city
+  kind: city
+  name: City of Jonesboro
+  geoid: '0535710'
+  boundary_layer: city
+  census_class: C1
+  census_class_source: Census TIGER/Line 2026 place file (tl_2026_05_place), CLASSFP
+  enabled: false
+- slug: city-of-brookland
+  level: city
+  kind: city
+  name: City of Brookland
+  geoid: '0509100'
+  boundary_layer: city
+  census_class: C1
+  census_class_source: Census TIGER/Line 2026 place file (tl_2026_05_place), CLASSFP
+  enabled: false
+- slug: city-of-bono
+  level: city
+  kind: city
+  name: City of Bono
+  geoid: '0507630'
+  boundary_layer: city
+  census_class: C1
+  census_class_source: Census TIGER/Line 2026 place file (tl_2026_05_place), CLASSFP
+  enabled: false
+- slug: city-of-lake-city
+  level: city
+  kind: city
+  name: City of Lake City
+  geoid: '0537780'
+  boundary_layer: city
+  census_class: C1
+  census_class_source: Census TIGER/Line 2026 place file (tl_2026_05_place), CLASSFP
+  enabled: false
+- slug: city-of-bay
+  level: city
+  kind: city
+  name: City of Bay
+  geoid: '0504180'
+  boundary_layer: city
+  census_class: C1
+  census_class_source: Census TIGER/Line 2026 place file (tl_2026_05_place), CLASSFP
+  enabled: false
+- slug: city-of-monette
+  level: city
+  kind: city
+  name: City of Monette
+  geoid: '0546400'
+  boundary_layer: city
+  census_class: C1
+  census_class_source: Census TIGER/Line 2026 place file (tl_2026_05_place), CLASSFP
+  enabled: false
+- slug: city-of-caraway
+  level: city
+  kind: city
+  name: City of Caraway
+  geoid: '0511410'
+  boundary_layer: city
+  census_class: C1
+  census_class_source: Census TIGER/Line 2026 place file (tl_2026_05_place), CLASSFP
+  enabled: false
+- slug: town-of-cash
+  level: city
+  kind: town
+  name: Town of Cash
+  geoid: '0511920'
+  boundary_layer: city
+  census_class: C1
+  census_class_source: Census TIGER/Line 2026 place file (tl_2026_05_place), CLASSFP
+  enabled: false
+- slug: town-of-black-oak
+  level: city
+  kind: town
+  name: Town of Black Oak
+  geoid: '0506610'
+  boundary_layer: city
+  census_class: C1
+  census_class_source: Census TIGER/Line 2026 place file (tl_2026_05_place), CLASSFP
+  enabled: false
+- slug: town-of-egypt
+  level: city
+  kind: town
+  name: Town of Egypt
+  geoid: '0520920'
+  boundary_layer: city
+  census_class: C1
+  census_class_source: Census TIGER/Line 2026 place file (tl_2026_05_place), CLASSFP
+  enabled: false
+- slug: jonesboro-public-schools
+  level: schools
+  kind: school_district
+  name: Jonesboro Public Schools
+  geoid: '0508280'
+  boundary_layer: school_district
+  spine_id: 'b8d65abf-638f-5db3-8483-35670ed61d8e'
+  enabled: false
+- slug: nettleton-school-district
+  level: schools
+  kind: school_district
+  name: Nettleton School District
+  geoid: '0510440'
+  boundary_layer: school_district
+  spine_id: 'fcae8555-ddaa-5689-a4e9-aa9108e20db7'
+  enabled: false
+- slug: brookland-school-district
+  level: schools
+  kind: school_district
+  name: Brookland School District
+  geoid: '0503640'
+  boundary_layer: school_district
+  spine_id: 'b7b6e352-57fb-5f1e-81d2-fdd5cf1b2da0'
+  enabled: false
+- slug: valley-view-school-district
+  level: schools
+  kind: school_district
+  name: Valley View School District
+  geoid: '0513380'
+  boundary_layer: school_district
+  spine_id: '62ff360c-f629-54c4-b7a9-7084988e8c9d'
+  enabled: false
+- slug: westside-consolidated-school-district
+  level: schools
+  kind: school_district
+  name: Westside Consolidated School District
+  geoid: '0504020'
+  boundary_layer: school_district
+  spine_id: '06620e2a-8fa2-585e-935a-e0f2dc9348d9'
+  enabled: false
+- slug: buffalo-island-central-school-district
+  level: schools
+  kind: school_district
+  name: Buffalo Island Central School District
+  geoid: '0503710'
+  boundary_layer: school_district
+  spine_id: '99966650-0b14-5e8e-b81b-4860a4cb698c'
+  enabled: false
+- slug: riverside-school-district
+  level: schools
+  kind: school_district
+  name: Riverside School District
+  geoid: '0500012'
+  boundary_layer: school_district
+  spine_id: '9481d12c-5173-5ee0-9d0a-e8015d5095c0'
+  enabled: false
+- slug: bay-school-district
+  level: schools
+  kind: school_district
+  name: Bay School District
+  geoid: '0502820'
+  boundary_layer: school_district
+  spine_id: '74e81f5e-7fdb-5d25-a2d5-60fcfe170cab'
+  enabled: false
+bodies:
+# Evidence: lane 03 (03-agenda-platforms.md): county site gave an SSL error and did not resolve;
+# nothing reachable.
+- slug: craighead-quorum-court
+  jurisdiction: craighead-county
+  level: county
+  kind: quorum_court
+  name: Craighead County Quorum Court
+  short_name: Quorum Court
+  website_url: null
+  video_channel_url: null
+  seat_layer: jp_district
+  seat_key: Craighead
+  enabled: false
+  tier: A
+  records_mode: null
+  coverage_state: unknown
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  # The Secretary of State county clerk list names this office (lane 05;
+  # ~/research/square-statewide-05/sos/clerks.txt on Office). Contact details stay out of the
+  # repo until verified.
+  custodian:
+    office: Craighead County Clerk
+    request_tier: C
+  sources: []
+# Evidence: lane 03 (03-agenda-platforms.md): Legistar (webapi.legistar.com/v1/jonesboro) back
+# to 2013-08-13 with named votes; CivicClerk since 2026-09.
+- slug: jonesboro-city-council
+  jurisdiction: city-of-jonesboro
+  level: city
+  kind: city_council
+  name: Jonesboro City Council
+  short_name: City Council
+  website_url: null
+  video_channel_url: null
+  seat_layer: city_ward
+  seat_key: Jonesboro
+  enabled: false
+  tier: A
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  # The Arkansas Municipal League 2026 directory lists a clerk for this government (lane 05;
+  # ~/research/square-statewide-05/aml/aml_cities.csv on Office). Contact details stay out of
+  # the repo.
+  custodian:
+    office: Jonesboro City Clerk
+    request_tier: C
+  sources:
+  - key: legistar
+    roles: [agenda, minutes, votes, video]
+    platform: legistar
+    adapter: legistar
+    url: https://jonesboro.legistar.com/Calendar.aspx
+    config:
+      client: jonesboro
+    collector: null
+    enabled: false
+  - key: civicclerk
+    roles: [agenda, minutes]
+    platform: civicclerk
+    adapter: civicclerk
+    url: https://jonesboroar.portal.civicclerk.com/
+    collector: null
+    enabled: false
+# Evidence: lane 03 (03-agenda-platforms.md): no records page found.
+- slug: brookland-city-council
+  jurisdiction: city-of-brookland
+  level: city
+  kind: city_council
+  name: Brookland City Council
+  short_name: City Council
+  website_url: null
+  video_channel_url: null
+  seat_layer: city_ward
+  seat_key: Brookland
+  enabled: false
+  tier: B
+  records_mode: null
+  coverage_state: unknown
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  # The Arkansas Municipal League 2026 directory lists a clerk/treasurer for this government
+  # (lane 05; ~/research/square-statewide-05/aml/aml_cities.csv on Office). Contact details stay
+  # out of the repo.
+  custodian:
+    office: Brookland City Clerk/Treasurer
+    request_tier: C
+  sources: []
+# Evidence: lane 03 (03-agenda-platforms.md): WordPress posts with 2025 agendas found, 0
+# documents counted.
+- slug: bono-city-council
+  jurisdiction: city-of-bono
+  level: city
+  kind: city_council
+  name: Bono City Council
+  short_name: City Council
+  website_url: null
+  video_channel_url: null
+  seat_layer: city_ward
+  seat_key: Bono
+  enabled: false
+  tier: B
+  records_mode: null
+  coverage_state: unknown
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  # The Arkansas Municipal League 2026 directory lists a clerk for this government (lane 05;
+  # ~/research/square-statewide-05/aml/aml_cities.csv on Office). Contact details stay out of
+  # the repo.
+  custodian:
+    office: Bono City Clerk
+    request_tier: C
+  sources: []
+# Evidence: lane 03 (03-agenda-platforms.md): no records page found.
+- slug: lake-city-city-council
+  jurisdiction: city-of-lake-city
+  level: city
+  kind: city_council
+  name: Lake City City Council
+  short_name: City Council
+  website_url: null
+  video_channel_url: null
+  seat_layer: city_ward
+  seat_key: Lake City
+  enabled: false
+  tier: B
+  records_mode: null
+  coverage_state: unknown
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  # The Arkansas Municipal League 2026 directory lists a clerk/treasurer for this government
+  # (lane 05; ~/research/square-statewide-05/aml/aml_cities.csv on Office). Contact details stay
+  # out of the repo.
+  custodian:
+    office: Lake City City Clerk/Treasurer
+    request_tier: C
+  sources: []
+# Evidence: lane 03 (03-agenda-platforms.md): site loaded, no records page found.
+- slug: bay-city-council
+  jurisdiction: city-of-bay
+  level: city
+  kind: city_council
+  name: Bay City Council
+  short_name: City Council
+  website_url: null
+  video_channel_url: null
+  seat_layer: city_ward
+  seat_key: Bay
+  enabled: false
+  tier: B
+  records_mode: null
+  coverage_state: unknown
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  # The Arkansas Municipal League 2026 directory lists a clerk/treasurer for this government
+  # (lane 05; ~/research/square-statewide-05/aml/aml_cities.csv on Office). Contact details stay
+  # out of the repo.
+  custodian:
+    office: Bay City Clerk/Treasurer
+    request_tier: C
+  sources: []
+# Evidence: lane 03 (03-agenda-platforms.md): mayor and council page found, 0 documents.
+- slug: monette-city-council
+  jurisdiction: city-of-monette
+  level: city
+  kind: city_council
+  name: Monette City Council
+  short_name: City Council
+  website_url: null
+  video_channel_url: null
+  seat_layer: city_ward
+  seat_key: Monette
+  enabled: false
+  tier: B
+  records_mode: null
+  coverage_state: unknown
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  # The Arkansas Municipal League 2026 directory lists a recorder/treasurer for this government
+  # (lane 05; ~/research/square-statewide-05/aml/aml_cities.csv on Office). Contact details stay
+  # out of the repo.
+  custodian:
+    office: Monette Recorder/Treasurer
+    request_tier: C
+  sources: []
+# Evidence: lane 03 (03-agenda-platforms.md): no records page found.
+- slug: caraway-city-council
+  jurisdiction: city-of-caraway
+  level: city
+  kind: city_council
+  name: Caraway City Council
+  short_name: City Council
+  website_url: null
+  video_channel_url: null
+  seat_layer: city_ward
+  seat_key: Caraway
+  enabled: false
+  tier: B
+  records_mode: null
+  coverage_state: unknown
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  # The Arkansas Municipal League 2026 directory lists a recorder/treasurer for this government
+  # (lane 05; ~/research/square-statewide-05/aml/aml_cities.csv on Office). Contact details stay
+  # out of the repo.
+  custodian:
+    office: Caraway Recorder/Treasurer
+    request_tier: C
+  sources: []
+# Evidence: lane 03 (03-agenda-platforms.md): no records page found.
+- slug: cash-town-council
+  jurisdiction: town-of-cash
+  level: city
+  kind: city_council
+  name: Cash Town Council
+  short_name: Town Council
+  website_url: null
+  video_channel_url: null
+  enabled: false
+  tier: B
+  records_mode: null
+  coverage_state: unknown
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  # The Arkansas Municipal League 2026 directory lists a recorder/treasurer for this government
+  # (lane 05; ~/research/square-statewide-05/aml/aml_cities.csv on Office). Contact details stay
+  # out of the repo.
+  custodian:
+    office: Cash Recorder/Treasurer
+    request_tier: C
+  sources: []
+# Evidence: lane 03 (03-agenda-platforms.md): no records page found.
+- slug: black-oak-town-council
+  jurisdiction: town-of-black-oak
+  level: city
+  kind: city_council
+  name: Black Oak Town Council
+  short_name: Town Council
+  website_url: null
+  video_channel_url: null
+  enabled: false
+  tier: B
+  records_mode: null
+  coverage_state: unknown
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  # The Arkansas Municipal League 2026 directory lists a recorder/treasurer for this government
+  # (lane 05; ~/research/square-statewide-05/aml/aml_cities.csv on Office). Contact details stay
+  # out of the repo.
+  custodian:
+    office: Black Oak Recorder/Treasurer
+    request_tier: C
+  sources: []
+# Evidence: lane 03 (03-agenda-platforms.md): no records page found.
+- slug: egypt-town-council
+  jurisdiction: town-of-egypt
+  level: city
+  kind: city_council
+  name: Egypt Town Council
+  short_name: Town Council
+  website_url: null
+  video_channel_url: null
+  enabled: false
+  tier: B
+  records_mode: null
+  coverage_state: unknown
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  # The Arkansas Municipal League 2026 directory lists a recorder/treasurer for this government
+  # (lane 05; ~/research/square-statewide-05/aml/aml_cities.csv on Office). Contact details stay
+  # out of the repo.
+  custodian:
+    office: Egypt Recorder/Treasurer
+    request_tier: C
+  sources: []
+# Evidence: lane 04 (04-school-districts.md; ~/square-research/04-school on Office): Diligent
+# Community portal linked from the district site; lane 03 (03-agenda-platforms.md) and lane 04
+# (04-school-districts.md; ~/square-research/04-school on Office): BoardDocs.
+- slug: jonesboro-school-board
+  jurisdiction: jonesboro-public-schools
+  level: schools
+  kind: school_board
+  name: Jonesboro Public Schools Board of Directors
+  short_name: School Board
+  website_url: null
+  video_channel_url: null
+  seat_layer: school_zone
+  seat_key: '08280'
+  enabled: false
+  tier: A
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources:
+  - key: diligent
+    roles: [agenda, minutes]
+    platform: diligent
+    adapter: diligent
+    url: https://jonesboroschools.community.highbond.com/Portal/
+    collector: null
+    enabled: false
+  - key: boarddocs
+    roles: [agenda, packet, minutes]
+    platform: boarddocs
+    adapter: boarddocs
+    url: https://www.boarddocs.com/ar/jonesboro/board.nsf/public
+    collector: null
+    enabled: false
+# Evidence: lane 04 (04-school-districts.md; ~/square-research/04-school on Office) and lane 03
+# school survey (~/square-survey/schools_out_class.json on Office): no board records location
+# found.
+# Fill pass 2026-10-28 (polite reads from docket-ingester; ~/square-survey/ws7/fill_out on
+# Office): still unknown: the board pages read list no agenda or minutes files
+# (https://www.nettletonschools.net/schoolboard).
+- slug: nettleton-school-board
+  jurisdiction: nettleton-school-district
+  level: schools
+  kind: school_board
+  name: Nettleton School District Board of Directors
+  short_name: School Board
+  website_url: null
+  video_channel_url: null
+  seat_layer: school_zone
+  seat_key: '10440'
+  enabled: false
+  tier: A
+  records_mode: null
+  coverage_state: unknown
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources: []
+# Evidence: lane 04 (04-school-districts.md; ~/square-research/04-school on Office) and lane 03
+# school survey (~/square-survey/schools_out_class.json on Office): no board records location
+# found.
+# Fill pass 2026-10-28 (polite reads from docket-ingester; ~/square-survey/ws7/fill_out on
+# Office): still unknown: no board agenda or minutes folder found in the first 10 Thrillshare
+# listings (section 151698).
+- slug: brookland-school-board
+  jurisdiction: brookland-school-district
+  level: schools
+  kind: school_board
+  name: Brookland School District Board of Directors
+  short_name: School Board
+  website_url: null
+  video_channel_url: null
+  seat_layer: school_zone
+  seat_key: '03640'
+  enabled: false
+  tier: A
+  records_mode: null
+  coverage_state: unknown
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources: []
+# Evidence: lane 03 Apptegy sitemap pass (~/square-survey/apptegy_out_k.json on Office): board
+# agenda or minutes folder in the sitemap (7 found).
+- slug: valley-view-school-board
+  jurisdiction: valley-view-school-district
+  level: schools
+  kind: school_board
+  name: Valley View School District Board of Directors
+  short_name: School Board
+  website_url: null
+  video_channel_url: null
+  seat_layer: school_zone
+  seat_key: '13380'
+  enabled: false
+  tier: A
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources:
+  - key: thrillshare
+    roles: [agenda, minutes]
+    platform: apptegy
+    adapter: thrillshare
+    url: https://www.valleyviewschools.net/documents/state-required-information/school-board-minutes/702390
+    collector: null
+    enabled: false
+# Evidence: lane 03 Apptegy sitemap pass (~/square-survey/apptegy_out_k.json on Office): board
+# agenda or minutes folder in the sitemap (11 found).
+- slug: westside-consolidated-school-board
+  jurisdiction: westside-consolidated-school-district
+  level: schools
+  kind: school_board
+  name: Westside Consolidated School District Board of Directors
+  short_name: School Board
+  website_url: null
+  video_channel_url: null
+  seat_layer: school_zone
+  seat_key: '04020'
+  enabled: false
+  tier: A
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources:
+  - key: thrillshare
+    roles: [agenda, minutes]
+    platform: apptegy
+    adapter: thrillshare
+    url: https://www.westsideschools.org/documents/state-required-information-/board-minutes/2025-2026/837029
+    collector: null
+    enabled: false
+# Evidence: lane 04 (04-school-districts.md; ~/square-research/04-school on Office) and lane 03
+# school survey (~/square-survey/schools_out_class.json on Office): no board records location
+# found (home page status 403).
+- slug: buffalo-island-central-school-board
+  jurisdiction: buffalo-island-central-school-district
+  level: schools
+  kind: school_board
+  name: Buffalo Island Central School District Board of Directors
+  short_name: School Board
+  website_url: null
+  video_channel_url: null
+  enabled: false
+  tier: A
+  records_mode: null
+  coverage_state: unknown
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources: []
+# Evidence: lane 04 (04-school-districts.md; ~/square-research/04-school on Office) and lane 03
+# school survey (~/square-survey/schools_out_class.json on Office): no board records location
+# found (home page status 403).
+- slug: riverside-school-board
+  jurisdiction: riverside-school-district
+  level: schools
+  kind: school_board
+  name: Riverside School District Board of Directors
+  short_name: School Board
+  website_url: null
+  video_channel_url: null
+  enabled: false
+  tier: A
+  records_mode: null
+  coverage_state: unknown
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources: []
+# Evidence: lane 03 Apptegy sitemap pass (~/square-survey/apptegy_out_k.json on Office): board
+# agenda or minutes folder in the sitemap (6 found).
+- slug: bay-school-board
+  jurisdiction: bay-school-district
+  level: schools
+  kind: school_board
+  name: Bay School District Board of Directors
+  short_name: School Board
+  website_url: null
+  video_channel_url: null
+  seat_layer: school_zone
+  seat_key: '02820'
+  enabled: false
+  tier: A
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources:
+  - key: thrillshare
+    roles: [agenda, minutes]
+    platform: apptegy
+    adapter: thrillshare
+    url: https://bayschooldistrictar.sites.thrillshare.com/documents/state-required-information/school-board-meeting-agendas/845216
+    collector: null
+    enabled: false

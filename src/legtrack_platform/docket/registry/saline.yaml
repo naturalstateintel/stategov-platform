@@ -1,0 +1,530 @@
+# Saline County: the registry for The Square.
+# Schema: src/legtrack_platform/docket/registry/schema.py
+# Guide:  docs/docket-registry-yaml.md
+#
+# Big-eight stub, written 2026-10-26 by statewide WS8a (plan section 10, item 12).
+# Every government here is one the geography spine (docket/geo_spine_data,
+# governments.csv.gz) puts in this county, and every entry is disabled, so
+# nothing here is served yet. Platforms, URLs and coverage states come only
+# from the lane 03 and lane 04 research and their stored survey files; nothing
+# was fetched to write this file. A body with no researched records location
+# stays coverage_state unknown with no sources.
+#
+# Tier rule (lane 08 wave 1): quorum courts and school boards are tier A;
+# city councils are tier A at 2020 population 10,000 or more, otherwise B.
+# Custodians name an office only (county clerk from the Secretary of State
+# list, city clerk or recorder title from the Municipal League directory).
+# Names and contact details stay in the lane 05 working files on Office.
+# Seat layers are set only where the AGIO ward, JP district or school zone
+# layer has the government.
+#
+# Not repeated here, because each government is listed in one file only: Fountain Lake School
+# District (0506420, in garland.yaml).
+
+schema_version: 1
+scope: county
+county:
+  name: Saline County
+  fips: '05125'
+places: []
+jurisdictions:
+- slug: saline-county
+  level: county
+  kind: county
+  name: Saline County
+  geoid: '05125'
+  boundary_layer: county
+  census_class: H1
+  census_class_source: Census TIGER/Line 2026 county file (tl_2026_us_county), CLASSFP
+  enabled: false
+- slug: city-of-benton
+  level: city
+  kind: city
+  name: City of Benton
+  geoid: '0505290'
+  boundary_layer: city
+  census_class: C1
+  census_class_source: Census TIGER/Line 2026 place file (tl_2026_05_place), CLASSFP
+  enabled: false
+- slug: city-of-bryant
+  level: city
+  kind: city
+  name: City of Bryant
+  geoid: '0509460'
+  boundary_layer: city
+  census_class: C1
+  census_class_source: Census TIGER/Line 2026 place file (tl_2026_05_place), CLASSFP
+  enabled: false
+- slug: city-of-shannon-hills
+  level: city
+  kind: city
+  name: City of Shannon Hills
+  geoid: '0563470'
+  boundary_layer: city
+  census_class: C1
+  census_class_source: Census TIGER/Line 2026 place file (tl_2026_05_place), CLASSFP
+  enabled: false
+- slug: city-of-haskell
+  level: city
+  kind: city
+  name: City of Haskell
+  geoid: '0530640'
+  boundary_layer: city
+  census_class: C1
+  census_class_source: Census TIGER/Line 2026 place file (tl_2026_05_place), CLASSFP
+  enabled: false
+- slug: city-of-alexander
+  level: city
+  kind: city
+  name: City of Alexander
+  geoid: '0500580'
+  boundary_layer: city
+  census_class: C1
+  census_class_source: Census TIGER/Line 2026 place file (tl_2026_05_place), CLASSFP
+  enabled: false
+- slug: city-of-bauxite
+  level: city
+  kind: city
+  name: City of Bauxite
+  geoid: '0504090'
+  boundary_layer: city
+  census_class: C1
+  census_class_source: Census TIGER/Line 2026 place file (tl_2026_05_place), CLASSFP
+  enabled: false
+- slug: city-of-traskwood
+  level: city
+  kind: city
+  name: City of Traskwood
+  geoid: '0569830'
+  boundary_layer: city
+  census_class: C1
+  census_class_source: Census TIGER/Line 2026 place file (tl_2026_05_place), CLASSFP
+  enabled: false
+- slug: bryant-public-schools
+  level: schools
+  kind: school_district
+  name: Bryant Public Schools
+  geoid: '0503690'
+  boundary_layer: school_district
+  spine_id: '9d45da9d-a3b1-5c6f-8056-f0c6dc07e76c'
+  enabled: false
+- slug: benton-school-district
+  level: schools
+  kind: school_district
+  name: Benton School District
+  geoid: '0502960'
+  boundary_layer: school_district
+  spine_id: 'cb156d5b-c385-5bcc-ba1d-85d7f32c1189'
+  enabled: false
+- slug: bauxite-school-district
+  level: schools
+  kind: school_district
+  name: Bauxite School District
+  geoid: '0502790'
+  boundary_layer: school_district
+  spine_id: '950c60bb-5c88-5d7d-8d41-0463c0be78fb'
+  enabled: false
+- slug: harmony-grove-school-district
+  level: schools
+  kind: school_district
+  name: Harmony Grove School District
+  geoid: '0507320'
+  boundary_layer: school_district
+  spine_id: 'e5f4c152-42d7-51d8-9577-62210d0ef2d2'
+  enabled: false
+bodies:
+# Evidence: lane 03 (03-agenda-platforms.md): Revize site, CIS Arkansas (211 minutes, back to
+# 2010), YouTube.
+- slug: saline-quorum-court
+  jurisdiction: saline-county
+  level: county
+  kind: quorum_court
+  name: Saline County Quorum Court
+  short_name: Quorum Court
+  website_url: https://salinecounty.org/government/quorum_court/index.php
+  video_channel_url: null
+  seat_layer: jp_district
+  seat_key: Saline
+  enabled: false
+  tier: A
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  # The Secretary of State county clerk list names this office (lane 05;
+  # ~/research/square-statewide-05/sos/clerks.txt on Office). Contact details stay out of the
+  # repo until verified.
+  custodian:
+    office: Saline County Clerk
+    request_tier: C
+  sources:
+  - key: cis
+    roles: [agenda, minutes]
+    platform: cis_arkansas
+    adapter: cis_arkansas
+    url: https://documents.cisarkansas.com/
+    config:
+      county: Saline
+    collector: null
+    enabled: false
+  - key: site
+    roles: [agenda, minutes]
+    platform: revize
+    adapter: null
+    url: https://salinecounty.org/government/quorum_court/index.php
+    collector: null
+    enabled: false
+# Evidence: lane 03 (03-agenda-platforms.md): the city's own meetings module (agendas and
+# minutes); the survey counted 0 PDFs on the list page itself.
+- slug: benton-city-council
+  jurisdiction: city-of-benton
+  level: city
+  kind: city_council
+  name: Benton City Council
+  short_name: City Council
+  website_url: https://www.bentonar.gov/meetings
+  video_channel_url: null
+  seat_layer: city_ward
+  seat_key: Benton
+  enabled: false
+  tier: A
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  # The Arkansas Municipal League 2026 directory lists a clerk/treasurer for this government
+  # (lane 05; ~/research/square-statewide-05/aml/aml_cities.csv on Office). Contact details stay
+  # out of the repo.
+  custodian:
+    office: Benton City Clerk/Treasurer
+    request_tier: C
+  sources:
+  - key: meetings
+    roles: [agenda, minutes]
+    platform: null
+    adapter: null
+    url: https://www.bentonar.gov/meetings
+    collector: null
+    enabled: false
+# Evidence: lane 03 (03-agenda-platforms.md): own PHP page with 940 PDFs from 2022, and
+# Laserfiche.
+- slug: bryant-city-council
+  jurisdiction: city-of-bryant
+  level: city
+  kind: city_council
+  name: Bryant City Council
+  short_name: City Council
+  website_url: https://www.bryantar.gov/pages/agendas.php
+  video_channel_url: null
+  seat_layer: city_ward
+  seat_key: Bryant
+  enabled: false
+  tier: A
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  # The Arkansas Municipal League 2026 directory lists a clerk for this government (lane 05;
+  # ~/research/square-statewide-05/aml/aml_cities.csv on Office). Contact details stay out of
+  # the repo.
+  custodian:
+    office: Bryant City Clerk
+    request_tier: C
+  sources:
+  - key: site
+    roles: [agenda, minutes]
+    platform: null
+    adapter: pdf_list
+    url: https://www.bryantar.gov/pages/agendas.php
+    collector: null
+    enabled: false
+  - key: laserfiche
+    roles: [minutes]
+    platform: laserfiche
+    adapter: laserfiche
+    url: https://portal.laserfiche.com/Portal
+    config:
+      repo: r-c9b68e96
+    collector: null
+    enabled: false
+# Evidence: lane 03 (03-agenda-platforms.md): no records page found.
+- slug: shannon-hills-city-council
+  jurisdiction: city-of-shannon-hills
+  level: city
+  kind: city_council
+  name: Shannon Hills City Council
+  short_name: City Council
+  website_url: null
+  video_channel_url: null
+  enabled: false
+  tier: B
+  records_mode: null
+  coverage_state: unknown
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  # The Arkansas Municipal League 2026 directory lists a recorder for this government (lane 05;
+  # ~/research/square-statewide-05/aml/aml_cities.csv on Office). Contact details stay out of
+  # the repo.
+  custodian:
+    office: Shannon Hills City Recorder
+    request_tier: C
+  sources: []
+# Evidence: lane 03 (03-agenda-platforms.md): no records page found.
+- slug: haskell-city-council
+  jurisdiction: city-of-haskell
+  level: city
+  kind: city_council
+  name: Haskell City Council
+  short_name: City Council
+  website_url: null
+  video_channel_url: null
+  seat_layer: city_ward
+  seat_key: Haskell
+  enabled: false
+  tier: B
+  records_mode: null
+  coverage_state: unknown
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  # The Arkansas Municipal League 2026 directory lists a recorder/treasurer for this government
+  # (lane 05; ~/research/square-statewide-05/aml/aml_cities.csv on Office). Contact details stay
+  # out of the repo.
+  custodian:
+    office: Haskell Recorder/Treasurer
+    request_tier: C
+  sources: []
+# Evidence: lane 03 (03-agenda-platforms.md): no records page found.
+- slug: alexander-city-council
+  jurisdiction: city-of-alexander
+  level: city
+  kind: city_council
+  name: Alexander City Council
+  short_name: City Council
+  website_url: null
+  video_channel_url: null
+  seat_layer: city_ward
+  seat_key: Alexander
+  enabled: false
+  tier: B
+  records_mode: null
+  coverage_state: unknown
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  # The Arkansas Municipal League 2026 directory lists a recorder for this government (lane 05;
+  # ~/research/square-statewide-05/aml/aml_cities.csv on Office). Contact details stay out of
+  # the repo.
+  custodian:
+    office: Alexander City Recorder
+    request_tier: C
+  sources: []
+# Evidence: lane 03 (03-agenda-platforms.md): no records page found.
+- slug: bauxite-city-council
+  jurisdiction: city-of-bauxite
+  level: city
+  kind: city_council
+  name: Bauxite City Council
+  short_name: City Council
+  website_url: null
+  video_channel_url: null
+  seat_layer: city_ward
+  seat_key: Bauxite
+  enabled: false
+  tier: B
+  records_mode: null
+  coverage_state: unknown
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  # The Arkansas Municipal League 2026 directory lists a recorder/treasurer for this government
+  # (lane 05; ~/research/square-statewide-05/aml/aml_cities.csv on Office). Contact details stay
+  # out of the repo.
+  custodian:
+    office: Bauxite Recorder/Treasurer
+    request_tier: C
+  sources: []
+# Evidence: lane 03 (03-agenda-platforms.md): no records page found.
+- slug: traskwood-city-council
+  jurisdiction: city-of-traskwood
+  level: city
+  kind: city_council
+  name: Traskwood City Council
+  short_name: City Council
+  website_url: null
+  video_channel_url: null
+  seat_layer: city_ward
+  seat_key: Traskwood
+  enabled: false
+  tier: B
+  records_mode: null
+  coverage_state: unknown
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  # The Arkansas Municipal League 2026 directory lists a recorder/treasurer for this government
+  # (lane 05; ~/research/square-statewide-05/aml/aml_cities.csv on Office). Contact details stay
+  # out of the repo.
+  custodian:
+    office: Traskwood Recorder/Treasurer
+    request_tier: C
+  sources: []
+# Evidence: lane 04 (04-school-districts.md; ~/square-research/04-school on Office): Simbli
+# board site S=36030000.
+- slug: bryant-school-board
+  jurisdiction: bryant-public-schools
+  level: schools
+  kind: school_board
+  name: Bryant Public Schools Board of Directors
+  short_name: School Board
+  website_url: null
+  video_channel_url: null
+  seat_layer: school_zone
+  seat_key: '03690'
+  enabled: false
+  tier: A
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources:
+  - key: simbli
+    roles: [agenda, minutes]
+    platform: simbli
+    adapter: simbli
+    url: https://simbli.eboardsolutions.com/Index.aspx?S=36030000
+    config:
+      S: '36030000'
+    collector: null
+    enabled: false
+# Evidence: lane 04 (04-school-districts.md; ~/square-research/04-school on Office) and lane 03
+# school survey (~/square-survey/schools_out_class.json on Office): no board records location
+# found (home page status 503).
+- slug: benton-school-board
+  jurisdiction: benton-school-district
+  level: schools
+  kind: school_board
+  name: Benton School District Board of Directors
+  short_name: School Board
+  website_url: null
+  video_channel_url: null
+  seat_layer: school_zone
+  seat_key: '02960'
+  enabled: false
+  tier: A
+  records_mode: null
+  coverage_state: unknown
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources: []
+# Evidence: lane 04 (04-school-districts.md; ~/square-research/04-school on Office) and lane 03
+# school survey (~/square-survey/schools_out_class.json on Office): no board records location
+# found.
+# Fill pass 2026-10-28 (polite reads from docket-ingester; ~/square-survey/ws7/fill_out on
+# Office): still unknown: not searched; the pass reached its Thrillshare API budget for the day
+# first (section 3213).
+- slug: bauxite-school-board
+  jurisdiction: bauxite-school-district
+  level: schools
+  kind: school_board
+  name: Bauxite School District Board of Directors
+  short_name: School Board
+  website_url: null
+  video_channel_url: null
+  seat_layer: school_zone
+  seat_key: '02790'
+  enabled: false
+  tier: A
+  records_mode: null
+  coverage_state: unknown
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources: []
+# Evidence: lane 04 (04-school-districts.md; ~/square-research/04-school on Office): Simbli
+# board site S=36032257.
+- slug: harmony-grove-school-board
+  jurisdiction: harmony-grove-school-district
+  level: schools
+  kind: school_board
+  name: Harmony Grove School District Board of Directors
+  short_name: School Board
+  website_url: null
+  video_channel_url: null
+  seat_layer: school_zone
+  seat_key: '07320'
+  enabled: false
+  tier: A
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources:
+  - key: simbli
+    roles: [agenda, minutes]
+    platform: simbli
+    adapter: simbli
+    url: https://simbli.eboardsolutions.com/SB_Meetings/SB_MeetingListing.aspx?S=36032257
+    config:
+      S: '36032257'
+    collector: null
+    enabled: false

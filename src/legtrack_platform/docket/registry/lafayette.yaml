@@ -1,0 +1,63 @@
+# Lafayette County: the registry for The Square.
+# Schema: src/legtrack_platform/docket/registry/schema.py
+# Guide:  docs/docket-registry-yaml.md
+#
+# School districts only, written 2026-10-27 by statewide WS7 (plan section
+# 10, item 6). Each district here is one the geography spine
+# (docket/geo_spine_data, governments.csv.gz) puts in this county, and each
+# entry is disabled, so nothing here is served yet. The county, its cities
+# and towns come with WS8. Sources and coverage states follow the WS8a rules
+# (benton.yaml's header): platforms and URLs come only from the lane 03 and
+# lane 04 research and their stored survey files, nothing was fetched to
+# write this file, and a board with no researched records location stays
+# coverage_state unknown with no sources. School boards are tier A.
+
+schema_version: 1
+scope: county
+county:
+  name: Lafayette County
+  fips: '05073'
+places: []
+jurisdictions:
+- slug: lafayette-county-school-district
+  level: schools
+  kind: school_district
+  name: Lafayette County School District
+  geoid: '0500065'
+  boundary_layer: school_district
+  spine_id: 'dc6e04ee-0b37-501e-ac3b-80a42ab52536'
+  enabled: false
+bodies:
+# Evidence: lane 03 Apptegy sitemap pass (~/square-survey/apptegy_out_k.json on Office): board
+# agenda or minutes folder in the sitemap (10 found); lane 04 site census (district_sites.csv):
+# the district site runs on Apptegy.
+- slug: lafayette-county-school-board
+  jurisdiction: lafayette-county-school-district
+  level: schools
+  kind: school_board
+  name: Lafayette County School District Board of Directors
+  short_name: School Board
+  website_url: null
+  video_channel_url: null
+  seat_layer: school_zone
+  seat_key: '00065'
+  enabled: false
+  tier: A
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources:
+  - key: thrillshare
+    roles: [agenda, minutes]
+    platform: apptegy
+    adapter: thrillshare
+    url: https://www.lcscougars.org/documents/school-board-minutes/479628
+    collector: null
+    enabled: false

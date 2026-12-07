@@ -1,0 +1,214 @@
+# Boone County: the registry for The Square.
+# Schema: src/legtrack_platform/docket/registry/schema.py
+# Guide:  docs/docket-registry-yaml.md
+#
+# School districts only, written 2026-10-27 by statewide WS7 (plan section
+# 10, item 6). Each district here is one the geography spine
+# (docket/geo_spine_data, governments.csv.gz) puts in this county, and each
+# entry is disabled, so nothing here is served yet. The county, its cities
+# and towns come with WS8. Sources and coverage states follow the WS8a rules
+# (benton.yaml's header): platforms and URLs come only from the lane 03 and
+# lane 04 research and their stored survey files, nothing was fetched to
+# write this file, and a board with no researched records location stays
+# coverage_state unknown with no sources. School boards are tier A.
+
+schema_version: 1
+scope: county
+county:
+  name: Boone County
+  fips: '05009'
+places: []
+jurisdictions:
+- slug: harrison-school-district
+  level: schools
+  kind: school_district
+  name: Harrison School District
+  geoid: '0507380'
+  boundary_layer: school_district
+  spine_id: '70cffc5f-4d7f-5eaa-b183-456624b2699c'
+  enabled: false
+- slug: bergman-school-district
+  level: schools
+  kind: school_district
+  name: Bergman School District
+  geoid: '0503090'
+  boundary_layer: school_district
+  spine_id: '845fe0ce-80f9-5cb8-9be6-9f63963d2b49'
+  enabled: false
+- slug: valley-springs-school-district
+  level: schools
+  kind: school_district
+  name: Valley Springs School District
+  geoid: '0513350'
+  boundary_layer: school_district
+  spine_id: '78ca723d-c6cb-5ce6-958a-ec2cbeda0b70'
+  enabled: false
+- slug: lead-hill-school-district
+  level: schools
+  kind: school_district
+  name: Lead Hill School District
+  geoid: '0503420'
+  boundary_layer: school_district
+  spine_id: '9fec02c0-d670-53b9-b36c-68ebafcccaa7'
+  enabled: false
+- slug: omaha-school-district
+  level: schools
+  kind: school_district
+  name: Omaha School District
+  geoid: '0510920'
+  boundary_layer: school_district
+  spine_id: '74ab03e6-680e-548b-9c07-1ebc86b0e5a6'
+  enabled: false
+bodies:
+# Evidence: lane 03 Apptegy sitemap pass (~/square-survey/apptegy_out_k.json on Office): board
+# agenda or minutes folder in the sitemap (4 found); lane 04 site census (district_sites.csv):
+# the district site runs on Apptegy.
+- slug: harrison-school-board
+  jurisdiction: harrison-school-district
+  level: schools
+  kind: school_board
+  name: Harrison School District Board of Directors
+  short_name: School Board
+  website_url: null
+  video_channel_url: null
+  seat_layer: school_zone
+  seat_key: '07380'
+  enabled: false
+  tier: A
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources:
+  - key: thrillshare
+    roles: [agenda, minutes]
+    platform: apptegy
+    adapter: thrillshare
+    url: https://www.harrisongoblins.org/documents/district/board-of-education/meeting-agenda/453868
+    collector: null
+    enabled: false
+# Evidence: lane 03 Apptegy sitemap pass (~/square-survey/apptegy_out_k.json on Office): board
+# agenda or minutes folder in the sitemap (11 found); lane 04 site census (district_sites.csv):
+# the district site runs on Apptegy.
+- slug: bergman-school-board
+  jurisdiction: bergman-school-district
+  level: schools
+  kind: school_board
+  name: Bergman School District Board of Directors
+  short_name: School Board
+  website_url: null
+  video_channel_url: null
+  enabled: false
+  tier: A
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources:
+  - key: thrillshare
+    roles: [agenda, minutes]
+    platform: apptegy
+    adapter: thrillshare
+    url: https://www.bergman.k12.ar.us/documents/district/board-of-education/school-board-minutes/234029
+    collector: null
+    enabled: false
+# Evidence: lane 04 (04-school-districts.md; ~/square-research/04-school on Office) and lane 03
+# school survey (~/square-survey/schools_out_class.json on Office): no board records location
+# found; lane 04 site census (district_sites.csv): the district site runs on Apptegy.
+# Fill pass 2026-10-28 (polite reads from docket-ingester; ~/square-survey/ws7/fill_out on
+# Office): still unknown: no board agenda or minutes folder found in the first 10 Thrillshare
+# listings (section 394427).
+- slug: valley-springs-school-board
+  jurisdiction: valley-springs-school-district
+  level: schools
+  kind: school_board
+  name: Valley Springs School District Board of Directors
+  short_name: School Board
+  website_url: null
+  video_channel_url: null
+  enabled: false
+  tier: A
+  records_mode: null
+  coverage_state: unknown
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources: []
+# Evidence: lane 04 (04-school-districts.md; ~/square-research/04-school on Office) and lane 03
+# school survey (~/square-survey/schools_out_class.json on Office): no board records location
+# found (home page status 406); lane 04 site census (district_sites.csv): the district site runs
+# on Apptegy.
+# Fill pass 2026-10-28 (polite reads from docket-ingester; ~/square-survey/ws7/fill_out on
+# Office): still unknown: no board agenda or minutes folder found in the first 10 Thrillshare
+# listings (section 108333).
+- slug: lead-hill-school-board
+  jurisdiction: lead-hill-school-district
+  level: schools
+  kind: school_board
+  name: Lead Hill School District Board of Directors
+  short_name: School Board
+  website_url: null
+  video_channel_url: null
+  seat_layer: school_zone
+  seat_key: '03420'
+  enabled: false
+  tier: A
+  records_mode: null
+  coverage_state: unknown
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources: []
+# Evidence: lane 03 Apptegy sitemap pass (~/square-survey/apptegy_out_k.json on Office): board
+# agenda or minutes folder in the sitemap (6 found); lane 04 site census (district_sites.csv):
+# the district site runs on Apptegy.
+- slug: omaha-school-board
+  jurisdiction: omaha-school-district
+  level: schools
+  kind: school_board
+  name: Omaha School District Board of Directors
+  short_name: School Board
+  website_url: null
+  video_channel_url: null
+  enabled: false
+  tier: A
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources:
+  - key: thrillshare
+    roles: [agenda, minutes]
+    platform: apptegy
+    adapter: thrillshare
+    url: https://www.omaha.school/documents/state-required-information/school-board-minutes/2024-2025/711172
+    collector: null
+    enabled: false

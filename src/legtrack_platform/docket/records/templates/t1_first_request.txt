@@ -1,0 +1,18 @@
+# T1. First request and backlog (first contact with a body).
+# When: a body that posts no minutes online joins the desk. One per body, ever.
+# Covers: every approved meeting record from coverage_from through coverage_through.
+# Rules: no fee language (Tal, decision 3), no deadline, no legal pressure. One statute line.
+Subject: {body_name} {record_name} for The Square
+
+{greeting}
+
+I'm {signer_name} with StateGov. We run The Square, a free app that shows Arkansans what their city council, quorum court and school board are voting on, with every fact linked to the official record.
+
+I couldn't find the {record_name} for the {body_name} online. Could you email me the approved {record_name} for meetings from {coverage_from_text} through {coverage_through_text}? A PDF scan is perfect.
+
+I'm asking under the Arkansas Freedom of Information Act (Ark. Code Ann. § 25-19-105) as {requester}, but I'm glad to work however is easiest for your office.
+
+Thank you,
+{signer_name}
+{signer_phone}
+{reply_to}

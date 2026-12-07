@@ -1,0 +1,54 @@
+{
+  "purpose": "Read-only recorded source fixtures. Capture time is not publication time.",
+  "fixtures": [
+    {
+      "file": "hb1001-previous.html",
+      "url": "https://www.arkleg.state.ar.us/Bills/PreviousVersions?id=HB1001&ddBienniumSession=2025%2F2025R",
+      "observed_at": "2026-11-05T21:14:50.668726+00:00",
+      "sha256": "b3ea9bb166e11f24828ca6d28ca1c140225ede886672ebdd5f402c2a1fde53b6",
+      "status": 200
+    },
+    {
+      "file": "hb1001-original.pdf",
+      "url": "https://www.arkleg.state.ar.us/Home/FTPDocument?path=%2FBills%2F2025R%2FPublic%2FHB1001%2FHB1001_011320251439.pdf",
+      "observed_at": "2026-11-05T21:15:44.708697+00:00",
+      "sha256": "4b6b2bd263bbed40239defd58a2eb73b938e90b3601053f8e313159b3173f6fd",
+      "status": 200
+    },
+    {
+      "file": "hb1001-current-v2.pdf",
+      "url": "https://www.arkleg.state.ar.us/Home/FTPDocument?path=%2FBills%2F2025R%2FPublic%2FHB1001.pdf",
+      "observed_at": "2026-11-05T21:15:46.134568+00:00",
+      "sha256": "0437c6e69271f6d710b908e8ad8a53900564adbbe2898de9c4a23739e5949681",
+      "status": 200
+    },
+    {
+      "file": "sb4-2027r-previous.html",
+      "url": "https://www.arkleg.state.ar.us/Bills/PreviousVersions?id=SB4&ddBienniumSession=2027%2F2027R",
+      "observed_at": "2026-11-19T23:10:00+00:00",
+      "sha256": "a736d21b106ae0bf36df154861186a85a2492c6260804672a781dfa572d87d96",
+      "status": 200
+    },
+    {
+      "file": "hb1150-2025r-previous.html",
+      "url": "https://www.arkleg.state.ar.us/Bills/PreviousVersions?id=HB1150&ddBienniumSession=2025%2F2025R",
+      "observed_at": "2026-11-24T20:11:19+00:00",
+      "sha256": "c1a5b7fead82a1aecd8fe59f5255d4b9c2af8af5f1ba9ce3ea2e1d0b4cc7a4af",
+      "status": 200
+    },
+    {
+      "file": "hb1029-2025r-previous.html",
+      "url": "https://www.arkleg.state.ar.us/Bills/PreviousVersions?id=HB1029&ddBienniumSession=2025%2F2025R",
+      "observed_at": "2026-11-24T20:11:22+00:00",
+      "sha256": "0b780e6549f4a5cc603aa7c574ee2146186ec708fe5173778fb06931d220af69",
+      "status": 200
+    },
+    {
+      "file": "sb1-2025r-previous.html",
+      "url": "https://www.arkleg.state.ar.us/Bills/PreviousVersions?id=SB1&ddBienniumSession=2025%2F2025R",
+      "observed_at": "2026-11-24T20:11:25+00:00",
+      "sha256": "33a2518f9dc313bbb36a7096253c2d998e35d7915c3a1d1fcb26a96184e91e51",
+      "status": 200
+    }
+  ]
+}

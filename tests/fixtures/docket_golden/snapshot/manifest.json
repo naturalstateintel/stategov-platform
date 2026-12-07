@@ -1,0 +1,349 @@
+{
+  "captured_at": "2026-10-26T23:46:10.874714+00:00",
+  "source": "production read-only (Railway Postgres, project StateGov)",
+  "server_version": "18.6 (Debian 18.6-1.pgdg13+2)",
+  "alembic_version": "0057_committee_member_history",
+  "state_votes_per_legislator": 50,
+  "tables": [
+    {
+      "schema": "public",
+      "table": "local_agenda_items",
+      "file": "local_agenda_items.tsv.gz",
+      "columns": [
+        "id",
+        "meeting_id",
+        "item_key",
+        "ordinal",
+        "section",
+        "number",
+        "kind",
+        "title_as_posted",
+        "text_as_posted",
+        "sponsor_as_written",
+        "case_numbers",
+        "money",
+        "location",
+        "plain_title",
+        "plain_summary",
+        "plain_method",
+        "plain_model",
+        "plain_input_sha",
+        "plain_generated_at",
+        "source_id",
+        "created_at",
+        "updated_at",
+        "plain_source_sha"
+      ],
+      "rows": 6820,
+      "sha256": "cc42900a5703268cd4ba5abbcfea7e4f8447d177f62001fa9f92444442f660dd"
+    },
+    {
+      "schema": "public",
+      "table": "local_bodies",
+      "file": "local_bodies.tsv.gz",
+      "columns": [
+        "id",
+        "slug",
+        "jurisdiction_id",
+        "level",
+        "kind",
+        "name",
+        "short_name",
+        "schedule_text",
+        "website_url",
+        "video_channel_url",
+        "seat_count",
+        "coverage",
+        "seat_layer",
+        "roster_source_id",
+        "created_at",
+        "updated_at",
+        "checked_at",
+        "check_status",
+        "check_note",
+        "changed_at",
+        "typical_lags",
+        "participation"
+      ],
+      "rows": 30,
+      "sha256": "a63fa5b874bc501355e8ce474451337cf3cf87a8cd862d07077712cd68ad5227"
+    },
+    {
+      "schema": "public",
+      "table": "local_boundaries",
+      "file": "local_boundaries.tsv.gz",
+      "columns": [
+        "id",
+        "layer",
+        "key",
+        "number",
+        "label",
+        "geometry",
+        "bbox",
+        "properties",
+        "source_id",
+        "created_at",
+        "updated_at"
+      ],
+      "rows": 198,
+      "sha256": "2554ed93591782a583525af83298f78a0473e91e3527d1f15e09ceffe7d46850"
+    },
+    {
+      "schema": "public",
+      "table": "local_change_log",
+      "file": "local_change_log.tsv.gz",
+      "columns": [
+        "id",
+        "table_name",
+        "row_id",
+        "field",
+        "old_value",
+        "new_value",
+        "source_id",
+        "changed_at"
+      ],
+      "rows": 1108,
+      "sha256": "1a488680d06c4c2002958fbef71af861c0b6ada8082f36445d2e249b4c1bc7a9"
+    },
+    {
+      "schema": "public",
+      "table": "local_jurisdictions",
+      "file": "local_jurisdictions.tsv.gz",
+      "columns": [
+        "id",
+        "slug",
+        "level",
+        "name",
+        "geoid",
+        "source_id",
+        "created_at"
+      ],
+      "rows": 26,
+      "sha256": "e7790abcd571067e1f781b8227d87ad19cbfdc45f8ea169829bb519d31dd4512"
+    },
+    {
+      "schema": "public",
+      "table": "local_meetings",
+      "file": "local_meetings.tsv.gz",
+      "columns": [
+        "id",
+        "body_id",
+        "external_key",
+        "title_as_posted",
+        "meeting_date",
+        "starts_at",
+        "time_known",
+        "status",
+        "location",
+        "agenda_source_id",
+        "minutes_source_id",
+        "video",
+        "video_source_id",
+        "created_at",
+        "updated_at"
+      ],
+      "rows": 586,
+      "sha256": "e6261dcc2b26e8c4232f61b7a94856c119a31ea7c5c252650c0361c94578bbfe"
+    },
+    {
+      "schema": "public",
+      "table": "local_members",
+      "file": "local_members.tsv.gz",
+      "columns": [
+        "id",
+        "body_id",
+        "name_key",
+        "full_name",
+        "role",
+        "seat_kind",
+        "seat_number",
+        "seat_label",
+        "party",
+        "active",
+        "source_id",
+        "created_at",
+        "updated_at",
+        "selection"
+      ],
+      "rows": 128,
+      "sha256": "fbb9ac77069b37d0d47cd38c95c1af3e2759acc87b1a4f15b1f10f8b47413476"
+    },
+    {
+      "schema": "public",
+      "table": "local_outcomes",
+      "file": "local_outcomes.tsv.gz",
+      "columns": [
+        "item_id",
+        "status",
+        "label",
+        "vote_kind",
+        "yes",
+        "no",
+        "abstain",
+        "absent",
+        "decided_on",
+        "as_written",
+        "source_kind",
+        "source_id",
+        "created_at",
+        "updated_at"
+      ],
+      "rows": 2758,
+      "sha256": "d2cca6532c8f8fea5d6367a3665cfab57cb455914d128110d45777004b4f5ff1"
+    },
+    {
+      "schema": "public",
+      "table": "local_roll_call_votes",
+      "file": "local_roll_call_votes.tsv.gz",
+      "columns": [
+        "id",
+        "item_id",
+        "member_id",
+        "name",
+        "position",
+        "source_id",
+        "created_at"
+      ],
+      "rows": 8692,
+      "sha256": "2ed03eb6639f270f2155dd111e01fda557712385992b48472f6985e210799e4c"
+    },
+    {
+      "schema": "public",
+      "table": "local_source_documents",
+      "file": "local_source_documents.tsv.gz",
+      "columns": [
+        "id",
+        "url",
+        "kind",
+        "title",
+        "publisher",
+        "published_at",
+        "retrieved_at",
+        "sha256",
+        "content_type",
+        "text",
+        "text_method",
+        "created_at",
+        "updated_at",
+        "changed_at",
+        "file_created_at"
+      ],
+      "rows": 1020,
+      "sha256": "59ae52f796d996a43f2233bbe8844ca5fcfecc90c4c23be16e77bd8b765913d1"
+    },
+    {
+      "schema": "public",
+      "table": "local_zip_coverage",
+      "file": "local_zip_coverage.tsv.gz",
+      "columns": [
+        "zip",
+        "jurisdiction_id",
+        "share",
+        "created_at"
+      ],
+      "rows": 364,
+      "sha256": "21cfee7725d3357be895b9f5d93cfc87a4f239b17701a98fbaa0423f1c1d9e33"
+    },
+    {
+      "schema": "public",
+      "table": "legislators",
+      "file": "legislators.tsv.gz",
+      "columns": [
+        "id",
+        "arkleg_member_id",
+        "first_name",
+        "last_name",
+        "full_name",
+        "chamber",
+        "party",
+        "district",
+        "created_at",
+        "updated_at",
+        "sponsor_name",
+        "jurisdiction"
+      ],
+      "rows": 135,
+      "sha256": "c84a9696c939785b9c21d4c6beb45bc245bfc11ad2758704926559efd2cd7774"
+    },
+    {
+      "schema": "public",
+      "table": "legislator_votes",
+      "file": "legislator_votes.tsv.gz",
+      "columns": [
+        "vote_id",
+        "legislator_id",
+        "position",
+        "created_at"
+      ],
+      "rows": 8647,
+      "sha256": "ba5794aed126f5122cf04878e5a749e304e4604959cde030b177bd0152687343"
+    },
+    {
+      "schema": "public",
+      "table": "roll_call_votes",
+      "file": "roll_call_votes.tsv.gz",
+      "columns": [
+        "id",
+        "bill_id",
+        "chamber",
+        "arkleg_rcs",
+        "vote_date",
+        "motion",
+        "yeas",
+        "nays",
+        "present",
+        "non_voting",
+        "excused",
+        "source_url",
+        "created_at",
+        "updated_at"
+      ],
+      "rows": 141,
+      "sha256": "93c47cf1a363abee2ef1b5a2bf3b3482a3c570b789087077c434d780b6d869cb"
+    },
+    {
+      "schema": "public",
+      "table": "bills",
+      "file": "bills.tsv.gz",
+      "columns": [
+        "id",
+        "session_id",
+        "bill_id",
+        "chamber",
+        "bill_type",
+        "bill_number",
+        "title",
+        "subtitle",
+        "status",
+        "introduced_date",
+        "last_action_date",
+        "created_at",
+        "updated_at",
+        "disposition",
+        "current_committee_id",
+        "filed_by"
+      ],
+      "rows": 83,
+      "sha256": "dceb7c999aeb7c4c24e1c480e04e6fdf9b913a25b0ff062440359a00b75c76fe"
+    },
+    {
+      "schema": "public",
+      "table": "sessions",
+      "file": "sessions.tsv.gz",
+      "columns": [
+        "id",
+        "code",
+        "year",
+        "session_type",
+        "name",
+        "start_date",
+        "end_date",
+        "created_at",
+        "updated_at",
+        "jurisdiction"
+      ],
+      "rows": 2,
+      "sha256": "fb294d9b51669a1b1fdae080083e42e1fc2bbf91db8ca5e2dca22c00d57ebf2b"
+    }
+  ]
+}

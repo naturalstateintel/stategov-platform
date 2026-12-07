@@ -1,0 +1,356 @@
+{
+  "body_id": "6be213ff-3b2e-40bd-be08-86613762e71e",
+  "body_slug": "pulaski-quorum-court",
+  "body_name": "Pulaski County Quorum Court",
+  "roster_url": "https://www.pulaskicounty.net/quorum-court",
+  "roster_source_id": "3ab6e6dd-cdae-4bbb-8c1d-2c1ea2ae1502",
+  "fetched_at": "2026-10-27T13:31:22+00:00",
+  "rule": "Each photo is paired with a member only by the name printed next to it on the body's own roster page. A person checks every candidate and sets approved, reviewed_by and reviewed_at. Nothing is shown until then.",
+  "counts": {
+    "candidate": 15
+  },
+  "entries": [
+    {
+      "member_id": "aacb96da-3288-40a7-851d-6929c4f73fa2",
+      "member_name": "Rebekah L. Davis",
+      "seat": "District 1",
+      "photo_url": "https://www.pulaskicounty.net/assets/2954/davis_(1)-cropped.webp",
+      "printed_on_page": "Rebekah L. Davis District 1 davisjop1@gmail.com Phone: 501-772-3998 , Rebekah L. Davis represents the 1st District on the Pulaski County Quorum Court. Ms. Davis was first elected in 2023. Current Term",
+      "alt": "picture of Rebekah L. Davis",
+      "how": "same block",
+      "image": {
+        "content_type": "image/webp",
+        "bytes": 62842,
+        "sha256": "0cb5b2427bad1870f427b6098c90cfc37145b9f4227dbafc1511e859f4ced912"
+      },
+      "status": "candidate",
+      "note": null,
+      "approved": true,
+      "reviewed_by": "Records Reviewer",
+      "reviewed_at": "2026-10-27"
+    },
+    {
+      "member_id": "b2162012-49bc-4dfc-86cc-fb90be336e0d",
+      "member_name": "Natalie Capps",
+      "seat": "District 2",
+      "photo_url": "https://www.pulaskicounty.net/assets/2954/capps_(1)-cropped.webp",
+      "printed_on_page": "Natalie Capps District 2 nataliecappsjp@gmail.com Phone: 501-690-5764 , Natalie Capps represents the 2nd District on the Pulaski County Quorum Court. Ms. Capps was first elected in 2023. Current Term:",
+      "alt": "picture of Natalie Capps",
+      "how": "same block",
+      "image": {
+        "content_type": "image/webp",
+        "bytes": 74764,
+        "sha256": "b1090336742492700b9a0e1d499527e2462b9bb5e6600f6e88a494c9fba9601a"
+      },
+      "status": "candidate",
+      "note": null,
+      "approved": true,
+      "reviewed_by": "Records Reviewer",
+      "reviewed_at": "2026-10-27"
+    },
+    {
+      "member_id": "80e0511c-156a-48cb-8143-72f5fae988e6",
+      "member_name": "Kathy Lewison",
+      "seat": "District 3",
+      "photo_url": "https://www.pulaskicounty.net/assets/2954/kathy-cropped.jpg",
+      "printed_on_page": "Kathy Lewison District 3 kslewison@aol.com Phone: 501-944-5724 , Kathy Lewison represents the 3rd District on the Pulaski County Quorum Court. Ms. Lewison first served on the Quorum Court from 2003-20",
+      "alt": "picture of Kathy Lewison",
+      "how": "same block",
+      "image": {
+        "content_type": "image/jpeg",
+        "bytes": 11265,
+        "sha256": "5cf4140dff92d2baf2a7dd53ccc90392d3ce5f4a8e48587e6d85b9c24159ec31"
+      },
+      "status": "candidate",
+      "note": null,
+      "approved": true,
+      "reviewed_by": "Records Reviewer",
+      "reviewed_at": "2026-10-27"
+    },
+    {
+      "member_id": "3526f064-daee-4cbb-a987-0f4b745bc127",
+      "member_name": "Julie Blackwood",
+      "seat": "District 4",
+      "photo_url": "https://www.pulaskicounty.net/assets/2954/julie-cropped.jpg",
+      "printed_on_page": "Julie Blackwood District 4 jblackwoodjp@pulaskicounty.net Phone: 501-425-2321 , Julie Blackwood represents the 4th District on the Pulaski County Quorum Court. Ms. Blackwood began serving on the Quoru",
+      "alt": "picture of Julie Blackwood",
+      "how": "same block",
+      "image": {
+        "content_type": "image/jpeg",
+        "bytes": 9585,
+        "sha256": "96932831e00f44021b7dc784e51e9e886ff0c408f59b9e071b6c054a2d10634a"
+      },
+      "status": "candidate",
+      "note": null,
+      "approved": true,
+      "reviewed_by": "Records Reviewer",
+      "reviewed_at": "2026-10-27"
+    },
+    {
+      "member_id": "f2636e26-80f2-4926-b89c-790f96676286",
+      "member_name": "Steven Person",
+      "seat": "District 5",
+      "photo_url": "https://www.pulaskicounty.net/assets/2954/person-cropped.jpg",
+      "printed_on_page": "Steven Person District 5 spersonjp@gmail.com , Steven Person represents the 5th District on the Pulaski County Quorum Court. Mr. Person began serving on the Quorum Court in 2025. Current Term: January",
+      "alt": null,
+      "how": "same block",
+      "image": {
+        "content_type": "image/jpeg",
+        "bytes": 8058,
+        "sha256": "829972601f6764e6f40a7838813ca0b1204cbe8cc519d341c7342c5dcd9b4f7c"
+      },
+      "status": "candidate",
+      "note": null,
+      "approved": true,
+      "reviewed_by": "Records Reviewer",
+      "reviewed_at": "2026-10-27"
+    },
+    {
+      "member_id": "5efd125c-46b9-47dc-ace1-2abe1eeb62c4",
+      "member_name": "Donna Massey",
+      "seat": "District 6",
+      "photo_url": "https://www.pulaskicounty.net/assets/2954/massey_(1)-cropped.jpg",
+      "printed_on_page": "Donna Massey District 6 donnamassey64@gmail.com Phone: 501-231-6044 , Donna Massey represents the 6th District on the Pulaski County Quorum Court. Ms. Massey began serving on the Quorum Court in 1999.",
+      "alt": "picture of Donna Massey",
+      "how": "same block",
+      "image": {
+        "content_type": "image/jpeg",
+        "bytes": 9485,
+        "sha256": "8d8f5536b3552d2073b7bb393b1273b863ca46fdfd0076a44f32dc71934920a3"
+      },
+      "status": "candidate",
+      "note": null,
+      "approved": true,
+      "reviewed_by": "Records Reviewer",
+      "reviewed_at": "2026-10-27"
+    },
+    {
+      "member_id": "f8a5bd16-9492-4162-8dba-e8abdbf7c97b",
+      "member_name": "Dianne Curry",
+      "seat": "District 7",
+      "photo_url": "https://www.pulaskicounty.net/assets/2954/curry_(1)_(1)-cropped.jpg",
+      "printed_on_page": "Dianne Curry District 7 justicedcurry@outlook.com Phone: 501-297-4359 , Dianne Curry represents the 7th District on the Pulaski County Quorum Court. Ms. Curry was first elected in 2023. Current Term: ",
+      "alt": "picture of Dianne Curry",
+      "how": "same block",
+      "image": {
+        "content_type": "image/jpeg",
+        "bytes": 11764,
+        "sha256": "d36a0a9a5d6da82b0ffb60f81108ed917d25169eaf5916dded8edeea176a8d21"
+      },
+      "status": "candidate",
+      "note": null,
+      "approved": true,
+      "reviewed_by": "Records Reviewer",
+      "reviewed_at": "2026-10-27"
+    },
+    {
+      "member_id": "ed86b9c5-3ce9-4bb4-8e85-5302effd936f",
+      "member_name": "Curtis Keith",
+      "seat": "District 8",
+      "photo_url": "https://www.pulaskicounty.net/assets/2954/curtis_(1)-cropped.webp",
+      "printed_on_page": "Curtis Keith District 8 curtiskeith7817@yahoo.com Phone: 501-416-5385 , Curtis A. Keith represents the 8th District on the Pulaski County Quorum Court. Mr. Keith began serving on the Quorum Court in 2",
+      "alt": "picture of Curtis Keith",
+      "how": "same block",
+      "image": {
+        "content_type": "image/webp",
+        "bytes": 60392,
+        "sha256": "357c841193c11a1c8f313147a6d48547c785a738cce13395e2db7318c7993412"
+      },
+      "status": "candidate",
+      "note": null,
+      "approved": true,
+      "reviewed_by": "Records Reviewer",
+      "reviewed_at": "2026-10-27"
+    },
+    {
+      "member_id": "30b3d9e6-4d1b-48b3-8a6e-b49ba6bac6ef",
+      "member_name": "Tina Ward",
+      "seat": "District 9",
+      "photo_url": "https://www.pulaskicounty.net/assets/2954/ward_(1)-cropped.jpg",
+      "printed_on_page": "Tina Ward District 9 tinawardjustice9@gmail.com Phone: (501) 830-7540 , Tina Ward represents the 9th District on the Pulaski County Quorum Court. Mrs. Ward began serving on the Quorum Court in 2025. C",
+      "alt": null,
+      "how": "same block",
+      "image": {
+        "content_type": "image/jpeg",
+        "bytes": 9365,
+        "sha256": "02df4e3dfae74b02a9067606deefdee2de8ccbe1e1963bf3ea6c559097c883df"
+      },
+      "status": "candidate",
+      "note": null,
+      "approved": true,
+      "reviewed_by": "Records Reviewer",
+      "reviewed_at": "2026-10-27"
+    },
+    {
+      "member_id": "5ce7e6c9-e759-40a2-a2bd-64f97a4fff15",
+      "member_name": "Patricia Young-Baker",
+      "seat": "District 10",
+      "photo_url": "https://www.pulaskicounty.net/assets/2954/pyb_(1)-cropped.jpg",
+      "printed_on_page": "Patricia Young-Baker District 10 patriciaforarkansas@gmail.com , Patricia Young-Baker represents the 10th District on the Pulaski County Quorum Court. Mrs. Young-Baker began serving in 2025. Current T",
+      "alt": null,
+      "how": "same block",
+      "image": {
+        "content_type": "image/jpeg",
+        "bytes": 9429,
+        "sha256": "fe1034f851a3e42b587bb312143104dd9b05db88138beb6ddce6bacc0fea1604"
+      },
+      "status": "candidate",
+      "note": null,
+      "approved": true,
+      "reviewed_by": "Records Reviewer",
+      "reviewed_at": "2026-10-27"
+    },
+    {
+      "member_id": "bf21baba-34b9-4839-a15b-f55f8135044b",
+      "member_name": "Aaron Robinson",
+      "seat": "District 11",
+      "photo_url": "https://www.pulaskicounty.net/assets/2954/aaron_(1)-cropped.jpg",
+      "printed_on_page": "Aaron Robinson District 11 ancrob5@gmail.com Phone: 501-772-2476 , Aaron Robinson represents the 11th District on the Pulaski County Quorum Court. Mr. Robinson began serving on the Quorum Court in 201",
+      "alt": "picture of Aaron Robinson",
+      "how": "same block",
+      "image": {
+        "content_type": "image/jpeg",
+        "bytes": 7516,
+        "sha256": "8e8ad50ec08e4a01f934eb9ea39b0b9712aff40cbe2967a41d7440b9c19d485d"
+      },
+      "status": "candidate",
+      "note": null,
+      "approved": true,
+      "reviewed_by": "Records Reviewer",
+      "reviewed_at": "2026-10-27"
+    },
+    {
+      "member_id": "ac1c9268-9112-4edf-a668-3cdaed6aa1f2",
+      "member_name": "Luke McCoy",
+      "seat": "District 12",
+      "photo_url": "https://www.pulaskicounty.net/assets/2954/luke-cropped.webp",
+      "printed_on_page": "Luke McCoy District 12 lmccoyjp@pulaskicounty.net , Luke McCoy represents the 12th District on the Pulaski County Quorum Court. Mr. McCoy began serving on the Quorum Court in 2015. Current Term: Janua",
+      "alt": "picture of Luke McCoy",
+      "how": "same block",
+      "image": {
+        "content_type": "image/webp",
+        "bytes": 65610,
+        "sha256": "597fe9cf92ed01bfbab6766916fa54c7d961ceff172edce8b665905e6749532f"
+      },
+      "status": "candidate",
+      "note": null,
+      "approved": true,
+      "reviewed_by": "Records Reviewer",
+      "reviewed_at": "2026-10-27"
+    },
+    {
+      "member_id": "5b02dd60-abc5-428f-a608-e07024532cd1",
+      "member_name": "Douglas House",
+      "seat": "District 13",
+      "photo_url": "https://www.pulaskicounty.net/assets/2954/douglas_house.jpg",
+      "printed_on_page": "Douglas House District 13 colhouse2026@gmail.com Phone: (501) 340-8310 Douglas House represents the 13th District on the Pulaski County Quorum Court. Mr. House began serving on the Quorum Court in 202",
+      "alt": null,
+      "how": "same block",
+      "image": {
+        "content_type": "image/jpeg",
+        "bytes": 348538,
+        "sha256": "14d2420572684c8423b8a00ae8c83e326e49a0cc6d637cd8b20b5cb89faf7098"
+      },
+      "status": "candidate",
+      "note": null,
+      "approved": true,
+      "reviewed_by": "Records Reviewer",
+      "reviewed_at": "2026-10-27"
+    },
+    {
+      "member_id": "a5255d93-55ee-4755-ac91-14bf48cd8f3c",
+      "member_name": "Paul Elliott",
+      "seat": "District 14",
+      "photo_url": "https://www.pulaskicounty.net/assets/2954/pde-cropped.webp",
+      "printed_on_page": "Paul Elliott District 14 pdelliott@gmail.com Phone: 501-231-3023 , Paul Elliott represents the 14th District on the Pulaski County Quorum Court. Mr. Elliott began serving on the Quorum Court in 2011. ",
+      "alt": "picture of Paul Elliott",
+      "how": "same block",
+      "image": {
+        "content_type": "image/webp",
+        "bytes": 66062,
+        "sha256": "8265a8a7f2d49722b4450221e2c523ed13eb9976489bb4d1980b6efa15567bbb"
+      },
+      "status": "candidate",
+      "note": null,
+      "approved": true,
+      "reviewed_by": "Records Reviewer",
+      "reviewed_at": "2026-10-27"
+    },
+    {
+      "member_id": "a187f9cd-df75-4155-8c0a-a4f0fa84e772",
+      "member_name": "Staci Medlock",
+      "seat": "District 15",
+      "photo_url": "https://www.pulaskicounty.net/assets/2954/staci-cropped.jpg",
+      "printed_on_page": "Staci Medlock District 15 stacimedlock1@yahoo.com Phone: 501-944-8687 , Staci Medlock represents the 15th District on the Pulaski County Quorum Court. Ms. Medlock began serving on the Quorum Court in ",
+      "alt": "picture of Staci Medlock",
+      "how": "same block",
+      "image": {
+        "content_type": "image/jpeg",
+        "bytes": 10556,
+        "sha256": "abf995e450d3704a9bc1c7ed1dd2bf29564dfec4aa48a02426881465f1147d46"
+      },
+      "status": "candidate",
+      "note": null,
+      "approved": true,
+      "reviewed_by": "Records Reviewer",
+      "reviewed_at": "2026-10-27"
+    }
+  ],
+  "skipped": [
+    {
+      "photo_url": "https://prod.speakcdn.com/sitefiles/2954/images/icons/search.svg",
+      "reason": "no member's name printed next to it",
+      "printed": null
+    },
+    {
+      "photo_url": "https://prod.speakcdn.com/sitefiles/2954/images/icons/x.svg",
+      "reason": "no member's name printed next to it",
+      "printed": null
+    },
+    {
+      "photo_url": "https://www.pulaskicounty.net/assets/2954/live-stream-mobile.svg",
+      "reason": "no member's name printed next to it",
+      "printed": null
+    },
+    {
+      "photo_url": "https://prod.speakcdn.com/sitefiles/2954/images/icons/search.svg",
+      "reason": "no member's name printed next to it",
+      "printed": null
+    },
+    {
+      "photo_url": "https://prod.speakcdn.com/sitefiles/2954/images/icons/x.svg",
+      "reason": "no member's name printed next to it",
+      "printed": null
+    },
+    {
+      "photo_url": "https://www.pulaskicounty.net/assets/2954/pulaski-county-logo-color.svg",
+      "reason": "no member's name printed next to it",
+      "printed": null
+    },
+    {
+      "photo_url": "https://www.pulaskicounty.net/assets/2954/pcseal_-300x300.png",
+      "reason": "no member's name printed next to it",
+      "printed": null
+    },
+    {
+      "photo_url": "https://prod.speakcdn.com/sitefiles/2954/images/icons/x.svg",
+      "reason": "no member's name printed next to it",
+      "printed": null
+    },
+    {
+      "photo_url": "https://www.pulaskicounty.net/assets/2954/pcseal_-300x300.png",
+      "reason": "no member's name printed next to it",
+      "printed": null
+    },
+    {
+      "photo_url": "https://www.pulaskicounty.net/assets/2954/image001.png",
+      "reason": "no member's name printed next to it",
+      "printed": null
+    },
+    {
+      "photo_url": "https://www.pulaskicounty.net/assets/2954/pulaski-county-seal.png",
+      "reason": "no member's name printed next to it",
+      "printed": null
+    }
+  ]
+}

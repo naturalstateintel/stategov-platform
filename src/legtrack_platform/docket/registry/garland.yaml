@@ -1,0 +1,635 @@
+# Garland County: the registry for The Square.
+# Schema: src/legtrack_platform/docket/registry/schema.py
+# Guide:  docs/docket-registry-yaml.md
+#
+# Moved from the hand-coded registry.py on 2026-10-26 (statewide WS2). Every
+# value that file had is copied as it was; legacy_order pins its order. New
+# fields: kind and census_class (Census TIGER 2026), tier, records_mode and
+# coverage_state (plan 1.2, 2.2, 3.4), cadence (the schedule as the body's
+# own page states it), custodian (records-fed bodies), and sources (the URLs
+# and ids the collectors read today; enabled: false until the WS4 scheduler).
+
+schema_version: 1
+scope: county
+county:
+  name: Garland County
+  fips: '05051'
+legacy_order: 2
+places:
+- zip: '71901'
+  name: Hot Springs
+  enabled: true
+- zip: '71913'
+  name: Hot Springs
+  enabled: true
+jurisdictions:
+- slug: city-of-hot-springs
+  level: city
+  kind: city
+  name: City of Hot Springs
+  geoid: '0533400'
+  boundary_layer: city
+  census_class: C1
+  census_class_source: Census TIGER/Line 2026 place file (tl_2026_05_place), CLASSFP
+  enabled: true
+- slug: garland-county
+  level: county
+  kind: county
+  name: Garland County
+  geoid: '05051'
+  boundary_layer: county
+  census_class: H1
+  census_class_source: Census TIGER/Line 2026 county file (tl_2026_us_county), CLASSFP
+  enabled: true
+- slug: hot-springs-school-district
+  level: schools
+  kind: school_district
+  name: Hot Springs School District
+  geoid: '0507890'
+  boundary_layer: school_district
+  spine_id: 'e5da4ec9-c3e5-5b1b-9063-7938520046b9'
+  enabled: true
+- slug: lakeside-school-district
+  level: schools
+  kind: school_district
+  name: Lakeside School District
+  geoid: '0508670'
+  boundary_layer: school_district
+  spine_id: '76cbf7bb-e3cc-5704-a2fb-cc26d7bdbd8d'
+  enabled: true
+- slug: lake-hamilton-school-district
+  level: schools
+  kind: school_district
+  name: Lake Hamilton School District
+  geoid: '0508610'
+  boundary_layer: school_district
+  spine_id: 'dbee83b6-a09d-5a2d-95dc-a81ed100c2c7'
+  enabled: true
+# The geography spine places Fountain Lake in Saline County (05125); the district's
+# live board has always been listed here in Garland, so it stays here.
+- slug: fountain-lake-school-district
+  level: schools
+  kind: school_district
+  name: Fountain Lake School District
+  geoid: '0506420'
+  boundary_layer: school_district
+  spine_id: 'c992947f-2fb9-53f5-9196-6f9b9020874b'
+  enabled: true
+- slug: cutter-morning-star-school-district
+  level: schools
+  kind: school_district
+  name: Cutter-Morning Star School District
+  geoid: '0504860'
+  boundary_layer: school_district
+  spine_id: '975279e8-3f10-54ed-bfa8-392d65bbdaeb'
+  enabled: true
+- slug: jessieville-school-district
+  level: schools
+  kind: school_district
+  name: Jessieville School District
+  geoid: '0507920'
+  boundary_layer: school_district
+  spine_id: 'c8fd62c5-67ae-5da5-bc18-a7106ecb7c35'
+  enabled: true
+- slug: mountain-pine-school-district
+  level: schools
+  kind: school_district
+  name: Mountain Pine School District
+  geoid: '0510170'
+  boundary_layer: school_district
+  spine_id: '1f39af15-e202-58dd-b0ac-c951f41fd511'
+  enabled: true
+# --- Added 2026-10-26 by statewide WS8a (big-eight stubs). Disabled; nothing
+# --- below is served. Evidence rules are as in benton.yaml's header.
+# Already registered, so not repeated: Garland County (05051, in garland.yaml); City of Hot
+# Springs (0533400, in garland.yaml); Hot Springs School District (0507890, in garland.yaml);
+# Lake Hamilton School District (0508610, in garland.yaml); Lakeside School District (0508670,
+# in garland.yaml); Jessieville School District (0507920, in garland.yaml); Mountain Pine School
+# District (0510170, in garland.yaml); Cutter-Morning Star School District (0504860, in
+# garland.yaml).
+- slug: city-of-diamondhead
+  level: city
+  kind: city
+  name: City of Diamondhead
+  geoid: '0518880'
+  boundary_layer: city
+  census_class: C1
+  census_class_source: Census TIGER/Line 2026 place file (tl_2026_05_place), CLASSFP
+  enabled: false
+- slug: city-of-mountain-pine
+  level: city
+  kind: city
+  name: City of Mountain Pine
+  geoid: '0547450'
+  boundary_layer: city
+  census_class: C1
+  census_class_source: Census TIGER/Line 2026 place file (tl_2026_05_place), CLASSFP
+  enabled: false
+- slug: city-of-fountain-lake
+  level: city
+  kind: city
+  name: City of Fountain Lake
+  geoid: '0524700'
+  boundary_layer: city
+  census_class: C1
+  census_class_source: Census TIGER/Line 2026 place file (tl_2026_05_place), CLASSFP
+  enabled: false
+- slug: town-of-lonsdale
+  level: city
+  kind: town
+  name: Town of Lonsdale
+  geoid: '0541450'
+  boundary_layer: city
+  census_class: C1
+  census_class_source: Census TIGER/Line 2026 place file (tl_2026_05_place), CLASSFP
+  enabled: false
+bodies:
+- slug: hot-springs-board
+  legacy_order: 6
+  jurisdiction: city-of-hot-springs
+  level: city
+  kind: city_council
+  name: Hot Springs Board of Directors
+  short_name: Board of Directors
+  website_url: https://www.hotspringsar.gov/223/Board-of-Directors
+  video_channel_url: https://www.youtube.com/channel/UCvSlS0dSXw_50XhzT9E_kMA
+  seat_layer: city_ward
+  seat_key: Hot Springs
+  enabled: true
+  tier: A
+  records_mode: online
+  coverage_state: live
+  coverage:
+    agendas: true
+    minutes: true
+    named_votes: true
+    video: true
+    note: >-
+      Agendas and draft minutes come from the board packet the city posts before each meeting,
+      so a meeting's outcomes appear when the next packet is posted. 2025 outcomes come from
+      the scanned approved minutes.
+    votes_note: >-
+      Minutes list each director's vote on items decided by roll call. Consent agenda items
+      pass together by voice vote and are shown as counts.
+  cadence: null
+  custodian: null
+  sources:
+  - key: agendacenter
+    roles: [agenda, minutes, packet]
+    platform: civicplus
+    adapter: agendacenter
+    url: https://www.hotspringsar.gov/AgendaCenter
+    config:
+      category_id: 1
+    collector: hot-springs-board
+    enabled: false
+  - key: roster
+    roles: [roster]
+    platform: civicplus
+    adapter: null
+    url: https://www.hotspringsar.gov/223/Board-of-Directors
+    collector: hot-springs-board
+    enabled: false
+  - key: youtube
+    roles: [video]
+    platform: youtube
+    adapter: youtube
+    url: https://www.youtube.com/channel/UCvSlS0dSXw_50XhzT9E_kMA
+    collector: null
+    enabled: false
+- slug: hot-springs-planning-commission
+  legacy_order: 7
+  jurisdiction: city-of-hot-springs
+  level: city
+  kind: planning_commission
+  name: Hot Springs Planning Commission
+  short_name: Planning Commission
+  website_url: https://www.hotspringsar.gov/AgendaCenter
+  video_channel_url: null
+  seat_layer: null
+  seat_key: null
+  appointed:
+    how: Appointed by the Board of Directors
+    source_url: https://www.hotspringsar.gov/AgendaCenter/ViewFile/Agenda/_10062026-1308
+  enabled: true
+  tier: A
+  records_mode: online
+  coverage_state: live
+  coverage:
+    agendas: true
+    minutes: true
+    named_votes: true
+    video: false
+    note: >-
+      Minutes, and agendas since 2026, are scanned and read with OCR, so a name can carry
+      a reading error. Commissioners are not listed as members yet.
+    votes_note: Minutes list each commissioner's vote on each case.
+  cadence: null
+  custodian: null
+  sources:
+  - key: agendacenter
+    roles: [agenda, minutes]
+    platform: civicplus
+    adapter: agendacenter
+    url: https://www.hotspringsar.gov/AgendaCenter
+    config:
+      category_id: 2
+    collector: hot-springs-pc
+    enabled: false
+- slug: garland-quorum-court
+  legacy_order: 8
+  jurisdiction: garland-county
+  level: county
+  kind: quorum_court
+  name: Garland County Quorum Court
+  short_name: Quorum Court
+  website_url: https://www.garlandcounty.org/AgendaCenter
+  video_channel_url: null
+  seat_layer: jp_district
+  seat_key: Garland
+  enabled: true
+  tier: A
+  records_mode: online
+  coverage_state: live
+  coverage:
+    agendas: true
+    minutes: true
+    named_votes: true
+    video: false
+    note: >-
+      Agendas and draft minutes come from the packet the county posts before each meeting,
+      so a meeting's outcomes appear when the next packet is posted.
+    votes_note: >-
+      Minutes list each justice's vote on resolutions and ordinances decided by roll call.
+      Items passed by voice vote are shown without names.
+  cadence: null
+  custodian: null
+  sources:
+  - key: agendacenter
+    roles: [agenda, minutes, packet]
+    platform: civicplus
+    adapter: agendacenter
+    url: https://www.garlandcounty.org/AgendaCenter
+    config:
+      category_id: 2
+    collector: garland-qc
+    enabled: false
+  - key: roster
+    roles: [roster]
+    platform: civicplus
+    adapter: null
+    url: https://www.garlandcounty.org/m/directory/department?did=37
+    collector: garland-qc
+    enabled: false
+- slug: hssd-school-board
+  legacy_order: 9
+  jurisdiction: hot-springs-school-district
+  level: schools
+  kind: school_board
+  name: Hot Springs School District Board of Education
+  short_name: Hot Springs School Board
+  website_url: https://hssd.community.diligentoneplatform.com
+  video_channel_url: null
+  seat_layer: null
+  seat_key: null
+  enabled: true
+  tier: A
+  records_mode: online
+  coverage_state: live
+  coverage:
+    agendas: true
+    minutes: true
+    named_votes: true
+    video: false
+    note: >-
+      Agendas and minutes come from the district's Diligent Community portal, from 2025 on.
+      Minutes are posted after the board approves them at the next regular meeting. Work sessions
+      and special called meetings post an agenda but no minutes, so they show no outcomes.
+      The board list is taken from the latest minutes, because the portal's member page is
+      out of date.
+    votes_note: >-
+      The minutes name who moved and seconded each motion and list each member's vote (Aye
+      or absent). A member who recused is counted as abstaining.
+  cadence: null
+  custodian: null
+  sources:
+  - key: diligent
+    roles: [agenda, minutes, votes, roster]
+    platform: diligent
+    adapter: diligent
+    url: https://hssd.community.diligentoneplatform.com
+    collector: hssd
+    enabled: false
+- slug: lake-hamilton-school-board
+  legacy_order: 17
+  jurisdiction: lake-hamilton-school-district
+  level: schools
+  kind: school_board
+  name: Lake Hamilton School District Board of Education
+  short_name: Lake Hamilton School Board
+  website_url: >-
+    https://lakehamiltonschooldistrictar.sites.thrillshare.com/page/school-board
+  video_channel_url: null
+  seat_layer: null
+  seat_key: null
+  enabled: true
+  tier: A
+  records_mode: online
+  coverage_state: live
+  coverage:
+    agendas: true
+    minutes: true
+    named_votes: false
+    video: false
+    note: >-
+      Minutes come from the district's website, from 2025 on; the 2026 minutes are scans,
+      read with text recognition. The district keeps only the next meeting's agenda online,
+      so earlier meetings come from their minutes alone. The district's website has no board
+      roster.
+    votes_note: >-
+      The minutes give vote counts ("motion passed 5-0"), not each member's vote.
+  cadence: null
+  custodian: null
+  sources:
+  - key: thrillshare
+    roles: [agenda, minutes]
+    platform: apptegy
+    adapter: thrillshare
+    url: >-
+      https://lakehamiltonschooldistrictar.sites.thrillshare.com/page/school-board
+    config:
+      api: https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s
+      section: 84565
+      agenda_folders: [23691863]
+      minutes_folders: [23691742]
+      skip: personnel action
+    collector: lakehamilton
+    enabled: false
+# Fill pass 2026-10-28 (polite reads from docket-ingester; ~/square-survey/ws7/fill_out on
+# Office): the board page links a Google Drive folder Board Minutes and a Google Doc "Scheduled
+# Meeting & Agenda". No adapter reads Drive, so this page lists nothing yet.
+- slug: lakeside-school-board
+  legacy_order: 20
+  jurisdiction: lakeside-school-district
+  level: schools
+  kind: school_board
+  name: Lakeside School District Board of Education
+  short_name: Lakeside School Board
+  website_url: null
+  video_channel_url: null
+  seat_layer: null
+  seat_key: null
+  enabled: true
+  tier: A
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources:
+  - key: board_page
+    roles: [agenda, minutes]
+    platform: smartsites
+    adapter: smartsites
+    url: https://lakesidesd.org/89333_2
+    collector: null
+    enabled: false
+# Fill pass 2026-10-28 (polite reads from docket-ingester; ~/square-survey/ws7/fill_out on
+# Office): still unknown: the board pages read list no agenda or minutes files
+# (https://www.flcobras.com/200914_2).
+- slug: fountain-lake-school-board
+  legacy_order: 21
+  jurisdiction: fountain-lake-school-district
+  level: schools
+  kind: school_board
+  name: Fountain Lake School District Board of Education
+  short_name: Fountain Lake School Board
+  website_url: null
+  video_channel_url: null
+  seat_layer: null
+  seat_key: null
+  enabled: true
+  tier: A
+  records_mode: null
+  coverage_state: unknown
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources: []
+- slug: cutter-morning-star-school-board
+  legacy_order: 22
+  jurisdiction: cutter-morning-star-school-district
+  level: schools
+  kind: school_board
+  name: Cutter-Morning Star School District Board of Education
+  short_name: Cutter-Morning Star School Board
+  website_url: null
+  video_channel_url: null
+  seat_layer: null
+  seat_key: null
+  enabled: true
+  tier: A
+  records_mode: null
+  coverage_state: unknown
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources: []
+# Fill pass 2026-10-28 (polite reads from docket-ingester; ~/square-survey/ws7/fill_out on
+# Office): the board page links Google Drive folders School Board Agendas and School Board
+# Minutes. No adapter reads Drive, so this page lists nothing yet.
+- slug: jessieville-school-board
+  legacy_order: 23
+  jurisdiction: jessieville-school-district
+  level: schools
+  kind: school_board
+  name: Jessieville School District Board of Education
+  short_name: Jessieville School Board
+  website_url: null
+  video_channel_url: null
+  seat_layer: null
+  seat_key: null
+  enabled: true
+  tier: A
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources:
+  - key: board_page
+    roles: [agenda, minutes]
+    platform: smartsites
+    adapter: smartsites
+    url: https://jsdlions.net/216781_2
+    collector: null
+    enabled: false
+# Fill pass 2026-10-28 (polite reads from docket-ingester; ~/square-survey/ws7/fill_out on
+# Office): still unknown: the board link (https://www.mpsdrd.com/67800_3) redirects to a Google
+# Doc that needs a sign-in (HTTP 401); the other board pages list no files.
+- slug: mountain-pine-school-board
+  legacy_order: 24
+  jurisdiction: mountain-pine-school-district
+  level: schools
+  kind: school_board
+  name: Mountain Pine School District Board of Education
+  short_name: Mountain Pine School Board
+  website_url: null
+  video_channel_url: null
+  seat_layer: null
+  seat_key: null
+  enabled: true
+  tier: A
+  records_mode: null
+  coverage_state: unknown
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources: []
+# --- Added 2026-10-26 by statewide WS8a (big-eight stubs). Disabled; nothing
+# --- below is served. Evidence rules are as in benton.yaml's header.
+# Already registered, so not repeated: Garland County (05051, in garland.yaml); City of Hot
+# Springs (0533400, in garland.yaml); Hot Springs School District (0507890, in garland.yaml);
+# Lake Hamilton School District (0508610, in garland.yaml); Lakeside School District (0508670,
+# in garland.yaml); Jessieville School District (0507920, in garland.yaml); Mountain Pine School
+# District (0510170, in garland.yaml); Cutter-Morning Star School District (0504860, in
+# garland.yaml).
+# Evidence: lane 03 survey (~/square-survey/cities_out_class.json on Office): Wix meetings page
+# with 26 PDFs. The survey filed this row under Hot Springs by mistake; the domain is
+# Diamondhead's.
+- slug: diamondhead-city-council
+  jurisdiction: city-of-diamondhead
+  level: city
+  kind: city_council
+  name: Diamondhead City Council
+  short_name: City Council
+  website_url: https://www.cityofdiamondheadar.gov/meetings
+  video_channel_url: null
+  enabled: false
+  tier: B
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources:
+  - key: site
+    roles: [agenda, minutes]
+    platform: wix
+    adapter: pdf_list
+    url: https://www.cityofdiamondheadar.gov/meetings
+    collector: null
+    enabled: false
+# Evidence: lane 03 (03-agenda-platforms.md): site did not resolve (DNS) for the survey.
+- slug: mountain-pine-city-council
+  jurisdiction: city-of-mountain-pine
+  level: city
+  kind: city_council
+  name: Mountain Pine City Council
+  short_name: City Council
+  website_url: null
+  video_channel_url: null
+  seat_layer: city_ward
+  seat_key: Mountain Pine
+  enabled: false
+  tier: B
+  records_mode: null
+  coverage_state: unknown
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  # The Arkansas Municipal League 2026 directory lists a recorder/treasurer for this government
+  # (lane 05; ~/research/square-statewide-05/aml/aml_cities.csv on Office). Contact details stay
+  # out of the repo.
+  custodian:
+    office: Mountain Pine Recorder/Treasurer
+    request_tier: C
+  sources: []
+# Evidence: lane 03 (03-agenda-platforms.md): no records page found.
+- slug: fountain-lake-city-council
+  jurisdiction: city-of-fountain-lake
+  level: city
+  kind: city_council
+  name: Fountain Lake City Council
+  short_name: City Council
+  website_url: null
+  video_channel_url: null
+  enabled: false
+  tier: B
+  records_mode: null
+  coverage_state: unknown
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  # The Arkansas Municipal League 2026 directory lists a recorder/treasurer for this government
+  # (lane 05; ~/research/square-statewide-05/aml/aml_cities.csv on Office). Contact details stay
+  # out of the repo.
+  custodian:
+    office: Fountain Lake Recorder/Treasurer
+    request_tier: C
+  sources: []
+# Evidence: lane 03 (03-agenda-platforms.md): no records page found.
+- slug: lonsdale-town-council
+  jurisdiction: town-of-lonsdale
+  level: city
+  kind: city_council
+  name: Lonsdale Town Council
+  short_name: Town Council
+  website_url: null
+  video_channel_url: null
+  enabled: false
+  tier: B
+  records_mode: null
+  coverage_state: unknown
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  # The Arkansas Municipal League 2026 directory lists a recorder/treasurer for this government
+  # (lane 05; ~/research/square-statewide-05/aml/aml_cities.csv on Office). Contact details stay
+  # out of the repo.
+  custodian:
+    office: Lonsdale Recorder/Treasurer
+    request_tier: C
+  sources: []

@@ -1,0 +1,62 @@
+{
+ "https://www.mountidaschools.com/school-board-information": {
+  "file": "mountidaschools_com_school_board_information.html.gz",
+  "fetched": "2026-10-27",
+  "via": "docket-ingester polite client"
+ },
+ "https://cfsd.k12.ar.us/board-meeting-agendas": {
+  "file": "cfsd_k12_ar_us_board_meeting_agendas.html.gz",
+  "fetched": "2026-10-27",
+  "via": "docket-ingester polite client"
+ },
+ "https://www.mustang.grsc.k12.ar.us/board-meeting-minutes": {
+  "file": "mustang_grsc_k12_ar_us_board_meeting_minutes.html.gz",
+  "fetched": "2026-10-27",
+  "via": "docket-ingester polite client"
+ },
+ "https://www.foukepanthers.org/56002_1": {
+  "file": "foukepanthers_org_56002_1.html.gz",
+  "fetched": "2026-10-27",
+  "via": "docket-ingester polite client"
+ },
+ "https://www.mansfieldtigers.org/board-minutes-of-regular-special-bo": {
+  "file": "mansfieldtigers_org_board_minutes_of_regular_special_bo.html.gz",
+  "fetched": "2026-10-27",
+  "via": "docket-ingester polite client"
+ },
+ "https://www.bismarcklions.net/222305_2": {
+  "file": "bismarcklions_net_222305_2.html.gz",
+  "fetched": "2026-10-27",
+  "via": "docket-ingester polite client"
+ },
+ "https://www.bismarcklions.net/school-board-meetings": {
+  "file": "bismarcklions_net_school_board_meetings.html.gz",
+  "fetched": "2026-10-27",
+  "via": "docket-ingester polite client"
+ },
+ "https://magnetcove.k12.ar.us/140436_2": {
+  "file": "magnetcove_k12_ar_us_140436_2.html.gz",
+  "fetched": "2026-10-27",
+  "via": "docket-ingester polite client"
+ },
+ "https://www.mansfieldtigers.org/board-agenda": {
+  "file": "mansfieldtigers_org_board_agenda.html.gz",
+  "fetched": "2026-10-27",
+  "via": "docket-ingester polite client"
+ },
+ "https://magnetcove.k12.ar.us/140437_2": {
+  "file": "magnetcove_k12_ar_us_140437_2.html.gz",
+  "fetched": "2026-10-27",
+  "via": "docket-ingester polite client"
+ },
+ "https://www.alpenaschools.k12.ar.us/regular-and-special-board-meeting-m": {
+  "file": "alpenaschools_k12_ar_us_regular_and_special_board_meeting_m.html.gz",
+  "fetched": "2026-10-27",
+  "via": "docket-ingester polite client"
+ },
+ "https://www.grbeavers.org/79348_2": {
+  "file": "grbeavers_org_79348_2.html.gz",
+  "fetched": "2026-10-27",
+  "via": "docket-ingester polite client"
+ }
+}

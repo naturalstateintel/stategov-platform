@@ -1,0 +1,386 @@
+"""Deleting an account deletes that account's follows (D22, 2026-10-26).
+
+Two routes in, one purge:
+
+- Clerk's `user.deleted` webhook (api/clerk_webhooks.py), the fast path.
+- A daily sweep from the ingester that asks Clerk about every account the
+  core holds and purges the ones Clerk no longer has. It catches a webhook
+  that never arrived, or an endpoint nobody configured yet.
+
+A purge removes the person's own follows, settings, alert history and
+personal workspace (`user:<id>`), their own alert levels on any organization's
+lists, takes
+them off every firm and legacy notify list, and deletes their `users` row,
+which cascades their tracked bills, tracked committees, alert subscriptions
+and alert history. A firm's follows and workspace (`org:<id>`: positions,
+notes, reports, branding, feedback requests and answers, experts, alert
+routing) belong to the firm and stay when one member leaves, including that
+member's personal notes; `organization.deleted` purges all of it.
+
+The person's alert channels (PERSON_TABLES: push devices, the SMS number
+with its consent record, and their Hot Bills pins in every workspace) are deleted by name before the `users` row, not left
+to the cascade, so the purge says what it removes.
+"""
+
+from __future__ import annotations
+
+import logging
+import time
+
+import httpx
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from .config import get_settings
+
+logger = logging.getLogger(__name__)
+
+SWEEP_INTERVAL_S = 24 * 3600
+# A sweep that finds more deleted accounts than this refuses to purge any.
+# Mass 404s mean the key points at a different Clerk instance (dev vs prod),
+# not that half the users left on the same day.
+SWEEP_MAX_PURGES = 5
+SWEEP_MAX_FRACTION = 0.2
+
+_last_sweep: float | None = None
+
+
+# A person's own alert channels and Hot Bills pins, keyed by users.id: deleted with the account,
+# exported with their personal workspace (org_export.PERSONAL_EXPORTED).
+PERSON_TABLES = ("notification_devices", "user_sms_channels", "user_hot_bills")
+
+
+# Everything an organization (or a personal workspace) saves in StateGov,
+# keyed by tenant_key (migration 20261113_org_workspace, api/org_workspace.py).
+WORKSPACE_TABLES = (
+    "org_bill_records",
+    "org_bill_notes",
+    "org_saved_reports",
+    "org_branding",
+    "org_feedback_requests",
+    "org_experts",
+    "org_feedback_positions",
+    "org_alert_routing",
+    "org_alert_levels",
+    "org_profiles",
+    "org_moves",
+    # Each reader's evening digest setting (org_mail).
+    "org_digest_prefs",
+)
+
+
+# Every table that holds rows an owner saved, and how a row names its owner, in
+# delete order. `:tk` is the owner key (`org:<id>` or `user:<id>`); `:org` is
+# the bare Clerk organization id, NULL for a personal workspace. Rows in other
+# tables that hang off these go with them by ON DELETE CASCADE:
+# org_report_revisions (org_reports), review_recipients and review_comments
+# (review_requests), alert_email_receipts and alert_email_cancellations
+# (alert_events), org_modules (tenants). Alert digests are cleared separately
+# (_purge_batches).
+#
+# tests/test_org_deletion.py checks this list against the live schema, so a new
+# table keyed by an organization fails the suite until it is added here (or
+# named in OWNER_TABLES_EXEMPT with the reason).
+OWNER_TABLES: tuple[tuple[str, str], ...] = (
+    # The unified alert ledger goes before alert_events (it would otherwise go
+    # by cascade, uncounted), then the workspace alert policy and the members'
+    # policy rows for that workspace.
+    ("notification_deliveries", "tenant_key = :tk"),
+    ("alert_events", "tenant_key = :tk"),
+    ("org_alert_policies", "tenant_key = :tk"),
+    ("user_alert_policies", "tenant_key = :tk"),
+    # Each member's Hot Bills pins in the workspace (api/hot_bills.py).
+    ("user_hot_bills", "tenant_key = :tk"),
+    ("tenant_watch_subscriptions", "tenant_key = :tk"),
+    ("org_public_trackers", "tenant_key = :tk"),
+    ("tenant_watch_groups", "tenant_key = :tk"),
+    ("tenant_watch_group_alerts", "tenant_key = :tk"),
+    ("tenant_watch_settings", "tenant_key = :tk"),
+    # Constant Contact drafts name a shared report, so they go first; then the
+    # shared client reports, the Word template, the Constant Contact connection and
+    # the email layout.
+    ("org_constant_contact_drafts", "tenant_key = :tk"),
+    ("org_reports", "tenant_key = :tk"),
+    ("org_report_templates", "tenant_key = :tk"),
+    ("org_constant_contact", "tenant_key = :tk"),
+    ("org_email_layouts", "tenant_key = :tk"),
+    ("org_ai_settings", "tenant_key = :tk"),
+    # The onboarding record and the log of onboarding emails sent to it.
+    ("onboarding_orgs", "tenant_key = :tk"),
+    ("clip_views", "tenant_key = :tk"),
+    ("onboarding_sends", "tenant_key = :tk"),
+    *((t, "tenant_key = :tk") for t in WORKSPACE_TABLES),
+    # Feedback requests sent from the workspace, their reviewers and answers.
+    ("review_requests", "sender_tenant_key = :tk"),
+    # Every message StateGov sent, or meant to send, for the owner.
+    ("org_mail_sends", "owner_key = :tk OR org_id = :org"),
+    ("org_review_routing_rules", "tenant_key = :tk"),
+    # The review desk, keyed by the bare organization id.
+    ("org_review_annotations", "org_id = :org"),
+    ("org_review_entries", "org_id = :org"),
+    ("org_review_bills", "org_id = :org"),
+    ("org_review_desks", "org_id = :org"),
+    # The legacy tenant row (its org_modules cascade; users.tenant_id is set NULL).
+    ("tenants", "clerk_org_id = :org"),
+)
+
+# Tables with an owner-looking column that a purge deliberately leaves alone.
+OWNER_TABLES_EXEMPT: dict[str, str] = {
+    "email_subscribers": "keyed `sub:<id>`, a public email signup, never an organization",
+    "users": "a person's account; it goes with the person (purge_clerk_user)",
+    "org_audit_events": "the audit log, purged on its own retention schedule (org_audit.py)",
+    "org_restricted_users": "StateGov's firewall entries (auth.drop_restricted_org), not the organization's data; never exported",
+    "self_serve_onboarding_enrollments": "a person's onboarding email sequence, deleted by purge_clerk_org and purge_clerk_user (_purge_self_serve_onboarding)",
+}
+
+
+async def _purge_self_serve_onboarding(db: AsyncSession, column: str, value: str) -> dict[str, int]:
+    """Self-serve onboarding enrollments and their outbox rows (D22), by
+    `clerk_user_id` or `org_id`. Only non-zero counts are returned."""
+    assert column in ("clerk_user_id", "org_id")
+    p = {"v": value}
+    sends = (
+        await db.execute(
+            text(
+                "DELETE FROM self_serve_onboarding_sends WHERE enrollment_id IN "
+                f"(SELECT id FROM self_serve_onboarding_enrollments WHERE {column} = :v)"
+                + (" OR clerk_user_id = :v" if column == "clerk_user_id" else "")
+            ),
+            p,
+        )
+    ).rowcount or 0
+    enrollments = (
+        await db.execute(
+            text(f"DELETE FROM self_serve_onboarding_enrollments WHERE {column} = :v"), p
+        )
+    ).rowcount or 0
+    out = {"self_serve_onboarding_sends": sends, "self_serve_onboarding_enrollments": enrollments}
+    return {k: v for k, v in out.items() if v}
+
+
+def _params(owner: str) -> dict[str, str | None]:
+    return {"tk": owner, "org": owner[4:] if owner.startswith("org:") else None}
+
+
+# Alert digests (alert_email_batches: recipient, subject and full email body)
+# name their alerts only through alert_email_receipts, so they have no owner
+# column. These are the digests that carried any of the owner's alerts.
+_OWNER_BATCHES = (
+    "SELECT DISTINCT r.batch_id FROM alert_email_receipts r "
+    "JOIN alert_events e ON e.id = r.event_id WHERE e.tenant_key = :tk"
+)
+
+
+async def owner_footprint(db: AsyncSession, owner: str) -> dict[str, int]:
+    """How many rows each owner table holds for the owner. Reads only."""
+    p = _params(owner)
+    out = {
+        table: int((await db.execute(text(f"SELECT count(*) FROM {table} WHERE {where}"), p)).scalar_one())
+        for table, where in OWNER_TABLES
+    }
+    out["alert_email_batches"] = int(
+        (await db.execute(text(f"SELECT count(*) FROM ({_OWNER_BATCHES}) b"), p)).scalar_one()
+    )
+    return out
+
+
+async def _purge_owner(db: AsyncSession, owner: str) -> dict[str, int]:
+    """Every row the owner holds, table by table: rows deleted per table."""
+    p = _params(owner)
+    batches = list((await db.execute(text(_OWNER_BATCHES), p)).scalars())
+    out = {
+        table: (await db.execute(text(f"DELETE FROM {table} WHERE {where}"), p)).rowcount or 0
+        for table, where in OWNER_TABLES
+    }
+    out["alert_email_batches"] = await _purge_batches(db, batches)
+    return out
+
+
+async def _purge_batches(db: AsyncSession, ids: list) -> int:
+    """Clear the owner's alert digests, after their alert_events (and so their
+    receipts) are gone. A digest that carried only the owner's alerts is
+    deleted. One that also carried another workspace's alerts is shared: if it
+    was sent, its stored copy is blanked and its receipts stay (they stop a
+    resend); if not, it is dropped with its receipts, and the notifier renders
+    the other alerts again without the owner's."""
+    if not ids:
+        return 0
+    p = {"ids": ids}
+    await db.execute(
+        text(
+            "DELETE FROM alert_email_receipts WHERE batch_id IN "
+            "(SELECT id FROM alert_email_batches WHERE id = ANY(:ids) AND sent_at IS NULL)"
+        ),
+        p,
+    )
+    await db.execute(
+        text(
+            "UPDATE alert_email_batches SET subject = '', html_body = '', text_body = '' "
+            "WHERE id = ANY(:ids) AND sent_at IS NOT NULL"
+        ),
+        p,
+    )
+    await db.execute(
+        text(
+            "DELETE FROM alert_email_batches b WHERE b.id = ANY(:ids) "
+            "AND NOT EXISTS (SELECT 1 FROM alert_email_receipts r WHERE r.batch_id = b.id)"
+        ),
+        p,
+    )
+    return len(ids)
+
+
+async def purge_clerk_user(db: AsyncSession, clerk_user_id: str) -> dict[str, int]:
+    """Remove everything follow-shaped the core holds for one Clerk user."""
+    follows = (await _purge_owner(db, f"user:{clerk_user_id}"))["tenant_watch_subscriptions"]
+    await db.execute(text("DELETE FROM clip_views WHERE clerk_user_id = :uid"), {"uid": clerk_user_id})
+    # Their own alert level on each organization's lists is theirs, and goes with them.
+    await db.execute(
+        text("DELETE FROM org_alert_levels WHERE person_key = :pk"), {"pk": f"u:{clerk_user_id}"}
+    )
+    # So is their evening digest setting in every workspace.
+    await db.execute(
+        text("DELETE FROM org_digest_prefs WHERE clerk_user_id = :uid"), {"uid": clerk_user_id}
+    )
+    lists = (
+        await db.execute(
+            text(
+                """
+                UPDATE tenant_watch_settings
+                SET notify_clerk_user_ids = notify_clerk_user_ids - :uid,
+                    updated_at = now()
+                WHERE notify_clerk_user_ids ? :uid
+                """
+            ),
+            {"uid": clerk_user_id},
+        )
+    ).rowcount or 0
+    # Their push devices and SMS number go with them.
+    for table in PERSON_TABLES:
+        await db.execute(
+            text(
+                f"DELETE FROM {table} "
+                "WHERE user_id IN (SELECT id FROM users WHERE clerk_user_id = :uid)"
+            ),
+            {"uid": clerk_user_id},
+        )
+    accounts = (
+        await db.execute(
+            text("DELETE FROM users WHERE clerk_user_id = :uid"), {"uid": clerk_user_id}
+        )
+    ).rowcount or 0
+    # Their onboarding emails, queued or sent, and the address they went to.
+    onboarding = await _purge_self_serve_onboarding(db, "clerk_user_id", clerk_user_id)
+    return {"follows": follows, "notify_lists": lists, "accounts": accounts, **onboarding}
+
+
+async def purge_clerk_org(db: AsyncSession, clerk_org_id: str) -> dict[str, int]:
+    """Everything an organization saved in StateGov: rows deleted per table.
+
+    The caller commits. Run by Clerk's `organization.deleted` webhook, the daily
+    sweep (sweep_deleted_orgs) and staff deletion (scripts/delete_org.py)."""
+    counts = await _purge_owner(db, f"org:{clerk_org_id}")
+    # Enterprise onboarding for the workspace (counted only when there was any).
+    counts.update(await _purge_self_serve_onboarding(db, "org_id", clerk_org_id))
+    return counts
+
+
+async def remove_org_member(db: AsyncSession, clerk_org_id: str, clerk_user_id: str) -> None:
+    """A member left a firm: stop sending them the firm's alerts."""
+    await db.execute(
+        text(
+            """
+            UPDATE tenant_watch_settings
+            SET notify_clerk_user_ids = notify_clerk_user_ids - :uid, updated_at = now()
+            WHERE tenant_key = :tk AND notify_clerk_user_ids ? :uid
+            """
+        ),
+        {"tk": f"org:{clerk_org_id}", "uid": clerk_user_id},
+    )
+    # Their own amendment alert levels on the firm's lists stop with them.
+    await db.execute(
+        text("DELETE FROM org_alert_levels WHERE tenant_key = :tk AND person_key = :pk"),
+        {"tk": f"org:{clerk_org_id}", "pk": f"u:{clerk_user_id}"},
+    )
+    # And so does the firm's evening digest.
+    await db.execute(
+        text("DELETE FROM org_digest_prefs WHERE tenant_key = :tk AND clerk_user_id = :uid"),
+        {"tk": f"org:{clerk_org_id}", "uid": clerk_user_id},
+    )
+    # And their Hot Bills pins in the firm's workspace.
+    await db.execute(
+        text(
+            "DELETE FROM user_hot_bills WHERE tenant_key = :tk "
+            "AND user_id IN (SELECT id FROM users WHERE clerk_user_id = :uid)"
+        ),
+        {"tk": f"org:{clerk_org_id}", "uid": clerk_user_id},
+    )
+
+
+async def _clerk_has_user(client: httpx.AsyncClient, clerk_user_id: str) -> bool | None:
+    s = get_settings()
+    r = await client.get(
+        f"{s.clerk_api_url}/v1/users/{clerk_user_id}",
+        headers={"Authorization": f"Bearer {s.clerk_secret_key}"},
+    )
+    if r.status_code == 200:
+        return True
+    if r.status_code == 404:
+        return False
+    return None
+
+
+async def sweep_deleted_accounts(db: AsyncSession, *, force: bool = False) -> dict[str, int]:
+    """Purge accounts Clerk no longer has. Throttled to once a day per process."""
+    global _last_sweep
+    s = get_settings()
+    if not s.clerk_secret_key:
+        return {"skipped": 1}
+    # The secret key speaks for one Clerk instance. With a second issuer
+    # accepted, its users would all read as deleted here.
+    if s.clerk_extra_issuers.strip():
+        logger.info("account sweep skipped: more than one Clerk issuer configured")
+        return {"skipped": 1}
+    now = time.monotonic()
+    if not force and _last_sweep is not None and now - _last_sweep < SWEEP_INTERVAL_S:
+        return {"skipped": 1}
+    _last_sweep = now
+
+    ids = (
+        await db.execute(
+            text(
+                """
+                SELECT clerk_user_id FROM users
+                UNION
+                SELECT substr(tenant_key, 6) FROM tenant_watch_settings
+                WHERE tenant_key LIKE 'user:%'
+                """
+            )
+        )
+    ).scalars().all()
+    gone: list[str] = []
+    async with httpx.AsyncClient(timeout=8.0) as client:
+        for uid in ids:
+            try:
+                has = await _clerk_has_user(client, uid)
+            except Exception:
+                logger.exception("account sweep: clerk lookup failed; stopping")
+                return {"checked": len(ids), "purged": 0}
+            if has is None:
+                logger.warning("account sweep: clerk gave no answer; stopping")
+                return {"checked": len(ids), "purged": 0}
+            if has is False:
+                gone.append(uid)
+    if len(gone) > SWEEP_MAX_PURGES or (ids and len(gone) > len(ids) * SWEEP_MAX_FRACTION):
+        logger.error(
+            "account sweep: %d of %d accounts missing from Clerk; purging none "
+            "(wrong Clerk instance?)",
+            len(gone),
+            len(ids),
+        )
+        return {"checked": len(ids), "purged": 0, "refused": len(gone)}
+    for uid in gone:
+        counts = await purge_clerk_user(db, uid)
+        logger.info("account sweep: purged deleted Clerk account %s %s", uid, counts)
+    await db.commit()
+    return {"checked": len(ids), "purged": len(gone)}

@@ -1,0 +1,22 @@
+# apps/platform-api/docker-compose.test.yml
+# Spin up a Postgres 16 instance for the platform-api test suite.
+# Usage: `docker compose -f docker-compose.test.yml up -d`
+services:
+  postgres-test:
+    # pgvector-enabled image (drop-in Postgres 16) — migration 0035 runs
+    # CREATE EXTENSION vector, which plain postgres:16-alpine doesn't ship.
+    image: pgvector/pgvector:pg16
+    container_name: legtrack-platform-postgres-test
+    ports:
+      - "5433:5432"
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: legtrack_test
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d legtrack_test"]
+      interval: 2s
+      timeout: 2s
+      retries: 10
+    tmpfs:
+      - /var/lib/postgresql/data  # ephemeral; tests should not persist between runs

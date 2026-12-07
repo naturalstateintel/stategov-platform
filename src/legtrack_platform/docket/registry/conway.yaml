@@ -1,0 +1,140 @@
+# Conway County: the registry for The Square.
+# Schema: src/legtrack_platform/docket/registry/schema.py
+# Guide:  docs/docket-registry-yaml.md
+#
+# School districts only, written 2026-10-27 by statewide WS7 (plan section
+# 10, item 6). Each district here is one the geography spine
+# (docket/geo_spine_data, governments.csv.gz) puts in this county, and each
+# entry is disabled, so nothing here is served yet. The county, its cities
+# and towns come with WS8. Sources and coverage states follow the WS8a rules
+# (benton.yaml's header): platforms and URLs come only from the lane 03 and
+# lane 04 research and their stored survey files, nothing was fetched to
+# write this file, and a board with no researched records location stays
+# coverage_state unknown with no sources. School boards are tier A.
+
+schema_version: 1
+scope: county
+county:
+  name: Conway County
+  fips: '05029'
+places: []
+jurisdictions:
+- slug: south-conway-county-school-district
+  level: schools
+  kind: school_district
+  name: South Conway County School District
+  geoid: '0512520'
+  boundary_layer: school_district
+  spine_id: 'aaa60c9e-5dda-51de-80e9-d42efd8eca83'
+  enabled: false
+- slug: wonderview-school-district
+  level: schools
+  kind: school_district
+  name: Wonderview School District
+  geoid: '0514370'
+  boundary_layer: school_district
+  spine_id: '8bf02fe9-fa5a-5bba-b158-24fb2a425816'
+  enabled: false
+- slug: nemo-vista-school-district
+  level: schools
+  kind: school_district
+  name: Nemo Vista School District
+  geoid: '0510410'
+  boundary_layer: school_district
+  spine_id: '6d1c72e7-b00d-5b63-902b-d5ea27077e90'
+  enabled: false
+bodies:
+# Evidence: lane 03 Apptegy sitemap pass (~/square-survey/apptegy_out_k.json on Office): board
+# agenda or minutes folder in the sitemap (3 found); lane 04 site census (district_sites.csv):
+# the district site runs on Apptegy.
+- slug: south-conway-county-school-board
+  jurisdiction: south-conway-county-school-district
+  level: schools
+  kind: school_board
+  name: South Conway County School District Board of Directors
+  short_name: School Board
+  website_url: null
+  video_channel_url: null
+  seat_layer: school_zone
+  seat_key: '12520'
+  enabled: false
+  tier: A
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources:
+  - key: thrillshare
+    roles: [agenda, minutes]
+    platform: apptegy
+    adapter: thrillshare
+    url: https://www.sccsd.org/documents/state-required/board-meeting---agendas/804989
+    collector: null
+    enabled: false
+# Evidence: lane 04 (04-school-districts.md; ~/square-research/04-school on Office) and lane 03
+# school survey (~/square-survey/schools_out_class.json on Office): no board records location
+# found; lane 04 site census (district_sites.csv): the district site runs on Apptegy.
+# Fill pass 2026-10-28 (polite reads from docket-ingester; ~/square-survey/ws7/fill_out on
+# Office): still unknown: no board agenda or minutes folder found in the first 10 Thrillshare
+# listings (section 299702).
+- slug: wonderview-school-board
+  jurisdiction: wonderview-school-district
+  level: schools
+  kind: school_board
+  name: Wonderview School District Board of Directors
+  short_name: School Board
+  website_url: null
+  video_channel_url: null
+  seat_layer: school_zone
+  seat_key: '14370'
+  enabled: false
+  tier: A
+  records_mode: null
+  coverage_state: unknown
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources: []
+# Evidence: lane 03 school survey (~/square-survey/schools_out_class.json on Office): board page
+# with 48 PDFs and 10 minutes links.
+- slug: nemo-vista-school-board
+  jurisdiction: nemo-vista-school-district
+  level: schools
+  kind: school_board
+  name: Nemo Vista School District Board of Directors
+  short_name: School Board
+  website_url: null
+  video_channel_url: null
+  seat_layer: school_zone
+  seat_key: '10410'
+  enabled: false
+  tier: A
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources:
+  - key: board_page
+    roles: [agenda, minutes]
+    platform: null
+    adapter: pdf_list
+    url: https://socs.nemo.k12.ar.us/vnews/display.v/SEC/State%20Required%20Information%7CCurrent%20Comprehensive%20Financial%20Data%20Reports%3E%3EBoard%20Minutes
+    collector: null
+    enabled: false

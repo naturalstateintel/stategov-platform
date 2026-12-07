@@ -1,0 +1,20 @@
+Subject: You're set up on StateGov
+
+Hi $first_name,
+
+You're set up on StateGov. This link opens StateGov and gets you signed in:
+
+$invite_url
+
+To get started:
+
+1. Build your first watch list with the bills and topics you follow.
+2. Set when you want alerts: right away, in a daily digest, or only in the app.
+[team]3. Invite your team so everyone works from the same lists.
+
+If you'd like help getting set up, grab 20 minutes with me here: $booking_url
+
+Or just reply to this email with your bill list and I'll load it for you.
+
+Thanks!
+Tal

@@ -1,0 +1,182 @@
+# Logan County: the registry for The Square.
+# Schema: src/legtrack_platform/docket/registry/schema.py
+# Guide:  docs/docket-registry-yaml.md
+#
+# School districts only, written 2026-10-27 by statewide WS7 (plan section
+# 10, item 6). Each district here is one the geography spine
+# (docket/geo_spine_data, governments.csv.gz) puts in this county, and each
+# entry is disabled, so nothing here is served yet. The county, its cities
+# and towns come with WS8. Sources and coverage states follow the WS8a rules
+# (benton.yaml's header): platforms and URLs come only from the lane 03 and
+# lane 04 research and their stored survey files, nothing was fetched to
+# write this file, and a board with no researched records location stays
+# coverage_state unknown with no sources. School boards are tier A.
+
+schema_version: 1
+scope: county
+county:
+  name: Logan County
+  fips: '05083'
+places: []
+jurisdictions:
+- slug: booneville-school-district
+  level: schools
+  kind: school_district
+  name: Booneville School District
+  geoid: '0503450'
+  boundary_layer: school_district
+  spine_id: 'fa1177ff-5ae0-5726-935e-a54b7bcbfbab'
+  enabled: false
+- slug: paris-school-district
+  level: schools
+  kind: school_district
+  name: Paris School District
+  geoid: '0511130'
+  boundary_layer: school_district
+  spine_id: 'd7204400-a358-5923-a302-7f68bdf20bb0'
+  enabled: false
+- slug: magazine-schools
+  level: schools
+  kind: school_district
+  name: Magazine Schools
+  geoid: '0509150'
+  boundary_layer: school_district
+  spine_id: 'd56459c7-0b5a-5169-a2fe-bb461c4adc1b'
+  enabled: false
+- slug: scranton-school-district
+  level: schools
+  kind: school_district
+  name: Scranton School District
+  geoid: '0512180'
+  boundary_layer: school_district
+  spine_id: 'c16064b0-2060-5898-8aee-da491ab757e7'
+  enabled: false
+bodies:
+# Evidence: lane 03 Apptegy sitemap pass (~/square-survey/apptegy_out_k.json on Office): board
+# agenda or minutes folder in the sitemap (8 found); lane 04 site census (district_sites.csv):
+# the district site runs on Apptegy.
+- slug: booneville-school-board
+  jurisdiction: booneville-school-district
+  level: schools
+  kind: school_board
+  name: Booneville School District Board of Directors
+  short_name: School Board
+  website_url: null
+  video_channel_url: null
+  seat_layer: school_zone
+  seat_key: '03450'
+  enabled: false
+  tier: A
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources:
+  - key: thrillshare
+    roles: [agenda, minutes]
+    platform: apptegy
+    adapter: thrillshare
+    url: https://boonevillear.sites.thrillshare.com/documents/state-required-information/school-board/school-board-agendas/830370
+    collector: null
+    enabled: false
+# Evidence: lane 03 Apptegy sitemap pass (~/square-survey/apptegy_out_k.json on Office): board
+# agenda or minutes folder in the sitemap (8 found); lane 04 site census (district_sites.csv):
+# the district site runs on Apptegy.
+- slug: paris-school-board
+  jurisdiction: paris-school-district
+  level: schools
+  kind: school_board
+  name: Paris School District Board of Directors
+  short_name: School Board
+  website_url: null
+  video_channel_url: null
+  seat_layer: school_zone
+  seat_key: '11130'
+  enabled: false
+  tier: A
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources:
+  - key: thrillshare
+    roles: [agenda, minutes]
+    platform: apptegy
+    adapter: thrillshare
+    url: https://www.parisschools.org/documents/school-board-info/past-agendas/15056
+    collector: null
+    enabled: false
+# Evidence: lane 03 Apptegy sitemap pass (~/square-survey/apptegy_out_k.json on Office): board
+# agenda or minutes folder in the sitemap (7 found); lane 04 site census (district_sites.csv):
+# the district site runs on Apptegy.
+- slug: magazine-school-board
+  jurisdiction: magazine-schools
+  level: schools
+  kind: school_board
+  name: Magazine Schools Board of Directors
+  short_name: School Board
+  website_url: null
+  video_channel_url: null
+  enabled: false
+  tier: A
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources:
+  - key: thrillshare
+    roles: [agenda, minutes]
+    platform: apptegy
+    adapter: thrillshare
+    url: https://www.magazinek12.com/documents/district/state-required/policy,-data,-and-informational-documents/school-board-meeting-agendas/831023
+    collector: null
+    enabled: false
+# Evidence: lane 03 Apptegy sitemap pass (~/square-survey/apptegy_out_k.json on Office): board
+# agenda or minutes folder in the sitemap (10 found); lane 04 site census (district_sites.csv):
+# the district site runs on Apptegy.
+- slug: scranton-school-board
+  jurisdiction: scranton-school-district
+  level: schools
+  kind: school_board
+  name: Scranton School District Board of Directors
+  short_name: School Board
+  website_url: null
+  video_channel_url: null
+  enabled: false
+  tier: A
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources:
+  - key: thrillshare
+    roles: [agenda, minutes]
+    platform: apptegy
+    adapter: thrillshare
+    url: https://www.scrantonrockets.net/documents/state-required-information/12.-minutes-of-regular-and-special-board-meetings-(aug.-1)/board-minutes/7699
+    collector: null
+    enabled: false

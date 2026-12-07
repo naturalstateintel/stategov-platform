@@ -1,0 +1,151 @@
+# Randolph County: the registry for The Square.
+# Schema: src/legtrack_platform/docket/registry/schema.py
+# Guide:  docs/docket-registry-yaml.md
+#
+# School districts only, written 2026-10-27 by statewide WS7 (plan section
+# 10, item 6). Each district here is one the geography spine
+# (docket/geo_spine_data, governments.csv.gz) puts in this county, and each
+# entry is disabled, so nothing here is served yet. The county, its cities
+# and towns come with WS8. Sources and coverage states follow the WS8a rules
+# (benton.yaml's header): platforms and URLs come only from the lane 03 and
+# lane 04 research and their stored survey files, nothing was fetched to
+# write this file, and a board with no researched records location stays
+# coverage_state unknown with no sources. School boards are tier A.
+
+schema_version: 1
+scope: county
+county:
+  name: Randolph County
+  fips: '05121'
+places: []
+jurisdictions:
+- slug: pocahontas-school-district
+  level: schools
+  kind: school_district
+  name: Pocahontas School District
+  geoid: '0511610'
+  boundary_layer: school_district
+  spine_id: 'a7e258ef-2a4c-5c0a-841f-0356ab486b62'
+  enabled: false
+- slug: sloan-hendrix-school-district
+  level: schools
+  kind: school_district
+  name: Sloan-Hendrix School District
+  geoid: '0512480'
+  boundary_layer: school_district
+  spine_id: '5e81a69e-8b35-5669-81b6-2e08f9fe9ed1'
+  enabled: false
+- slug: maynard-school-district
+  level: schools
+  kind: school_district
+  name: Maynard School District
+  geoid: '0509570'
+  boundary_layer: school_district
+  spine_id: '4371fa98-1dd6-5210-9b07-77080ea81dfe'
+  enabled: false
+bodies:
+# Evidence: lane 03 Apptegy sitemap pass (~/square-survey/apptegy_out_k.json on Office): board
+# agenda or minutes folder in the sitemap (3 found); lane 04 site census (district_sites.csv):
+# the district site runs on Apptegy.
+- slug: pocahontas-school-board
+  jurisdiction: pocahontas-school-district
+  level: schools
+  kind: school_board
+  name: Pocahontas School District Board of Directors
+  short_name: School Board
+  website_url: null
+  video_channel_url: null
+  seat_layer: school_zone
+  seat_key: '11610'
+  enabled: false
+  tier: A
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources:
+  - key: thrillshare
+    roles: [agenda, minutes]
+    platform: apptegy
+    adapter: thrillshare
+    url: https://www.pocahontaspsd.com/documents/school-board-information/board-meetings/regular-meetings/agendas/2024-2025/670415
+    collector: null
+    enabled: false
+# Evidence: lane 03 Apptegy sitemap pass (~/square-survey/apptegy_out_k.json on Office): board
+# agenda or minutes folder in the sitemap (6 found); lane 04 site census (district_sites.csv):
+# the district site runs on Apptegy.
+- slug: sloan-hendrix-school-board
+  jurisdiction: sloan-hendrix-school-district
+  level: schools
+  kind: school_board
+  name: Sloan-Hendrix School District Board of Directors
+  short_name: School Board
+  website_url: null
+  video_channel_url: null
+  enabled: false
+  tier: A
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources:
+  - key: thrillshare
+    roles: [agenda, minutes]
+    platform: apptegy
+    adapter: thrillshare
+    url: https://www.sloan-hendrix.com/documents/school-board-meeting-agenda-/844817
+    collector: null
+    enabled: false
+# Evidence: lane 04 (04-school-districts.md; ~/square-research/04-school on Office): Simbli
+# board site S=36031528; lane 03 Apptegy sitemap pass (~/square-survey/apptegy_out_k.json on
+# Office): board agenda or minutes folder in the sitemap (12 found); lane 04 site census
+# (district_sites.csv): the district site runs on Apptegy.
+- slug: maynard-school-board
+  jurisdiction: maynard-school-district
+  level: schools
+  kind: school_board
+  name: Maynard School District Board of Directors
+  short_name: School Board
+  website_url: null
+  video_channel_url: null
+  enabled: false
+  tier: A
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources:
+  - key: simbli
+    roles: [agenda, minutes]
+    platform: simbli
+    adapter: simbli
+    url: https://simbli.eboardsolutions.com/Index.aspx?S=36031528
+    config:
+      S: '36031528'
+    collector: null
+    enabled: false
+  - key: thrillshare
+    roles: [agenda, minutes]
+    platform: apptegy
+    adapter: thrillshare
+    url: https://www.maynard.nesc.k12.ar.us/documents/state-required-information/other-required-data/minutes-of-regular-and-special-school-board-meetings-(act.-1747)/2025-26-school-year/840143
+    collector: null
+    enabled: false

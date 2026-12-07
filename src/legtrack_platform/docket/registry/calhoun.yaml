@@ -1,0 +1,104 @@
+# Calhoun County: the registry for The Square.
+# Schema: src/legtrack_platform/docket/registry/schema.py
+# Guide:  docs/docket-registry-yaml.md
+#
+# School districts only, written 2026-10-27 by statewide WS7 (plan section
+# 10, item 6). Each district here is one the geography spine
+# (docket/geo_spine_data, governments.csv.gz) puts in this county, and each
+# entry is disabled, so nothing here is served yet. The county, its cities
+# and towns come with WS8. Sources and coverage states follow the WS8a rules
+# (benton.yaml's header): platforms and URLs come only from the lane 03 and
+# lane 04 research and their stored survey files, nothing was fetched to
+# write this file, and a board with no researched records location stays
+# coverage_state unknown with no sources. School boards are tier A.
+
+schema_version: 1
+scope: county
+county:
+  name: Calhoun County
+  fips: '05013'
+places: []
+jurisdictions:
+- slug: hampton-school-district
+  level: schools
+  kind: school_district
+  name: Hampton School District
+  geoid: '0507230'
+  boundary_layer: school_district
+  spine_id: 'f07733e3-5623-5115-ae66-2a7178285e48'
+  enabled: false
+- slug: bearden-school-district
+  level: schools
+  kind: school_district
+  name: Bearden School District
+  geoid: '0500032'
+  boundary_layer: school_district
+  spine_id: 'ea0f3cad-b3f0-57fa-83f5-e1fcae33e5c1'
+  enabled: false
+bodies:
+# Evidence: lane 03 Apptegy sitemap pass (~/square-survey/apptegy_out_k.json on Office): board
+# agenda or minutes folder in the sitemap (10 found); lane 04 site census (district_sites.csv):
+# the district site runs on Apptegy.
+- slug: hampton-school-board
+  jurisdiction: hampton-school-district
+  level: schools
+  kind: school_board
+  name: Hampton School District Board of Directors
+  short_name: School Board
+  website_url: null
+  video_channel_url: null
+  seat_layer: school_zone
+  seat_key: '07230'
+  enabled: false
+  tier: A
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources:
+  - key: thrillshare
+    roles: [agenda, minutes]
+    platform: apptegy
+    adapter: thrillshare
+    url: https://www.hamptonbulldogs.school/documents/our-district/state-required-information/required-postings/school-board-minutes/246547
+    collector: null
+    enabled: false
+# Evidence: lane 03 school survey (~/square-survey/schools_out_class.json on Office): board page
+# with 12 PDFs and 30 minutes links; lane 04 site census (district_sites.csv): the district site
+# runs on SmartSites (ParentSquare).
+- slug: bearden-school-board
+  jurisdiction: bearden-school-district
+  level: schools
+  kind: school_board
+  name: Bearden School District Board of Directors
+  short_name: School Board
+  website_url: null
+  video_channel_url: null
+  seat_layer: school_zone
+  seat_key: '00032'
+  enabled: false
+  tier: A
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources:
+  - key: board_page
+    roles: [agenda, minutes]
+    platform: smartsites
+    adapter: smartsites
+    url: https://www.beardenschools.org/board-minutes-2024-2025
+    collector: null
+    enabled: false

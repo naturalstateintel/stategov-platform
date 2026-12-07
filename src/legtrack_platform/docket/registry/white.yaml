@@ -1,0 +1,301 @@
+# White County: the registry for The Square.
+# Schema: src/legtrack_platform/docket/registry/schema.py
+# Guide:  docs/docket-registry-yaml.md
+#
+# School districts only, written 2026-10-27 by statewide WS7 (plan section
+# 10, item 6). Each district here is one the geography spine
+# (docket/geo_spine_data, governments.csv.gz) puts in this county, and each
+# entry is disabled, so nothing here is served yet. The county, its cities
+# and towns come with WS8. Sources and coverage states follow the WS8a rules
+# (benton.yaml's header): platforms and URLs come only from the lane 03 and
+# lane 04 research and their stored survey files, nothing was fetched to
+# write this file, and a board with no researched records location stays
+# coverage_state unknown with no sources. School boards are tier A.
+
+schema_version: 1
+scope: county
+county:
+  name: White County
+  fips: '05145'
+places: []
+jurisdictions:
+- slug: searcy-school-district
+  level: schools
+  kind: school_district
+  name: Searcy School District
+  geoid: '0512210'
+  boundary_layer: school_district
+  spine_id: '4827a98e-616e-5142-9a74-73330e3e1d16'
+  enabled: false
+- slug: beebe-school-district
+  level: schools
+  kind: school_district
+  name: Beebe School District
+  geoid: '0502880'
+  boundary_layer: school_district
+  spine_id: '1468fc35-a7ad-50f3-87ed-f2b4aea5f820'
+  enabled: false
+- slug: riverview-school-district
+  level: schools
+  kind: school_district
+  name: Riverview School District
+  geoid: '0508400'
+  boundary_layer: school_district
+  spine_id: 'fc9206d8-ebcc-556f-9fce-6dd958121db8'
+  enabled: false
+- slug: bald-knob-school-district
+  level: schools
+  kind: school_district
+  name: Bald Knob School District
+  geoid: '0502700'
+  boundary_layer: school_district
+  spine_id: 'c4851edd-d0c7-58ca-8637-0985f10cf6b4'
+  enabled: false
+- slug: rose-bud-school-district
+  level: schools
+  kind: school_district
+  name: Rose Bud School District
+  geoid: '0512000'
+  boundary_layer: school_district
+  spine_id: 'bdb7bf0b-5ea6-5caf-9242-0f7a632ccaab'
+  enabled: false
+- slug: white-county-central-school-district
+  level: schools
+  kind: school_district
+  name: White County Central School District
+  geoid: '0504170'
+  boundary_layer: school_district
+  spine_id: '6955e719-1f0b-5b3d-90a8-e9b8f11558df'
+  enabled: false
+- slug: pangburn-school-district
+  level: schools
+  kind: school_district
+  name: Pangburn School District
+  geoid: '0511070'
+  boundary_layer: school_district
+  spine_id: 'f65f36ac-4ec3-5255-b7ff-6a7c66121d09'
+  enabled: false
+bodies:
+# Evidence: lane 04 (04-school-districts.md; ~/square-research/04-school on Office): Diligent
+# Community portal linked from the district site; lane 04 site census (district_sites.csv): the
+# district site runs on Finalsite.
+- slug: searcy-school-board
+  jurisdiction: searcy-school-district
+  level: schools
+  kind: school_board
+  name: Searcy School District Board of Directors
+  short_name: School Board
+  website_url: null
+  video_channel_url: null
+  seat_layer: school_zone
+  seat_key: '12210'
+  enabled: false
+  tier: A
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources:
+  - key: diligent
+    roles: [agenda, minutes]
+    platform: diligent
+    adapter: diligent
+    url: https://searcy-schools.community.diligentoneplatform.com/Portal/
+    collector: null
+    enabled: false
+# Evidence: lane 03 Apptegy sitemap pass (~/square-survey/apptegy_out_k.json on Office): board
+# agenda or minutes folder in the sitemap (4 found); lane 04 site census (district_sites.csv):
+# the district site runs on Apptegy.
+- slug: beebe-school-board
+  jurisdiction: beebe-school-district
+  level: schools
+  kind: school_board
+  name: Beebe School District Board of Directors
+  short_name: School Board
+  website_url: null
+  video_channel_url: null
+  seat_layer: school_zone
+  seat_key: '02880'
+  enabled: false
+  tier: A
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources:
+  - key: thrillshare
+    roles: [agenda, minutes]
+    platform: apptegy
+    adapter: thrillshare
+    url: https://www.beebebadgers.org/documents/state-required-information/policy,-data,-and-informational-documents/school-board-minutes-&-agendas/2025-26-minutes-&-agendas/834490
+    collector: null
+    enabled: false
+# Evidence: lane 03 Apptegy sitemap pass (~/square-survey/apptegy_out_k.json on Office): board
+# agenda or minutes folder in the sitemap (10 found); lane 04 site census (district_sites.csv):
+# the district site runs on Apptegy.
+- slug: riverview-school-board
+  jurisdiction: riverview-school-district
+  level: schools
+  kind: school_board
+  name: Riverview School District Board of Directors
+  short_name: School Board
+  website_url: null
+  video_channel_url: null
+  seat_layer: school_zone
+  seat_key: '08400'
+  enabled: false
+  tier: A
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources:
+  - key: thrillshare
+    roles: [agenda, minutes]
+    platform: apptegy
+    adapter: thrillshare
+    url: https://www.riverviewsd.org/documents/state-required-information/school-board-minutes-and-information/731
+    collector: null
+    enabled: false
+# Evidence: lane 03 Apptegy sitemap pass (~/square-survey/apptegy_out_k.json on Office): board
+# agenda or minutes folder in the sitemap (5 found); lane 04 site census (district_sites.csv):
+# the district site runs on Apptegy.
+- slug: bald-knob-school-board
+  jurisdiction: bald-knob-school-district
+  level: schools
+  kind: school_board
+  name: Bald Knob School District Board of Directors
+  short_name: School Board
+  website_url: null
+  video_channel_url: null
+  seat_layer: school_zone
+  seat_key: '02700'
+  enabled: false
+  tier: A
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources:
+  - key: thrillshare
+    roles: [agenda, minutes]
+    platform: apptegy
+    adapter: thrillshare
+    url: https://www.baldknobschools.org/documents/state-required-information/board-minutes/agenda/38796
+    collector: null
+    enabled: false
+# Evidence: lane 03 Apptegy sitemap pass (~/square-survey/apptegy_out_k.json on Office): board
+# agenda or minutes folder in the sitemap (7 found); lane 04 site census (district_sites.csv):
+# the district site runs on Apptegy.
+- slug: rose-bud-school-board
+  jurisdiction: rose-bud-school-district
+  level: schools
+  kind: school_board
+  name: Rose Bud School District Board of Directors
+  short_name: School Board
+  website_url: null
+  video_channel_url: null
+  enabled: false
+  tier: A
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources:
+  - key: thrillshare
+    roles: [agenda, minutes]
+    platform: apptegy
+    adapter: thrillshare
+    url: https://rosebudar.sites.thrillshare.com/documents/state-required-information/policy,-data,-and-informational-documents/school-board-minutes/75244
+    collector: null
+    enabled: false
+# Evidence: lane 04 (04-school-districts.md; ~/square-research/04-school on Office) and lane 03
+# school survey (~/square-survey/schools_out_class.json on Office): no board records location
+# found (home page status 406); lane 04 site census (district_sites.csv): the district site runs
+# on Apptegy.
+# Fill pass 2026-10-28 (polite reads from docket-ingester; ~/square-survey/ws7/fill_out on
+# Office): still unknown: not searched; the pass reached its Thrillshare API budget for the day
+# first (section 41834).
+- slug: white-county-central-school-board
+  jurisdiction: white-county-central-school-district
+  level: schools
+  kind: school_board
+  name: White County Central School District Board of Directors
+  short_name: School Board
+  website_url: null
+  video_channel_url: null
+  seat_layer: school_zone
+  seat_key: '04170'
+  enabled: false
+  tier: A
+  records_mode: null
+  coverage_state: unknown
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources: []
+# Evidence: lane 03 Apptegy sitemap pass (~/square-survey/apptegy_out_k.json on Office): board
+# agenda or minutes folder in the sitemap (4 found).
+- slug: pangburn-school-board
+  jurisdiction: pangburn-school-district
+  level: schools
+  kind: school_board
+  name: Pangburn School District Board of Directors
+  short_name: School Board
+  website_url: null
+  video_channel_url: null
+  enabled: false
+  tier: A
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources:
+  - key: thrillshare
+    roles: [agenda, minutes]
+    platform: apptegy
+    adapter: thrillshare
+    url: https://www.pangburnschools.org/documents/state-required-information/school-board/sy-25/26-board-agenda/835864
+    collector: null
+    enabled: false

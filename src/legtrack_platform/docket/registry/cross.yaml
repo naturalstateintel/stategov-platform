@@ -1,0 +1,104 @@
+# Cross County: the registry for The Square.
+# Schema: src/legtrack_platform/docket/registry/schema.py
+# Guide:  docs/docket-registry-yaml.md
+#
+# School districts only, written 2026-10-27 by statewide WS7 (plan section
+# 10, item 6). Each district here is one the geography spine
+# (docket/geo_spine_data, governments.csv.gz) puts in this county, and each
+# entry is disabled, so nothing here is served yet. The county, its cities
+# and towns come with WS8. Sources and coverage states follow the WS8a rules
+# (benton.yaml's header): platforms and URLs come only from the lane 03 and
+# lane 04 research and their stored survey files, nothing was fetched to
+# write this file, and a board with no researched records location stays
+# coverage_state unknown with no sources. School boards are tier A.
+
+schema_version: 1
+scope: county
+county:
+  name: Cross County
+  fips: '05037'
+places: []
+jurisdictions:
+- slug: wynne-public-schools
+  level: schools
+  kind: school_district
+  name: Wynne Public Schools
+  geoid: '0514430'
+  boundary_layer: school_district
+  spine_id: 'e6e4947b-ae72-5706-a540-07f122aa436d'
+  enabled: false
+- slug: cross-county-school-district
+  level: schools
+  kind: school_district
+  name: Cross County School District
+  geoid: '0507740'
+  boundary_layer: school_district
+  spine_id: '21c99d98-f137-5c83-a5b0-bb3fd11920c1'
+  enabled: false
+bodies:
+# Evidence: lane 03 Apptegy sitemap pass (~/square-survey/apptegy_out_k.json on Office): board
+# agenda or minutes folder in the sitemap (1 found); lane 04 site census (district_sites.csv):
+# the district site runs on Apptegy.
+- slug: wynne-school-board
+  jurisdiction: wynne-public-schools
+  level: schools
+  kind: school_board
+  name: Wynne Public Schools Board of Directors
+  short_name: School Board
+  website_url: null
+  video_channel_url: null
+  seat_layer: school_zone
+  seat_key: '14430'
+  enabled: false
+  tier: A
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources:
+  - key: thrillshare
+    roles: [agenda, minutes]
+    platform: apptegy
+    adapter: thrillshare
+    url: https://www.wynneschools.org/documents/school-board/meeting-minutes/27065
+    collector: null
+    enabled: false
+# Evidence: lane 03 Apptegy sitemap pass (~/square-survey/apptegy_out_k.json on Office): board
+# agenda or minutes folder in the sitemap (6 found); lane 04 site census (district_sites.csv):
+# the district site runs on Apptegy.
+- slug: cross-county-school-board
+  jurisdiction: cross-county-school-district
+  level: schools
+  kind: school_board
+  name: Cross County School District Board of Directors
+  short_name: School Board
+  website_url: null
+  video_channel_url: null
+  seat_layer: school_zone
+  seat_key: '07740'
+  enabled: false
+  tier: A
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources:
+  - key: thrillshare
+    roles: [agenda, minutes]
+    platform: apptegy
+    adapter: thrillshare
+    url: https://www.crosscountyschools.com/documents/state-required-information/minutes-of-regular-and-special-board-meetings/35138
+    collector: null
+    enabled: false

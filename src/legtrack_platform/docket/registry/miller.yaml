@@ -1,0 +1,139 @@
+# Miller County: the registry for The Square.
+# Schema: src/legtrack_platform/docket/registry/schema.py
+# Guide:  docs/docket-registry-yaml.md
+#
+# School districts only, written 2026-10-27 by statewide WS7 (plan section
+# 10, item 6). Each district here is one the geography spine
+# (docket/geo_spine_data, governments.csv.gz) puts in this county, and each
+# entry is disabled, so nothing here is served yet. The county, its cities
+# and towns come with WS8. Sources and coverage states follow the WS8a rules
+# (benton.yaml's header): platforms and URLs come only from the lane 03 and
+# lane 04 research and their stored survey files, nothing was fetched to
+# write this file, and a board with no researched records location stays
+# coverage_state unknown with no sources. School boards are tier A.
+
+schema_version: 1
+scope: county
+county:
+  name: Miller County
+  fips: '05091'
+places: []
+jurisdictions:
+- slug: texarkana-school-district
+  level: schools
+  kind: school_district
+  name: Texarkana School District
+  geoid: '0513110'
+  boundary_layer: school_district
+  spine_id: 'a9b44663-2696-5814-9249-a703abeddb52'
+  enabled: false
+- slug: fouke-school-district
+  level: schools
+  kind: school_district
+  name: Fouke School District
+  geoid: '0506360'
+  boundary_layer: school_district
+  spine_id: '5fb4d70a-cda5-5efe-9818-b05969eff6cb'
+  enabled: false
+- slug: genoa-central-school-district
+  level: schools
+  kind: school_district
+  name: Genoa Central School District
+  geoid: '0504110'
+  boundary_layer: school_district
+  spine_id: '983d047a-9689-5d58-913c-8498f2083e44'
+  enabled: false
+bodies:
+# Evidence: lane 03 Apptegy sitemap pass (~/square-survey/apptegy_out_k.json on Office): board
+# agenda or minutes folder in the sitemap (2 found); lane 04 site census (district_sites.csv):
+# the district site runs on Apptegy.
+- slug: texarkana-school-board
+  jurisdiction: texarkana-school-district
+  level: schools
+  kind: school_board
+  name: Texarkana School District Board of Directors
+  short_name: School Board
+  website_url: null
+  video_channel_url: null
+  seat_layer: school_zone
+  seat_key: '13110'
+  enabled: false
+  tier: A
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources:
+  - key: thrillshare
+    roles: [agenda, minutes]
+    platform: apptegy
+    adapter: thrillshare
+    url: https://texarkanaar.sites.thrillshare.com/documents/school-board/school-board/board-minutes/2025-2026/832529
+    collector: null
+    enabled: false
+# Evidence: lane 03 school survey (~/square-survey/schools_out_class.json on Office): board page
+# with 123 PDFs and 53 minutes links; lane 04 site census (district_sites.csv): the district
+# site runs on SmartSites (ParentSquare).
+- slug: fouke-school-board
+  jurisdiction: fouke-school-district
+  level: schools
+  kind: school_board
+  name: Fouke School District Board of Directors
+  short_name: School Board
+  website_url: null
+  video_channel_url: null
+  enabled: false
+  tier: A
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources:
+  - key: board_page
+    roles: [agenda, minutes]
+    platform: smartsites
+    adapter: smartsites
+    url: https://www.foukepanthers.org/56002_1
+    collector: null
+    enabled: false
+# Evidence: lane 04 (04-school-districts.md; ~/square-research/04-school on Office) and lane 03
+# school survey (~/square-survey/schools_out_class.json on Office): no board records location
+# found; lane 04 site census (district_sites.csv): the district site runs on SmartSites
+# (ParentSquare).
+# Fill pass 2026-10-28 (polite reads from docket-ingester; ~/square-survey/ws7/fill_out on
+# Office): still unknown: the home page links no board page.
+- slug: genoa-central-school-board
+  jurisdiction: genoa-central-school-district
+  level: schools
+  kind: school_board
+  name: Genoa Central School District Board of Directors
+  short_name: School Board
+  website_url: null
+  video_channel_url: null
+  seat_layer: school_zone
+  seat_key: '04110'
+  enabled: false
+  tier: A
+  records_mode: null
+  coverage_state: unknown
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources: []

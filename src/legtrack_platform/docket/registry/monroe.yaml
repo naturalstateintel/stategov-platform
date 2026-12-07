@@ -1,0 +1,117 @@
+# Monroe County: the registry for The Square.
+# Schema: src/legtrack_platform/docket/registry/schema.py
+# Guide:  docs/docket-registry-yaml.md
+#
+# School districts only, written 2026-10-27 by statewide WS7 (plan section
+# 10, item 6). Each district here is one the geography spine
+# (docket/geo_spine_data, governments.csv.gz) puts in this county, and each
+# entry is disabled, so nothing here is served yet. The county, its cities
+# and towns come with WS8. Sources and coverage states follow the WS8a rules
+# (benton.yaml's header): platforms and URLs come only from the lane 03 and
+# lane 04 research and their stored survey files, nothing was fetched to
+# write this file, and a board with no researched records location stays
+# coverage_state unknown with no sources. School boards are tier A.
+
+schema_version: 1
+scope: county
+county:
+  name: Monroe County
+  fips: '05095'
+places: []
+jurisdictions:
+- slug: brinkley-school-district
+  level: schools
+  kind: school_district
+  name: Brinkley School District
+  geoid: '0503630'
+  boundary_layer: school_district
+  spine_id: '9af2b637-fc77-5164-8bf3-f8cf8d5de963'
+  enabled: false
+- slug: clarendon-school-district
+  level: schools
+  kind: school_district
+  name: Clarendon School District
+  geoid: '0504350'
+  boundary_layer: school_district
+  spine_id: '955cef10-38df-5d41-aa8a-32e236695c6b'
+  enabled: false
+bodies:
+# Evidence: lane 04 (04-school-districts.md; ~/square-research/04-school on Office) and lane 03
+# school survey (~/square-survey/schools_out_class.json on Office): no board records location
+# found; lane 04 site census (district_sites.csv): the district site runs on Apptegy.
+# Fill pass 2026-10-28 (polite reads from docket-ingester; ~/square-survey/ws7/fill_out on
+# Office): minutes only, one folder per school year (the parent folder id was not seen, so a new
+# year's folder must be added here); no agendas found.
+- slug: brinkley-school-board
+  jurisdiction: brinkley-school-district
+  level: schools
+  kind: school_board
+  name: Brinkley School District Board of Directors
+  short_name: School Board
+  website_url: null
+  video_channel_url: null
+  seat_layer: school_zone
+  seat_key: '03630'
+  enabled: false
+  tier: A
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources:
+  - key: thrillshare
+    roles: [minutes]
+    platform: apptegy
+    adapter: thrillshare
+    url: https://www.brinkleyschools.com/page/school-board2/
+    config:
+      section: 2261
+      minutes_folders: [858469, 680509, 524048, 357441, 237504, 165030, 71353, 38514, 15562, 3832, 780]
+      skip: "dates.and.times"
+    collector: null
+    enabled: false
+# Evidence: lane 04 (04-school-districts.md; ~/square-research/04-school on Office) and lane 03
+# school survey (~/square-survey/schools_out_class.json on Office): no board records location
+# found; lane 04 site census (district_sites.csv): the district site runs on Apptegy.
+# Fill pass 2026-10-28 (polite reads from docket-ingester; ~/square-survey/ws7/fill_out on
+# Office): the adapter listed 8 minutes, December 2025 to June 2026; no agendas found.
+- slug: clarendon-school-board
+  jurisdiction: clarendon-school-district
+  level: schools
+  kind: school_board
+  name: Clarendon School District Board of Directors
+  short_name: School Board
+  website_url: null
+  video_channel_url: null
+  seat_layer: school_zone
+  seat_key: '04350'
+  enabled: false
+  tier: A
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources:
+  - key: thrillshare
+    roles: [minutes]
+    platform: apptegy
+    adapter: thrillshare
+    url: >-
+      https://www.clarendonlions.org/documents/state-required-documents/policy,-data-and-informational-documents/minutes-of-regular-and-special-meetings-/825
+    config:
+      section: 1995
+      minutes_folders: [825]
+    collector: null
+    enabled: false

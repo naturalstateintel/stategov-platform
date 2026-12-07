@@ -1,0 +1,217 @@
+# Hot Spring County: the registry for The Square.
+# Schema: src/legtrack_platform/docket/registry/schema.py
+# Guide:  docs/docket-registry-yaml.md
+#
+# School districts only, written 2026-10-27 by statewide WS7 (plan section
+# 10, item 6). Each district here is one the geography spine
+# (docket/geo_spine_data, governments.csv.gz) puts in this county, and each
+# entry is disabled, so nothing here is served yet. The county, its cities
+# and towns come with WS8. Sources and coverage states follow the WS8a rules
+# (benton.yaml's header): platforms and URLs come only from the lane 03 and
+# lane 04 research and their stored survey files, nothing was fetched to
+# write this file, and a board with no researched records location stays
+# coverage_state unknown with no sources. School boards are tier A.
+
+schema_version: 1
+scope: county
+county:
+  name: Hot Spring County
+  fips: '05059'
+places: []
+jurisdictions:
+- slug: malvern-special-school-district
+  level: schools
+  kind: school_district
+  name: Malvern Special School District
+  geoid: '0509240'
+  boundary_layer: school_district
+  spine_id: 'dd77e99b-fa1e-5eea-b44a-e0968e978aef'
+  enabled: false
+- slug: bismarck-public-schools
+  level: schools
+  kind: school_district
+  name: Bismarck Public Schools
+  geoid: '0503240'
+  boundary_layer: school_district
+  spine_id: 'c02ca651-d064-5043-b7ab-0789e1fadaaa'
+  enabled: false
+- slug: glen-rose-school-district
+  level: schools
+  kind: school_district
+  name: Glen Rose School District
+  geoid: '0506630'
+  boundary_layer: school_district
+  spine_id: '85930e5e-06ad-5128-9330-f225657618d5'
+  enabled: false
+- slug: magnet-cove-school-district
+  level: schools
+  kind: school_district
+  name: Magnet Cove School District
+  geoid: '0509190'
+  boundary_layer: school_district
+  spine_id: '9754e828-8f6a-5612-a1ca-3afeda26c48d'
+  enabled: false
+- slug: ouachita-school-district
+  level: schools
+  kind: school_district
+  name: Ouachita School District
+  geoid: '0510980'
+  boundary_layer: school_district
+  spine_id: '14c1f64c-11ce-5fb5-bcbc-858dda5335d3'
+  enabled: false
+bodies:
+# Evidence: lane 03 Apptegy sitemap pass (~/square-survey/apptegy_out_k.json on Office): board
+# agenda or minutes folder in the sitemap (10 found); lane 04 site census (district_sites.csv):
+# the district site runs on Apptegy.
+- slug: malvern-school-board
+  jurisdiction: malvern-special-school-district
+  level: schools
+  kind: school_board
+  name: Malvern Special School District Board of Directors
+  short_name: School Board
+  website_url: null
+  video_channel_url: null
+  seat_layer: school_zone
+  seat_key: '09240'
+  enabled: false
+  tier: A
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources:
+  - key: thrillshare
+    roles: [agenda, minutes]
+    platform: apptegy
+    adapter: thrillshare
+    url: https://www.malvernleopards.org/documents/school-board/school-board-meeting-minutes/516248
+    collector: null
+    enabled: false
+# Evidence: lane 03 school survey (~/square-survey/schools_out_class.json on Office): board page
+# with 27 PDFs and 25 minutes links; lane 04 site census (district_sites.csv): the district site
+# runs on SmartSites (ParentSquare).
+- slug: bismarck-school-board
+  jurisdiction: bismarck-public-schools
+  level: schools
+  kind: school_board
+  name: Bismarck Public Schools Board of Directors
+  short_name: School Board
+  website_url: null
+  video_channel_url: null
+  seat_layer: school_zone
+  seat_key: '03240'
+  enabled: false
+  tier: A
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources:
+  - key: board_page
+    roles: [agenda, minutes]
+    platform: smartsites
+    adapter: smartsites
+    url: https://www.bismarcklions.net/school-board-meetings
+    collector: null
+    enabled: false
+# Evidence: lane 03 school survey (~/square-survey/schools_out_class.json on Office): board page
+# with 240 PDFs and 159 minutes links; lane 04 site census (district_sites.csv): the district
+# site runs on SmartSites (ParentSquare).
+- slug: glen-rose-school-board
+  jurisdiction: glen-rose-school-district
+  level: schools
+  kind: school_board
+  name: Glen Rose School District Board of Directors
+  short_name: School Board
+  website_url: null
+  video_channel_url: null
+  enabled: false
+  tier: A
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources:
+  - key: board_page
+    roles: [agenda, minutes]
+    platform: smartsites
+    adapter: smartsites
+    url: https://www.grbeavers.org/79348_2
+    collector: null
+    enabled: false
+# Evidence: lane 03 school survey (~/square-survey/schools_out_class.json on Office): board page
+# with 63 PDFs and 65 minutes links; lane 04 site census (district_sites.csv): the district site
+# runs on SmartSites (ParentSquare).
+- slug: magnet-cove-school-board
+  jurisdiction: magnet-cove-school-district
+  level: schools
+  kind: school_board
+  name: Magnet Cove School District Board of Directors
+  short_name: School Board
+  website_url: null
+  video_channel_url: null
+  enabled: false
+  tier: A
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources:
+  - key: board_page
+    roles: [agenda, minutes]
+    platform: smartsites
+    adapter: smartsites
+    url: https://magnetcove.k12.ar.us/140437_2
+    collector: null
+    enabled: false
+# Evidence: lane 04 (04-school-districts.md; ~/square-research/04-school on Office) and lane 03
+# school survey (~/square-survey/schools_out_class.json on Office): no board records location
+# found; lane 04 site census (district_sites.csv): the district site runs on Apptegy.
+# Fill pass 2026-10-28 (polite reads from docket-ingester; ~/square-survey/ws7/fill_out on
+# Office): still unknown: no board agenda or minutes folder found in the first 10 Thrillshare
+# listings (section 267803).
+- slug: ouachita-school-board
+  jurisdiction: ouachita-school-district
+  level: schools
+  kind: school_board
+  name: Ouachita School District Board of Directors
+  short_name: School Board
+  website_url: null
+  video_channel_url: null
+  enabled: false
+  tier: A
+  records_mode: null
+  coverage_state: unknown
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources: []

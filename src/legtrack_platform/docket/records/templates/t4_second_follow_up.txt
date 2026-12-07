@@ -1,0 +1,11 @@
+# T4. Second follow-up.
+# When: 12 business days after the request with no reply. In the same thread.
+# The only template that cites the written-reply rule. Anything past this is a phone call (day 20) or Tal's call.
+Subject: Re: {parent_subject}
+
+{greeting}
+
+I'm following up on my request of {parent_sent_text} for the approved {record_name} of the {body_name}'s {meeting_text} meeting. I know your office is busy. If the meeting's record isn't approved yet, or isn't kept, a quick note saying so is all I need (Ark. Code Ann. § 25-19-105(a)(3) asks for a written reply in those cases). I'm also happy to call if that's easier: {signer_phone}.
+
+Thank you,
+{signer_name}

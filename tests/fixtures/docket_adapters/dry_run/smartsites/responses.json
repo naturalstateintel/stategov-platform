@@ -1,0 +1,161 @@
+{
+ "fetched": "2026-10-27",
+ "responses": {
+  "https://hsdlions.org/309624_2": {
+   "status": 200,
+   "content_type": "text/html; charset=UTF-8",
+   "location": null,
+   "file": "bcb4f45b475840b3.gz"
+  },
+  "https://hsdlions.org/425336_2": {
+   "status": 200,
+   "content_type": "text/html; charset=UTF-8",
+   "location": null,
+   "file": "d285c6b36626b023.gz"
+  },
+  "https://www.warrensd.org/board-of-education-home": {
+   "status": 200,
+   "content_type": "text/html; charset=UTF-8",
+   "location": null,
+   "file": "36d12df6b09b4bd7.gz"
+  },
+  "https://www.warrensd.org/83150_3": {
+   "status": 302,
+   "content_type": "text/html; charset=UTF-8",
+   "location": "https://docs.google.com/document/d/1k7yD22-K4Z-KrztYWQ6_yui2K2bff4DbdysgnXBE5KU/edit?tab=t.0",
+   "file": "fad0faae8758f5d0.gz"
+  },
+  "https://docs.google.com/document/d/1k7yD22-K4Z-KrztYWQ6_yui2K2bff4DbdysgnXBE5KU/edit?tab=t.0": {
+   "status": 200,
+   "content_type": "text/html; charset=utf-8",
+   "location": null,
+   "file": "5636d6ebde5929d6.gz"
+  },
+  "https://www.warrensd.org/meeting-information": {
+   "status": 200,
+   "content_type": "text/html; charset=UTF-8",
+   "location": null,
+   "file": "a60bf2d48384b51c.gz"
+  },
+  "https://www.warrensd.org/123087_2": {
+   "status": 302,
+   "content_type": "text/html; charset=UTF-8",
+   "location": "/board-of-education",
+   "file": "bc6bb0be6e4372f8.gz"
+  },
+  "https://www.warrensd.org/board-of-education": {
+   "status": 302,
+   "content_type": "text/html; charset=UTF-8",
+   "location": "/board-of-education-home",
+   "file": "26a922ef40d12057.gz"
+  },
+  "https://www.beardenschools.org/board-minutes-2024-2025": {
+   "status": 200,
+   "content_type": "text/html; charset=UTF-8",
+   "location": null,
+   "file": "8ad9eae6651627fe.gz"
+  },
+  "https://www.beardenschools.org/board-minutes": {
+   "status": 200,
+   "content_type": "text/html; charset=UTF-8",
+   "location": null,
+   "file": "5634e9149a96deab.gz"
+  },
+  "https://www.beardenschools.org/board-minutes-2026-2027": {
+   "status": 200,
+   "content_type": "text/html; charset=UTF-8",
+   "location": null,
+   "file": "5181946fa73d1955.gz"
+  },
+  "https://www.beardenschools.org/168138_3": {
+   "status": 200,
+   "content_type": "text/html; charset=UTF-8",
+   "location": null,
+   "file": "0c2c0527d8ee12cb.gz"
+  },
+  "https://www.gf.k12.ar.us/board-minutes": {
+   "status": 200,
+   "content_type": "text/html; charset=UTF-8",
+   "location": null,
+   "file": "76695fa589b0cc64.gz"
+  },
+  "https://www.gf.k12.ar.us/board-of-education": {
+   "status": 302,
+   "content_type": "text/html; charset=UTF-8",
+   "location": "/board-of-education-home",
+   "file": "ace8ebbe5b9858d2.gz"
+  },
+  "https://www.gf.k12.ar.us/board-of-education-home": {
+   "status": 200,
+   "content_type": "text/html; charset=UTF-8",
+   "location": null,
+   "file": "f3f41a56d940c579.gz"
+  },
+  "https://www.gf.k12.ar.us/board-agenda": {
+   "status": 200,
+   "content_type": "text/html; charset=UTF-8",
+   "location": null,
+   "file": "542e0f78dab7caf2.gz"
+  },
+  "https://www.tigers.wsc.k12.ar.us/board-meeting-agendas": {
+   "status": 200,
+   "content_type": "text/html; charset=UTF-8",
+   "location": null,
+   "file": "f35e452d22e8513b.gz"
+  },
+  "https://www.tigers.wsc.k12.ar.us/board-minutes": {
+   "status": 200,
+   "content_type": "text/html; charset=UTF-8",
+   "location": null,
+   "file": "aa4124a30ff8eb71.gz"
+  },
+  "https://www.tigers.wsc.k12.ar.us/minutes-of-regular-and-special-boar": {
+   "status": 200,
+   "content_type": "text/html; charset=UTF-8",
+   "location": null,
+   "file": "86d0282f769aec57.gz"
+  },
+  "https://indians.wsc.k12.ar.us/109342_2": {
+   "status": 200,
+   "content_type": "text/html; charset=UTF-8",
+   "location": null,
+   "file": "e384cc0e769b3960.gz"
+  },
+  "https://www.shbears.org/399261_2": {
+   "status": 200,
+   "content_type": "text/html; charset=UTF-8",
+   "location": null,
+   "file": "8c1bbc5efe225003.gz"
+  },
+  "https://shbears.org/sri": {
+   "status": 301,
+   "content_type": "text/html; charset=UTF-8",
+   "location": "https://www.shbears.org/sri",
+   "file": "a3e7c78214f072c4.gz"
+  },
+  "https://www.shbears.org/sri": {
+   "status": 200,
+   "content_type": "text/html; charset=UTF-8",
+   "location": null,
+   "file": "762c25c2bfcd74c9.gz"
+  },
+  "https://trumannwildcat.com/school-board-agendas-policies-and-m": {
+   "status": 200,
+   "content_type": "text/html; charset=UTF-8",
+   "location": null,
+   "file": "b9996898873d5a4b.gz"
+  },
+  "https://hbgsd.org/school-board-information": {
+   "status": 200,
+   "content_type": "text/html; charset=UTF-8",
+   "location": null,
+   "file": "543a591890176eb5.gz"
+  },
+  "https://www.smackover.net/261607_2": {
+   "status": 200,
+   "content_type": "text/html; charset=UTF-8",
+   "location": null,
+   "file": "352015cefa069422.gz"
+  }
+ }
+}

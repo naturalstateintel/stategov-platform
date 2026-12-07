@@ -1,0 +1,283 @@
+{
+  "body_id": "a2c12db3-95e2-4179-8f8c-211cea3a37be",
+  "body_slug": "garland-quorum-court",
+  "body_name": "Garland County Quorum Court",
+  "roster_url": "https://www.garlandcounty.org/m/directory/department?did=37",
+  "roster_source_id": "c6f3c6ba-4d2d-4c55-9910-4d6955b1fd3e",
+  "fetched_at": "2026-10-27T13:20:02+00:00",
+  "rule": "Each photo is paired with a member only by the name printed next to it on the body's own roster page. A person checks every candidate and sets approved, reviewed_by and reviewed_at. Nothing is shown until then.",
+  "counts": {
+    "candidate": 13
+  },
+  "entries": [
+    {
+      "member_id": "050214c7-18ca-4f2d-a655-a9dda9d1d357",
+      "member_name": "Micah Braughton",
+      "seat": "District 1",
+      "photo_url": "https://www.garlandcounty.org/ImageRepository/Document?documentID=6352",
+      "printed_on_page": "Micah Braughton Justice of the Peace District 1",
+      "alt": "Profile picture of Micah Braughton",
+      "how": "same block",
+      "image": {
+        "content_type": "image/jpeg",
+        "bytes": 160036,
+        "sha256": "c072b85f42f7e136f7956e39f0a12963b2e6ed1858e9b66cc0baca4cfdcd26fa"
+      },
+      "status": "candidate",
+      "note": null,
+      "approved": true,
+      "reviewed_by": "Records Reviewer",
+      "reviewed_at": "2026-10-27"
+    },
+    {
+      "member_id": "0fad7a96-5b6d-44d8-b30e-086ac93457e3",
+      "member_name": "Thomas Anderson",
+      "seat": "District 2",
+      "photo_url": "https://www.garlandcounty.org/ImageRepository/Document?documentID=3043",
+      "printed_on_page": "Thomas Anderson Justice of the Peace District 2",
+      "alt": "Profile picture of Thomas Anderson",
+      "how": "same block",
+      "image": {
+        "content_type": "image/jpeg",
+        "bytes": 15051,
+        "sha256": "25cad07a5b6267e26bb1bad583e961cd4ede1fb873444f50cd5d2a074d232e79"
+      },
+      "status": "candidate",
+      "note": null,
+      "approved": true,
+      "reviewed_by": "Records Reviewer",
+      "reviewed_at": "2026-10-27"
+    },
+    {
+      "member_id": "efaacee0-fc9b-4222-97f0-bc6c2bd94b5d",
+      "member_name": "Susan Garner Jones",
+      "seat": "District 3",
+      "photo_url": "https://www.garlandcounty.org/ImageRepository/Document?documentID=7357",
+      "printed_on_page": "Susan Garner Jones Justice of the Peace District 3",
+      "alt": "Profile picture of Susan Garner Jones",
+      "how": "same block",
+      "image": {
+        "content_type": "image/jpeg",
+        "bytes": 445795,
+        "sha256": "6cd0d7830467a38d0c19ac766a5640e741215170de0089e0976f030208920ae2"
+      },
+      "status": "candidate",
+      "note": null,
+      "approved": true,
+      "reviewed_by": "Records Reviewer",
+      "reviewed_at": "2026-10-27"
+    },
+    {
+      "member_id": "bcf079ba-349c-4ff4-84e2-45c8d07bf0a2",
+      "member_name": "Jimmy Young",
+      "seat": "District 4",
+      "photo_url": "https://www.garlandcounty.org/ImageRepository/Document?documentID=3051",
+      "printed_on_page": "Jimmy Young Justice of the Peace District 4",
+      "alt": "Profile picture of Jimmy Young",
+      "how": "same block",
+      "image": {
+        "content_type": "image/jpeg",
+        "bytes": 16643,
+        "sha256": "69ad28c24101958caa2054d1461d2adcefaff4b181c4797bbe4fe07ad228a611"
+      },
+      "status": "candidate",
+      "note": null,
+      "approved": true,
+      "reviewed_by": "Records Reviewer",
+      "reviewed_at": "2026-10-27"
+    },
+    {
+      "member_id": "5c32d6e5-5bb0-4131-b2e4-a5ee4fbdabb9",
+      "member_name": "Ralf Bailes",
+      "seat": "District 5",
+      "photo_url": "https://www.garlandcounty.org/ImageRepository/Document?documentID=7355",
+      "printed_on_page": "Ralf Bailes Justice of the Peace District 5",
+      "alt": "Profile picture of Ralf Bailes",
+      "how": "same block",
+      "image": {
+        "content_type": "image/jpeg",
+        "bytes": 410296,
+        "sha256": "38c256bacad8080c1363679fd3f40c5bb1224b6ee80e21a324ea4cdac29884c6"
+      },
+      "status": "candidate",
+      "note": null,
+      "approved": true,
+      "reviewed_by": "Records Reviewer",
+      "reviewed_at": "2026-10-27"
+    },
+    {
+      "member_id": "604782a4-04b0-4743-b208-7939fd198465",
+      "member_name": "Ben Hooten",
+      "seat": "District 6",
+      "photo_url": "https://www.garlandcounty.org/ImageRepository/Document?documentID=7354",
+      "printed_on_page": "Ben Hooten Justice of the Peace District 6",
+      "alt": "Profile picture of Ben Hooten",
+      "how": "same block",
+      "image": {
+        "content_type": "image/jpeg",
+        "bytes": 440205,
+        "sha256": "1916d39a2feca02ddb99501c919b1101d33674b810ffa0d7f874e2bdf73549bb"
+      },
+      "status": "candidate",
+      "note": null,
+      "approved": true,
+      "reviewed_by": "Records Reviewer",
+      "reviewed_at": "2026-10-27"
+    },
+    {
+      "member_id": "2f429ed3-3596-4826-bc2c-d37a060c1653",
+      "member_name": "Dayton Myers",
+      "seat": "District 7",
+      "photo_url": "https://www.garlandcounty.org/ImageRepository/Document?documentID=6345",
+      "printed_on_page": "Dayton Myers Justice of the Peace District 7",
+      "alt": "Profile picture of Dayton Myers",
+      "how": "same block",
+      "image": {
+        "content_type": "image/jpeg",
+        "bytes": 30248,
+        "sha256": "1525974427c6a88b34cab9590f4215bba8c775c1be2e43815b891c838ace4006"
+      },
+      "status": "candidate",
+      "note": null,
+      "approved": true,
+      "reviewed_by": "Records Reviewer",
+      "reviewed_at": "2026-10-27"
+    },
+    {
+      "member_id": "27cd4ed3-ba86-4487-bd87-151580707c1d",
+      "member_name": "Alan Floyd",
+      "seat": "District 8",
+      "photo_url": "https://www.garlandcounty.org/ImageRepository/Document?documentID=7353",
+      "printed_on_page": "Alan Floyd Justice of the Peace District 8",
+      "alt": "Profile picture of Alan Floyd",
+      "how": "same block",
+      "image": {
+        "content_type": "image/jpeg",
+        "bytes": 268428,
+        "sha256": "09428512a768e503d5e18fa342c82969a5c161cfd9fb3c52022c5ceda52d7ebb"
+      },
+      "status": "candidate",
+      "note": null,
+      "approved": true,
+      "reviewed_by": "Records Reviewer",
+      "reviewed_at": "2026-10-27"
+    },
+    {
+      "member_id": "f9886820-7c76-47de-abaf-88c237c93576",
+      "member_name": "Dr. Brian Peters",
+      "seat": "District 9",
+      "photo_url": "https://www.garlandcounty.org/ImageRepository/Document?documentID=6344",
+      "printed_on_page": "Dr. Brian Peters Justice of the Peace District 9",
+      "alt": "Profile picture of Dr. Brian Peters",
+      "how": "same block",
+      "image": {
+        "content_type": "image/jpeg",
+        "bytes": 135405,
+        "sha256": "bfc1111699832f95deea6374fc59c90ab92bb64b90e0b49382cab1059b97f44b"
+      },
+      "status": "candidate",
+      "note": null,
+      "approved": true,
+      "reviewed_by": "Records Reviewer",
+      "reviewed_at": "2026-10-27"
+    },
+    {
+      "member_id": "0789bd7c-4aea-449e-ae6b-a43e23839bad",
+      "member_name": "Debbie McGrew",
+      "seat": "District 10",
+      "photo_url": "https://www.garlandcounty.org/ImageRepository/Document?documentID=7656",
+      "printed_on_page": "Debbie McGrew Justice of the Peace District 10",
+      "alt": "Profile picture of Debbie McGrew",
+      "how": "same block",
+      "image": {
+        "content_type": "image/jpeg",
+        "bytes": 158637,
+        "sha256": "773134ce0e82d64bb672725aaf974a7b375fcce8d0e20925a88f7c85aeda4bec"
+      },
+      "status": "candidate",
+      "note": null,
+      "approved": true,
+      "reviewed_by": "Records Reviewer",
+      "reviewed_at": "2026-10-27"
+    },
+    {
+      "member_id": "fa51d78b-636a-42c5-9152-286c260d6bca",
+      "member_name": "Ronald (Nub) Hunter",
+      "seat": "District 11",
+      "photo_url": "https://www.garlandcounty.org/ImageRepository/Document?documentID=3028",
+      "printed_on_page": "Ronald (Nub) Hunter Justice of the Peace District 11",
+      "alt": "Profile picture of Ronald (Nub) Hunter",
+      "how": "same block",
+      "image": {
+        "content_type": "image/jpeg",
+        "bytes": 19662,
+        "sha256": "35c3e09f6b18ff3996b967b002f541a78b3c381101a0fc4dbc6dd2b26716daf6"
+      },
+      "status": "candidate",
+      "note": null,
+      "approved": true,
+      "reviewed_by": "Records Reviewer",
+      "reviewed_at": "2026-10-27"
+    },
+    {
+      "member_id": "1b74d34f-4e17-4a11-b3e3-3905e8645fbd",
+      "member_name": "Jeremy Brown",
+      "seat": "District 12",
+      "photo_url": "https://www.garlandcounty.org/ImageRepository/Document?documentID=7426",
+      "printed_on_page": "Jeremy Brown Justice of the Peace District 12",
+      "alt": "Profile picture of Jeremy Brown",
+      "how": "same block",
+      "image": {
+        "content_type": "image/jpeg",
+        "bytes": 93331,
+        "sha256": "3fd1cb2ddf000c0dd95768cac1f066072628dcf4c9942a6b05c65343e916d3d7"
+      },
+      "status": "candidate",
+      "note": null,
+      "approved": true,
+      "reviewed_by": "Records Reviewer",
+      "reviewed_at": "2026-10-27"
+    },
+    {
+      "member_id": "f220e69d-e8c2-4d44-8101-1065685908fa",
+      "member_name": "Ralph Edds",
+      "seat": "District 13",
+      "photo_url": "https://www.garlandcounty.org/ImageRepository/Document?documentID=7356",
+      "printed_on_page": "Ralph Edds Justice of the Peace District 13",
+      "alt": "Profile picture of Ralph Edds",
+      "how": "same block",
+      "image": {
+        "content_type": "image/jpeg",
+        "bytes": 409500,
+        "sha256": "afd00f926d859c73b429979b2db2e07628ec701b8d148661f11632b1ce81f002"
+      },
+      "status": "candidate",
+      "note": null,
+      "approved": true,
+      "reviewed_by": "Records Reviewer",
+      "reviewed_at": "2026-10-27"
+    }
+  ],
+  "skipped": [
+    {
+      "photo_url": "https://www.garlandcounty.org/ImageRepository/Document?documentID=7799",
+      "reason": "no member's name printed next to it",
+      "printed": null
+    },
+    {
+      "photo_url": "https://www.garlandcounty.org/ImageRepository/Document?documentID=7802",
+      "reason": "no member's name printed next to it",
+      "printed": null
+    },
+    {
+      "photo_url": "https://www.garlandcounty.org/ImageRepository/Document?documentID=7805",
+      "reason": "no member's name printed next to it",
+      "printed": null
+    },
+    {
+      "photo_url": "https://www.garlandcounty.org/ImageRepository/Document?documentId=7807",
+      "reason": "no member's name printed next to it",
+      "printed": null
+    }
+  ]
+}

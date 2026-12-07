@@ -1,0 +1,151 @@
+# Greene County: the registry for The Square.
+# Schema: src/legtrack_platform/docket/registry/schema.py
+# Guide:  docs/docket-registry-yaml.md
+#
+# School districts only, written 2026-10-27 by statewide WS7 (plan section
+# 10, item 6). Each district here is one the geography spine
+# (docket/geo_spine_data, governments.csv.gz) puts in this county, and each
+# entry is disabled, so nothing here is served yet. The county, its cities
+# and towns come with WS8. Sources and coverage states follow the WS8a rules
+# (benton.yaml's header): platforms and URLs come only from the lane 03 and
+# lane 04 research and their stored survey files, nothing was fetched to
+# write this file, and a board with no researched records location stays
+# coverage_state unknown with no sources. School boards are tier A.
+
+schema_version: 1
+scope: county
+county:
+  name: Greene County
+  fips: '05055'
+places: []
+jurisdictions:
+- slug: paragould-school-district
+  level: schools
+  kind: school_district
+  name: Paragould School District
+  geoid: '0500017'
+  boundary_layer: school_district
+  spine_id: '24dfebb9-86be-5403-8efa-e820042b37db'
+  enabled: false
+- slug: greene-county-technical-school-district
+  level: schools
+  kind: school_district
+  name: Greene County Technical School District
+  geoid: '0513080'
+  boundary_layer: school_district
+  spine_id: '62bf832b-021b-5101-878d-57bf23ee5da7'
+  enabled: false
+- slug: marmaduke-school-district
+  level: schools
+  kind: school_district
+  name: Marmaduke School District
+  geoid: '0500016'
+  boundary_layer: school_district
+  spine_id: '6af63599-1e2f-56cc-acdd-fd424db48c36'
+  enabled: false
+bodies:
+# Evidence: lane 03 Apptegy sitemap pass (~/square-survey/apptegy_out_k.json on Office): board
+# agenda or minutes folder in the sitemap (4 found); lane 04 site census (district_sites.csv):
+# the district site runs on Apptegy.
+- slug: paragould-school-board
+  jurisdiction: paragould-school-district
+  level: schools
+  kind: school_board
+  name: Paragould School District Board of Directors
+  short_name: School Board
+  website_url: null
+  video_channel_url: null
+  seat_layer: school_zone
+  seat_key: '00017'
+  enabled: false
+  tier: A
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources:
+  - key: thrillshare
+    roles: [agenda, minutes]
+    platform: apptegy
+    adapter: thrillshare
+    url: https://www.paragould.k12.ar.us/documents/state-required-information/school-board-/school-board-meeting-minutes-2021-22/234754
+    collector: null
+    enabled: false
+# Evidence: lane 04 (04-school-districts.md; ~/square-research/04-school on Office) and lane 03
+# school survey (~/square-survey/schools_out_class.json on Office): no board records location
+# found (home page status 406); lane 04 site census (district_sites.csv): the district site runs
+# on Apptegy.
+# Fill pass 2026-10-28 (polite reads from docket-ingester; ~/square-survey/ws7/fill_out on
+# Office): Board Minutes holds a year folder per school year and a Board Meeting Agendas folder.
+- slug: greene-county-tech-school-board
+  jurisdiction: greene-county-technical-school-district
+  level: schools
+  kind: school_board
+  name: Greene County Technical School District Board of Directors
+  short_name: School Board
+  website_url: null
+  video_channel_url: null
+  seat_layer: school_zone
+  seat_key: '13080'
+  enabled: false
+  tier: A
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources:
+  - key: thrillshare
+    roles: [agenda, minutes]
+    platform: apptegy
+    adapter: thrillshare
+    url: https://www.gctsd.k12.ar.us/
+    config:
+      section: 178797
+      agenda_folders: [23172589]
+      minutes_folders: [23172202]
+      skip: "schedule"
+    collector: null
+    enabled: false
+# Evidence: lane 03 Apptegy sitemap pass (~/square-survey/apptegy_out_k.json on Office): board
+# agenda or minutes folder in the sitemap (5 found); lane 04 site census (district_sites.csv):
+# the district site runs on Apptegy.
+- slug: marmaduke-school-board
+  jurisdiction: marmaduke-school-district
+  level: schools
+  kind: school_board
+  name: Marmaduke School District Board of Directors
+  short_name: School Board
+  website_url: null
+  video_channel_url: null
+  enabled: false
+  tier: A
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources:
+  - key: thrillshare
+    roles: [agenda, minutes]
+    platform: apptegy
+    adapter: thrillshare
+    url: https://marmadukear.sites.thrillshare.com/documents/state-required-information/school-board-agenda/833775
+    collector: null
+    enabled: false

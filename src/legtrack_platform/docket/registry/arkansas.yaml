@@ -1,0 +1,104 @@
+# Arkansas County: the registry for The Square.
+# Schema: src/legtrack_platform/docket/registry/schema.py
+# Guide:  docs/docket-registry-yaml.md
+#
+# School districts only, written 2026-10-27 by statewide WS7 (plan section
+# 10, item 6). Each district here is one the geography spine
+# (docket/geo_spine_data, governments.csv.gz) puts in this county, and each
+# entry is disabled, so nothing here is served yet. The county, its cities
+# and towns come with WS8. Sources and coverage states follow the WS8a rules
+# (benton.yaml's header): platforms and URLs come only from the lane 03 and
+# lane 04 research and their stored survey files, nothing was fetched to
+# write this file, and a board with no researched records location stays
+# coverage_state unknown with no sources. School boards are tier A.
+
+schema_version: 1
+scope: county
+county:
+  name: Arkansas County
+  fips: '05001'
+places: []
+jurisdictions:
+- slug: stuttgart-school-district
+  level: schools
+  kind: school_district
+  name: Stuttgart School District
+  geoid: '0512960'
+  boundary_layer: school_district
+  spine_id: '80e7bac6-dd66-5aa7-8c5a-cbc42bb5e6f2'
+  enabled: false
+- slug: dewitt-school-district
+  level: schools
+  kind: school_district
+  name: DeWitt School District
+  geoid: '0500001'
+  boundary_layer: school_district
+  spine_id: 'f560bdbe-56eb-5f8d-b07d-6025665543ee'
+  enabled: false
+bodies:
+# Evidence: lane 03 Apptegy sitemap pass (~/square-survey/apptegy_out_k.json on Office): board
+# agenda or minutes folder in the sitemap (8 found); lane 04 site census (district_sites.csv):
+# the district site runs on Apptegy.
+- slug: stuttgart-school-board
+  jurisdiction: stuttgart-school-district
+  level: schools
+  kind: school_board
+  name: Stuttgart School District Board of Directors
+  short_name: School Board
+  website_url: null
+  video_channel_url: null
+  seat_layer: school_zone
+  seat_key: '12960'
+  enabled: false
+  tier: A
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources:
+  - key: thrillshare
+    roles: [agenda, minutes]
+    platform: apptegy
+    adapter: thrillshare
+    url: https://www.stuttgartschools.org/documents/state-required-information/d.-school-board-agenda,-minutes-and-projected-meeting-dates/3720
+    collector: null
+    enabled: false
+# Evidence: lane 03 Apptegy sitemap pass (~/square-survey/apptegy_out_k.json on Office): board
+# agenda or minutes folder in the sitemap (12 found); lane 04 site census (district_sites.csv):
+# the district site runs on Apptegy.
+- slug: dewitt-school-board
+  jurisdiction: dewitt-school-district
+  level: schools
+  kind: school_board
+  name: DeWitt School District Board of Directors
+  short_name: School Board
+  website_url: null
+  video_channel_url: null
+  seat_layer: school_zone
+  seat_key: '00001'
+  enabled: false
+  tier: A
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources:
+  - key: thrillshare
+    roles: [agenda, minutes]
+    platform: apptegy
+    adapter: thrillshare
+    url: https://www.dewittdragons.net/documents/policy,-data-and-informational-documents/school-board-minutes/157063
+    collector: null
+    enabled: false

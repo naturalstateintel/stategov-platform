@@ -1,0 +1,187 @@
+# Lonoke County: the registry for The Square.
+# Schema: src/legtrack_platform/docket/registry/schema.py
+# Guide:  docs/docket-registry-yaml.md
+#
+# School districts only, written 2026-10-27 by statewide WS7 (plan section
+# 10, item 6). Each district here is one the geography spine
+# (docket/geo_spine_data, governments.csv.gz) puts in this county, and each
+# entry is disabled, so nothing here is served yet. The county, its cities
+# and towns come with WS8. Sources and coverage states follow the WS8a rules
+# (benton.yaml's header): platforms and URLs come only from the lane 03 and
+# lane 04 research and their stored survey files, nothing was fetched to
+# write this file, and a board with no researched records location stays
+# coverage_state unknown with no sources. School boards are tier A.
+
+schema_version: 1
+scope: county
+county:
+  name: Lonoke County
+  fips: '05085'
+places: []
+jurisdictions:
+- slug: cabot-public-schools
+  level: schools
+  kind: school_district
+  name: Cabot Public Schools
+  geoid: '0503750'
+  boundary_layer: school_district
+  spine_id: '80351015-806f-5cbf-9bff-6529117da329'
+  enabled: false
+- slug: lonoke-school-district
+  level: schools
+  kind: school_district
+  name: Lonoke School District
+  geoid: '0509060'
+  boundary_layer: school_district
+  spine_id: '93a98bbd-0d39-5a06-8faa-4bdf5ece3d65'
+  enabled: false
+- slug: carlisle-school-district
+  level: schools
+  kind: school_district
+  name: Carlisle School District
+  geoid: '0503960'
+  boundary_layer: school_district
+  spine_id: 'e4aa141d-6769-5b77-94a5-21d46346cef0'
+  enabled: false
+- slug: england-school-district
+  level: schools
+  kind: school_district
+  name: England School District
+  geoid: '0505850'
+  boundary_layer: school_district
+  spine_id: '48b15bf4-2a19-5a67-9682-2eedd6e2de81'
+  enabled: false
+bodies:
+# Evidence: lane 04 (04-school-districts.md; ~/square-research/04-school on Office) and lane 03
+# school survey (~/square-survey/schools_out_class.json on Office): no board records location
+# found.
+- slug: cabot-school-board
+  jurisdiction: cabot-public-schools
+  level: schools
+  kind: school_board
+  name: Cabot Public Schools Board of Directors
+  short_name: School Board
+  website_url: null
+  video_channel_url: null
+  seat_layer: school_zone
+  seat_key: '03750'
+  enabled: false
+  tier: A
+  records_mode: null
+  coverage_state: unknown
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources: []
+# Evidence: lane 04 (04-school-districts.md; ~/square-research/04-school on Office): Diligent
+# Community portal linked from the district site; lane 03 (03-agenda-platforms.md) and lane 04
+# (04-school-districts.md; ~/square-research/04-school on Office): BoardDocs; lane 04 site
+# census (district_sites.csv): the district site runs on Finalsite.
+- slug: lonoke-school-board
+  jurisdiction: lonoke-school-district
+  level: schools
+  kind: school_board
+  name: Lonoke School District Board of Directors
+  short_name: School Board
+  website_url: null
+  video_channel_url: null
+  seat_layer: school_zone
+  seat_key: '09060'
+  enabled: false
+  tier: A
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources:
+  - key: diligent
+    roles: [agenda, minutes]
+    platform: diligent
+    adapter: diligent
+    url: https://lonokeschools.community.diligentoneplatform.com/Portal/
+    collector: null
+    enabled: false
+  - key: boarddocs
+    roles: [agenda, packet, minutes]
+    platform: boarddocs
+    adapter: boarddocs
+    url: http://www.boarddocs.com/ar/lpsd/Board.nsf
+    collector: null
+    enabled: false
+# Evidence: lane 04 (04-school-districts.md; ~/square-research/04-school on Office) and lane 03
+# school survey (~/square-survey/schools_out_class.json on Office): no board records location
+# found; lane 04 site census (district_sites.csv): the district site runs on SmartSites
+# (ParentSquare).
+# Fill pass 2026-10-28 (polite reads from docket-ingester; ~/square-survey/ws7/fill_out on
+# Office): the board page links a Google Drive folder School Board Minutes and Agendas. No
+# adapter reads Drive, so this page lists nothing yet.
+- slug: carlisle-school-board
+  jurisdiction: carlisle-school-district
+  level: schools
+  kind: school_board
+  name: Carlisle School District Board of Directors
+  short_name: School Board
+  website_url: null
+  video_channel_url: null
+  seat_layer: school_zone
+  seat_key: '03960'
+  enabled: false
+  tier: A
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources:
+  - key: board_page
+    roles: [agenda, minutes]
+    platform: smartsites
+    adapter: smartsites
+    url: https://www.carlisle.k12.ar.us/district-centraloffice-schoolboard-
+    collector: null
+    enabled: false
+# Evidence: lane 04 (04-school-districts.md; ~/square-research/04-school on Office) and lane 03
+# school survey (~/square-survey/schools_out_class.json on Office): no board records location
+# found; lane 04 site census (district_sites.csv): the district site runs on Apptegy.
+# Fill pass 2026-10-28 (polite reads from docket-ingester; ~/square-survey/ws7/fill_out on
+# Office): still unknown: no board agenda or minutes folder found in the first 10 Thrillshare
+# listings (section 282067).
+- slug: england-school-board
+  jurisdiction: england-school-district
+  level: schools
+  kind: school_board
+  name: England School District Board of Directors
+  short_name: School Board
+  website_url: null
+  video_channel_url: null
+  seat_layer: school_zone
+  seat_key: '05850'
+  enabled: false
+  tier: A
+  records_mode: null
+  coverage_state: unknown
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources: []

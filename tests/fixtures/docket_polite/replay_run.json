@@ -1,0 +1,4931 @@
+{
+"recorded": "production ingest run, 2026-10-26 14:03 UTC",
+"requests": [
+{
+"method": "GET",
+"status": 200,
+"host": "tigerweb.geo.census.gov",
+"url": "https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/PUMA_TAD_TAZ_UGA_ZCTA/MapServer/1/query?where=ZCTA5%3D%2772801%27&outFields=%2A&outSR=4326&f=geojson",
+"role": "reference",
+"kind": "boundary"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "tigerweb.geo.census.gov",
+"url": "https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/PUMA_TAD_TAZ_UGA_ZCTA/MapServer/1/query?where=ZCTA5%3D%2771901%27&outFields=%2A&outSR=4326&f=geojson",
+"role": "reference",
+"kind": "boundary"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "tigerweb.geo.census.gov",
+"url": "https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/PUMA_TAD_TAZ_UGA_ZCTA/MapServer/1/query?where=ZCTA5%3D%2771913%27&outFields=%2A&outSR=4326&f=geojson",
+"role": "reference",
+"kind": "boundary"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "tigerweb.geo.census.gov",
+"url": "https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/PUMA_TAD_TAZ_UGA_ZCTA/MapServer/1/query?where=ZCTA5%3D%2772315%27&outFields=%2A&outSR=4326&f=geojson",
+"role": "reference",
+"kind": "boundary"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "tigerweb.geo.census.gov",
+"url": "https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/PUMA_TAD_TAZ_UGA_ZCTA/MapServer/1/query?where=ZCTA5%3D%2772370%27&outFields=%2A&outSR=4326&f=geojson",
+"role": "reference",
+"kind": "boundary"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "tigerweb.geo.census.gov",
+"url": "https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/PUMA_TAD_TAZ_UGA_ZCTA/MapServer/1/query?where=ZCTA5%3D%2772201%27&outFields=%2A&outSR=4326&f=geojson",
+"role": "reference",
+"kind": "boundary"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "tigerweb.geo.census.gov",
+"url": "https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/PUMA_TAD_TAZ_UGA_ZCTA/MapServer/1/query?where=ZCTA5%3D%2772202%27&outFields=%2A&outSR=4326&f=geojson",
+"role": "reference",
+"kind": "boundary"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "tigerweb.geo.census.gov",
+"url": "https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/PUMA_TAD_TAZ_UGA_ZCTA/MapServer/1/query?where=ZCTA5%3D%2772204%27&outFields=%2A&outSR=4326&f=geojson",
+"role": "reference",
+"kind": "boundary"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "tigerweb.geo.census.gov",
+"url": "https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/PUMA_TAD_TAZ_UGA_ZCTA/MapServer/1/query?where=ZCTA5%3D%2772205%27&outFields=%2A&outSR=4326&f=geojson",
+"role": "reference",
+"kind": "boundary"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "tigerweb.geo.census.gov",
+"url": "https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/PUMA_TAD_TAZ_UGA_ZCTA/MapServer/1/query?where=ZCTA5%3D%2772207%27&outFields=%2A&outSR=4326&f=geojson",
+"role": "reference",
+"kind": "boundary"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "tigerweb.geo.census.gov",
+"url": "https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/PUMA_TAD_TAZ_UGA_ZCTA/MapServer/1/query?where=ZCTA5%3D%2772209%27&outFields=%2A&outSR=4326&f=geojson",
+"role": "reference",
+"kind": "boundary"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "tigerweb.geo.census.gov",
+"url": "https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/PUMA_TAD_TAZ_UGA_ZCTA/MapServer/1/query?where=ZCTA5%3D%2772211%27&outFields=%2A&outSR=4326&f=geojson",
+"role": "reference",
+"kind": "boundary"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "tigerweb.geo.census.gov",
+"url": "https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/PUMA_TAD_TAZ_UGA_ZCTA/MapServer/1/query?where=ZCTA5%3D%2772212%27&outFields=%2A&outSR=4326&f=geojson",
+"role": "reference",
+"kind": "boundary"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "tigerweb.geo.census.gov",
+"url": "https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/PUMA_TAD_TAZ_UGA_ZCTA/MapServer/1/query?where=ZCTA5%3D%2772227%27&outFields=%2A&outSR=4326&f=geojson",
+"role": "reference",
+"kind": "boundary"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "tigerweb.geo.census.gov",
+"url": "https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/tigerWMS_Current/MapServer/28/query?where=GEOID+IN+%28%270561670%27%2C+%270533400%27%2C+%270507330%27%2C+%270552580%27%2C+%270541000%27%29&outFields=%2A&outSR=4326&f=geojson",
+"role": "reference",
+"kind": "boundary"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "tigerweb.geo.census.gov",
+"url": "https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/tigerWMS_Current/MapServer/82/query?where=GEOID+IN+%28%2705115%27%2C+%2705051%27%2C+%2705093%27%2C+%2705119%27%29&outFields=%2A&outSR=4326&f=geojson",
+"role": "reference",
+"kind": "boundary"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "tigerweb.geo.census.gov",
+"url": "https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/tigerWMS_Current/MapServer/14/query?where=GEOID+IN+%28%270512060%27%2C+%270507890%27%2C+%270508670%27%2C+%270508610%27%2C+%270506420%27%2C+%270504860%27%2C+%270507920%27%2C+%270510170%27%2C+%270503320%27%2C+%270510950%27%2C+%270500029%27%2C+%270502550%27%2C+%270500045%27%2C+%270500046%27%2C+%270509000%27%2C+%270511850%27%29&outFields=%2A&outSR=4326&f=geojson",
+"role": "reference",
+"kind": "boundary"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "tigerweb.geo.census.gov",
+"url": "https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/tigerWMS_Current/MapServer/58/query?where=STATE%3D%2705%27&outFields=%2A&outSR=4326&f=geojson&geometry=-93.173879%2C35.253770%2C-93.102808%2C35.305574&geometryType=esriGeometryEnvelope&inSR=4326&spatialRel=esriSpatialRelIntersects",
+"role": "reference",
+"kind": "boundary"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "tigerweb.geo.census.gov",
+"url": "https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/tigerWMS_Current/MapServer/58/query?where=STATE%3D%2705%27&outFields=%2A&outSR=4326&f=geojson&geometry=-93.109816%2C34.429028%2C-92.813959%2C34.636479&geometryType=esriGeometryEnvelope&inSR=4326&spatialRel=esriSpatialRelIntersects",
+"role": "reference",
+"kind": "boundary"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "tigerweb.geo.census.gov",
+"url": "https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/tigerWMS_Current/MapServer/58/query?where=STATE%3D%2705%27&outFields=%2A&outSR=4326&f=geojson&geometry=-93.247706%2C34.348900%2C-92.889455%2C34.587957&geometryType=esriGeometryEnvelope&inSR=4326&spatialRel=esriSpatialRelIntersects",
+"role": "reference",
+"kind": "boundary"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "tigerweb.geo.census.gov",
+"url": "https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/tigerWMS_Current/MapServer/58/query?where=STATE%3D%2705%27&outFields=%2A&outSR=4326&f=geojson&geometry=-90.108192%2C35.741462%2C-89.640997%2C36.000860&geometryType=esriGeometryEnvelope&inSR=4326&spatialRel=esriSpatialRelIntersects",
+"role": "reference",
+"kind": "boundary"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "tigerweb.geo.census.gov",
+"url": "https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/tigerWMS_Current/MapServer/58/query?where=STATE%3D%2705%27&outFields=%2A&outSR=4326&f=geojson&geometry=-90.267513%2C35.594289%2C-89.850767%2C35.756160&geometryType=esriGeometryEnvelope&inSR=4326&spatialRel=esriSpatialRelIntersects",
+"role": "reference",
+"kind": "boundary"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "tigerweb.geo.census.gov",
+"url": "https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/tigerWMS_Current/MapServer/58/query?where=STATE%3D%2705%27&outFields=%2A&outSR=4326&f=geojson&geometry=-92.301934%2C34.738643%2C-92.262650%2C34.756489&geometryType=esriGeometryEnvelope&inSR=4326&spatialRel=esriSpatialRelIntersects",
+"role": "reference",
+"kind": "boundary"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "tigerweb.geo.census.gov",
+"url": "https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/tigerWMS_Current/MapServer/58/query?where=STATE%3D%2705%27&outFields=%2A&outSR=4326&f=geojson&geometry=-92.340056%2C34.719703%2C-92.214197%2C34.788681&geometryType=esriGeometryEnvelope&inSR=4326&spatialRel=esriSpatialRelIntersects",
+"role": "reference",
+"kind": "boundary"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "tigerweb.geo.census.gov",
+"url": "https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/tigerWMS_Current/MapServer/58/query?where=STATE%3D%2705%27&outFields=%2A&outSR=4326&f=geojson&geometry=-92.407187%2C34.674325%2C-92.301934%2C34.745700&geometryType=esriGeometryEnvelope&inSR=4326&spatialRel=esriSpatialRelIntersects",
+"role": "reference",
+"kind": "boundary"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "tigerweb.geo.census.gov",
+"url": "https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/tigerWMS_Current/MapServer/58/query?where=STATE%3D%2705%27&outFields=%2A&outSR=4326&f=geojson&geometry=-92.401102%2C34.721222%2C-92.290463%2C34.770049&geometryType=esriGeometryEnvelope&inSR=4326&spatialRel=esriSpatialRelIntersects",
+"role": "reference",
+"kind": "boundary"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "tigerweb.geo.census.gov",
+"url": "https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/tigerWMS_Current/MapServer/58/query?where=STATE%3D%2705%27&outFields=%2A&outSR=4326&f=geojson&geometry=-92.369168%2C34.759399%2C-92.314341%2C34.793553&geometryType=esriGeometryEnvelope&inSR=4326&spatialRel=esriSpatialRelIntersects",
+"role": "reference",
+"kind": "boundary"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "tigerweb.geo.census.gov",
+"url": "https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/tigerWMS_Current/MapServer/58/query?where=STATE%3D%2705%27&outFields=%2A&outSR=4326&f=geojson&geometry=-92.407181%2C34.633929%2C-92.280169%2C34.718457&geometryType=esriGeometryEnvelope&inSR=4326&spatialRel=esriSpatialRelIntersects",
+"role": "reference",
+"kind": "boundary"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "tigerweb.geo.census.gov",
+"url": "https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/tigerWMS_Current/MapServer/58/query?where=STATE%3D%2705%27&outFields=%2A&outSR=4326&f=geojson&geometry=-92.450343%2C34.718248%2C-92.390416%2C34.774492&geometryType=esriGeometryEnvelope&inSR=4326&spatialRel=esriSpatialRelIntersects",
+"role": "reference",
+"kind": "boundary"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "tigerweb.geo.census.gov",
+"url": "https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/tigerWMS_Current/MapServer/58/query?where=STATE%3D%2705%27&outFields=%2A&outSR=4326&f=geojson&geometry=-92.443904%2C34.765318%2C-92.381135%2C34.812650&geometryType=esriGeometryEnvelope&inSR=4326&spatialRel=esriSpatialRelIntersects",
+"role": "reference",
+"kind": "boundary"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "tigerweb.geo.census.gov",
+"url": "https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/tigerWMS_Current/MapServer/58/query?where=STATE%3D%2705%27&outFields=%2A&outSR=4326&f=geojson&geometry=-92.391360%2C34.757661%2C-92.356951%2C34.799876&geometryType=esriGeometryEnvelope&inSR=4326&spatialRel=esriSpatialRelIntersects",
+"role": "reference",
+"kind": "boundary"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "tigerweb.geo.census.gov",
+"url": "https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/tigerWMS_Current/MapServer/56/query?where=STATE%3D%2705%27&outFields=%2A&outSR=4326&f=geojson&geometry=-93.173879%2C35.253770%2C-93.102808%2C35.305574&geometryType=esriGeometryEnvelope&inSR=4326&spatialRel=esriSpatialRelIntersects",
+"role": "reference",
+"kind": "boundary"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "tigerweb.geo.census.gov",
+"url": "https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/tigerWMS_Current/MapServer/56/query?where=STATE%3D%2705%27&outFields=%2A&outSR=4326&f=geojson&geometry=-93.109816%2C34.429028%2C-92.813959%2C34.636479&geometryType=esriGeometryEnvelope&inSR=4326&spatialRel=esriSpatialRelIntersects",
+"role": "reference",
+"kind": "boundary"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "tigerweb.geo.census.gov",
+"url": "https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/tigerWMS_Current/MapServer/56/query?where=STATE%3D%2705%27&outFields=%2A&outSR=4326&f=geojson&geometry=-93.247706%2C34.348900%2C-92.889455%2C34.587957&geometryType=esriGeometryEnvelope&inSR=4326&spatialRel=esriSpatialRelIntersects",
+"role": "reference",
+"kind": "boundary"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "tigerweb.geo.census.gov",
+"url": "https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/tigerWMS_Current/MapServer/56/query?where=STATE%3D%2705%27&outFields=%2A&outSR=4326&f=geojson&geometry=-90.108192%2C35.741462%2C-89.640997%2C36.000860&geometryType=esriGeometryEnvelope&inSR=4326&spatialRel=esriSpatialRelIntersects",
+"role": "reference",
+"kind": "boundary"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "tigerweb.geo.census.gov",
+"url": "https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/tigerWMS_Current/MapServer/56/query?where=STATE%3D%2705%27&outFields=%2A&outSR=4326&f=geojson&geometry=-90.267513%2C35.594289%2C-89.850767%2C35.756160&geometryType=esriGeometryEnvelope&inSR=4326&spatialRel=esriSpatialRelIntersects",
+"role": "reference",
+"kind": "boundary"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "tigerweb.geo.census.gov",
+"url": "https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/tigerWMS_Current/MapServer/56/query?where=STATE%3D%2705%27&outFields=%2A&outSR=4326&f=geojson&geometry=-92.301934%2C34.738643%2C-92.262650%2C34.756489&geometryType=esriGeometryEnvelope&inSR=4326&spatialRel=esriSpatialRelIntersects",
+"role": "reference",
+"kind": "boundary"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "tigerweb.geo.census.gov",
+"url": "https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/tigerWMS_Current/MapServer/56/query?where=STATE%3D%2705%27&outFields=%2A&outSR=4326&f=geojson&geometry=-92.340056%2C34.719703%2C-92.214197%2C34.788681&geometryType=esriGeometryEnvelope&inSR=4326&spatialRel=esriSpatialRelIntersects",
+"role": "reference",
+"kind": "boundary"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "tigerweb.geo.census.gov",
+"url": "https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/tigerWMS_Current/MapServer/56/query?where=STATE%3D%2705%27&outFields=%2A&outSR=4326&f=geojson&geometry=-92.407187%2C34.674325%2C-92.301934%2C34.745700&geometryType=esriGeometryEnvelope&inSR=4326&spatialRel=esriSpatialRelIntersects",
+"role": "reference",
+"kind": "boundary"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "tigerweb.geo.census.gov",
+"url": "https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/tigerWMS_Current/MapServer/56/query?where=STATE%3D%2705%27&outFields=%2A&outSR=4326&f=geojson&geometry=-92.401102%2C34.721222%2C-92.290463%2C34.770049&geometryType=esriGeometryEnvelope&inSR=4326&spatialRel=esriSpatialRelIntersects",
+"role": "reference",
+"kind": "boundary"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "tigerweb.geo.census.gov",
+"url": "https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/tigerWMS_Current/MapServer/56/query?where=STATE%3D%2705%27&outFields=%2A&outSR=4326&f=geojson&geometry=-92.369168%2C34.759399%2C-92.314341%2C34.793553&geometryType=esriGeometryEnvelope&inSR=4326&spatialRel=esriSpatialRelIntersects",
+"role": "reference",
+"kind": "boundary"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "tigerweb.geo.census.gov",
+"url": "https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/tigerWMS_Current/MapServer/56/query?where=STATE%3D%2705%27&outFields=%2A&outSR=4326&f=geojson&geometry=-92.407181%2C34.633929%2C-92.280169%2C34.718457&geometryType=esriGeometryEnvelope&inSR=4326&spatialRel=esriSpatialRelIntersects",
+"role": "reference",
+"kind": "boundary"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "tigerweb.geo.census.gov",
+"url": "https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/tigerWMS_Current/MapServer/56/query?where=STATE%3D%2705%27&outFields=%2A&outSR=4326&f=geojson&geometry=-92.450343%2C34.718248%2C-92.390416%2C34.774492&geometryType=esriGeometryEnvelope&inSR=4326&spatialRel=esriSpatialRelIntersects",
+"role": "reference",
+"kind": "boundary"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "tigerweb.geo.census.gov",
+"url": "https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/tigerWMS_Current/MapServer/56/query?where=STATE%3D%2705%27&outFields=%2A&outSR=4326&f=geojson&geometry=-92.443904%2C34.765318%2C-92.381135%2C34.812650&geometryType=esriGeometryEnvelope&inSR=4326&spatialRel=esriSpatialRelIntersects",
+"role": "reference",
+"kind": "boundary"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "tigerweb.geo.census.gov",
+"url": "https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/tigerWMS_Current/MapServer/56/query?where=STATE%3D%2705%27&outFields=%2A&outSR=4326&f=geojson&geometry=-92.391360%2C34.757661%2C-92.356951%2C34.799876&geometryType=esriGeometryEnvelope&inSR=4326&spatialRel=esriSpatialRelIntersects",
+"role": "reference",
+"kind": "boundary"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "gis.arkansas.gov",
+"url": "https://gis.arkansas.gov/arcgis/rest/services/FEATURESERVICES/Boundaries/MapServer/50/query?where=city_name+IN+%28%27Russellville%27%2C+%27Hot+Springs%27%2C+%27Blytheville%27%2C+%27Osceola%27%2C+%27Little+Rock%27%29&outFields=%2A&outSR=4326&f=geojson",
+"role": "reference",
+"kind": "boundary"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "gis.arkansas.gov",
+"url": "https://gis.arkansas.gov/arcgis/rest/services/FEATURESERVICES/Boundaries/MapServer/19/query?where=county+IN+%28%27Pope%27%2C+%27Garland%27%2C+%27Mississippi%27%2C+%27Pulaski%27%29&outFields=%2A&outSR=4326&f=geojson",
+"role": "reference",
+"kind": "boundary"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "gis.arkansas.gov",
+"url": "https://gis.arkansas.gov/arcgis/rest/services/FEATURESERVICES/Boundaries/MapServer/32/query?where=unified+IN+%28%2712060%27%2C+%2703320%27%2C+%2710950%27%2C+%2700029%27%2C+%2702550%27%2C+%2700045%27%2C+%2709000%27%2C+%2711850%27%29&outFields=%2A&outSR=4326&f=geojson",
+"role": "reference",
+"kind": "boundary"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "www.russellvillearkansas.org",
+"url": "https://www.russellvillearkansas.org/307/City-Council",
+"role": "listing",
+"kind": "roster"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "www.russellvillearkansas.org",
+"url": "https://www.russellvillearkansas.org/446/City-Council-Members",
+"role": "listing",
+"kind": "roster"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "www.russellvillearkansas.org",
+"url": "https://www.russellvillearkansas.org/DocumentCenter/View/12511/City-Council-Rules-of-Procedure-15th-Edition-1-13-2026",
+"role": "document",
+"digest": "raw",
+"changed_at": "2026-10-19 11:33:30.556972+00",
+"kind": "rules"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "www.russellvillear.gov",
+"url": "https://www.russellvillear.gov/AgendaCenter",
+"role": "listing"
+},
+{
+"method": "POST",
+"status": 200,
+"host": "www.russellvillear.gov",
+"url": "https://www.russellvillear.gov/AgendaCenter/UpdateCategoryList",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "www.russellvillear.gov",
+"url": "https://www.russellvillear.gov/AgendaCenter/ViewFile/Agenda/_10152026-1184",
+"role": "document",
+"digest": "raw",
+"changed_at": "2026-10-19 11:33:35.477326+00",
+"kind": "agenda"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "www.russellvillear.gov",
+"url": "https://www.russellvillear.gov/AgendaCenter/ViewFile/Agenda/_09172026-1177",
+"role": "document",
+"digest": "raw",
+"changed_at": "2026-10-19 11:33:36.671124+00",
+"kind": "agenda"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "www.youtube.com",
+"url": "https://www.youtube.com/oembed?url=https%3A%2F%2Fwww.youtube.com%2Fwatch%3Fv%3DocSG4U0Q2Bw&format=json",
+"role": "reference"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "www.russellvillear.gov",
+"url": "https://www.russellvillear.gov/AgendaCenter/ViewFile/Agenda/_08202026-1172",
+"role": "document",
+"digest": "raw",
+"changed_at": "2026-10-19 11:33:37.614435+00",
+"kind": "agenda"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "www.russellvillear.gov",
+"url": "https://www.russellvillear.gov/AgendaCenter/ViewFile/Minutes/_08202026-1172",
+"role": "document",
+"digest": "raw",
+"changed_at": "2026-10-19 11:33:48.998213+00",
+"kind": "minutes"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "www.youtube.com",
+"url": "https://www.youtube.com/oembed?url=https%3A%2F%2Fwww.youtube.com%2Fwatch%3Fv%3DhBBbD6r3_Po&format=json",
+"role": "reference"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "www.russellvillear.gov",
+"url": "https://www.russellvillear.gov/AgendaCenter/ViewFile/Agenda/_07162026-1164",
+"role": "document",
+"digest": "raw",
+"changed_at": "2026-10-19 11:33:49.669751+00",
+"kind": "agenda"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "www.russellvillear.gov",
+"url": "https://www.russellvillear.gov/AgendaCenter/ViewFile/Minutes/_07162026-1164",
+"role": "document",
+"digest": "raw",
+"changed_at": "2026-10-19 11:33:57.737915+00",
+"kind": "minutes"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "www.youtube.com",
+"url": "https://www.youtube.com/oembed?url=https%3A%2F%2Fwww.youtube.com%2Fwatch%3Fv%3DqpVAD0W1ess&format=json",
+"role": "reference"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "www.russellvillear.gov",
+"url": "https://www.russellvillear.gov/AgendaCenter/ViewFile/Agenda/_06252026-1165",
+"role": "document",
+"digest": "raw",
+"changed_at": "2026-10-19 11:33:58.435464+00",
+"kind": "agenda"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "www.russellvillear.gov",
+"url": "https://www.russellvillear.gov/AgendaCenter/ViewFile/Minutes/_06252026-1165",
+"role": "document",
+"digest": "raw",
+"changed_at": "2026-10-19 11:34:06.903219+00",
+"kind": "minutes"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "www.youtube.com",
+"url": "https://www.youtube.com/oembed?url=https%3A%2F%2Fwww.youtube.com%2Fwatch%3Fv%3D7AVtL1LMGBc&format=json",
+"role": "reference"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "www.russellvillear.gov",
+"url": "https://www.russellvillear.gov/AgendaCenter/ViewFile/Agenda/_05212026-1155",
+"role": "document",
+"digest": "raw",
+"changed_at": "2026-10-19 11:34:07.892003+00",
+"kind": "agenda"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "www.russellvillear.gov",
+"url": "https://www.russellvillear.gov/AgendaCenter/ViewFile/Minutes/_05212026-1155",
+"role": "document",
+"digest": "raw",
+"changed_at": "2026-10-19 11:34:17.842547+00",
+"kind": "minutes"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "www.youtube.com",
+"url": "https://www.youtube.com/oembed?url=https%3A%2F%2Fwww.youtube.com%2Fwatch%3Fv%3DvRQ7gY4p_jw&format=json",
+"role": "reference"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "www.russellvillear.gov",
+"url": "https://www.russellvillear.gov/AgendaCenter/ViewFile/Agenda/_04162026-1148",
+"role": "document",
+"digest": "raw",
+"changed_at": "2026-10-19 11:34:18.735941+00",
+"kind": "agenda"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "www.russellvillear.gov",
+"url": "https://www.russellvillear.gov/AgendaCenter/ViewFile/Minutes/_04162026-1148",
+"role": "document",
+"digest": "raw",
+"changed_at": "2026-10-19 11:34:26.744797+00",
+"kind": "minutes"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "www.youtube.com",
+"url": "https://www.youtube.com/oembed?url=https%3A%2F%2Fwww.youtube.com%2Fwatch%3Fv%3DMy-BkB9H6gs&format=json",
+"role": "reference"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "www.russellvillear.gov",
+"url": "https://www.russellvillear.gov/AgendaCenter/ViewFile/Agenda/_03192026-1144",
+"role": "document",
+"digest": "raw",
+"changed_at": "2026-10-19 11:34:27.282873+00",
+"kind": "agenda"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "www.russellvillear.gov",
+"url": "https://www.russellvillear.gov/AgendaCenter/ViewFile/Minutes/_03192026-1144",
+"role": "document",
+"digest": "raw",
+"changed_at": "2026-10-19 11:34:35.039416+00",
+"kind": "minutes"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "www.youtube.com",
+"url": "https://www.youtube.com/oembed?url=https%3A%2F%2Fwww.youtube.com%2Fwatch%3Fv%3D001K1VZJ15Q&format=json",
+"role": "reference"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "www.russellvillear.gov",
+"url": "https://www.russellvillear.gov/AgendaCenter/ViewFile/Agenda/_02192026-1139",
+"role": "document",
+"digest": "raw",
+"changed_at": "2026-10-19 11:34:37.812587+00",
+"kind": "agenda"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "www.russellvillear.gov",
+"url": "https://www.russellvillear.gov/AgendaCenter/ViewFile/Minutes/_02192026-1139",
+"role": "document",
+"digest": "raw",
+"changed_at": "2026-10-19 11:34:45.996749+00",
+"kind": "minutes"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "www.youtube.com",
+"url": "https://www.youtube.com/oembed?url=https%3A%2F%2Fwww.youtube.com%2Fwatch%3Fv%3D_6Z45Q4ajZE&format=json",
+"role": "reference"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "www.russellvillear.gov",
+"url": "https://www.russellvillear.gov/AgendaCenter/ViewFile/Agenda/_02102026-1137",
+"role": "document",
+"digest": "raw",
+"changed_at": "2026-10-19 11:34:47.726103+00",
+"kind": "agenda"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "www.russellvillear.gov",
+"url": "https://www.russellvillear.gov/AgendaCenter/ViewFile/Minutes/_02102026-1137",
+"role": "document",
+"digest": "raw",
+"changed_at": "2026-10-19 11:34:50.008391+00",
+"kind": "minutes"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "www.youtube.com",
+"url": "https://www.youtube.com/oembed?url=https%3A%2F%2Fwww.youtube.com%2Fwatch%3Fv%3D7-u7i3HbMp8&format=json",
+"role": "reference"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "www.russellvillear.gov",
+"url": "https://www.russellvillear.gov/AgendaCenter/ViewFile/Agenda/_01222026-1131",
+"role": "document",
+"digest": "raw",
+"changed_at": "2026-10-19 11:34:50.396633+00",
+"kind": "agenda"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "www.russellvillear.gov",
+"url": "https://www.russellvillear.gov/AgendaCenter/ViewFile/Minutes/_01222026-1131",
+"role": "document",
+"digest": "raw",
+"changed_at": "2026-10-19 11:34:59.098823+00",
+"kind": "minutes"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "www.youtube.com",
+"url": "https://www.youtube.com/oembed?url=https%3A%2F%2Fwww.youtube.com%2Fwatch%3Fv%3DNLFYYC2itMg&format=json",
+"role": "reference"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "www.russellvillear.gov",
+"url": "https://www.russellvillear.gov/AgendaCenter/ViewFile/Agenda/_01132026-1127",
+"role": "document",
+"digest": "raw",
+"changed_at": "2026-10-19 11:35:00.33781+00",
+"kind": "agenda"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "www.russellvillear.gov",
+"url": "https://www.russellvillear.gov/AgendaCenter/ViewFile/Minutes/_01132026-1127",
+"role": "document",
+"digest": "raw",
+"changed_at": "2026-10-19 11:35:01.767107+00",
+"kind": "minutes"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "www.russellvillear.gov",
+"url": "https://www.russellvillear.gov/AgendaCenter",
+"role": "listing"
+},
+{
+"method": "POST",
+"status": 200,
+"host": "www.russellvillear.gov",
+"url": "https://www.russellvillear.gov/AgendaCenter/UpdateCategoryList",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "www.russellvillear.gov",
+"url": "https://www.russellvillear.gov/AgendaCenter/ViewFile/Agenda/_09292026-1181",
+"role": "document",
+"digest": "raw",
+"changed_at": "2026-10-19 11:38:58.927028+00",
+"kind": "agenda"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "geocoding.geo.census.gov",
+"role": "geocode",
+"url": null,
+"geocode_key": "aa903818cc52e371ec24d22d9226349ae6284cb51a5213f23dbe8847358f74d7"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "www.russellvillear.gov",
+"url": "https://www.russellvillear.gov/AgendaCenter/ViewFile/Agenda/_09032026-1175",
+"role": "document",
+"digest": "raw",
+"changed_at": "2026-10-19 11:38:59.990168+00",
+"kind": "agenda"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "geocoding.geo.census.gov",
+"role": "geocode",
+"url": null,
+"geocode_key": "aa903818cc52e371ec24d22d9226349ae6284cb51a5213f23dbe8847358f74d7"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "www.russellvillear.gov",
+"url": "https://www.russellvillear.gov/AgendaCenter/ViewFile/Agenda/_08132026-1169",
+"role": "document",
+"digest": "raw",
+"changed_at": "2026-10-19 11:39:00.473546+00",
+"kind": "agenda"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "www.youtube.com",
+"url": "https://www.youtube.com/oembed?url=https%3A%2F%2Fwww.youtube.com%2Fwatch%3Fv%3D1nQWRromp20&format=json",
+"role": "reference"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "geocoding.geo.census.gov",
+"role": "geocode",
+"url": null,
+"geocode_key": "aa903818cc52e371ec24d22d9226349ae6284cb51a5213f23dbe8847358f74d7"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "www.russellvillear.gov",
+"url": "https://www.russellvillear.gov/AgendaCenter/ViewFile/Agenda/_07022026-1163",
+"role": "document",
+"digest": "raw",
+"changed_at": "2026-10-19 11:39:01.340245+00",
+"kind": "agenda"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "geocoding.geo.census.gov",
+"role": "geocode",
+"url": null,
+"geocode_key": "aa903818cc52e371ec24d22d9226349ae6284cb51a5213f23dbe8847358f74d7"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "www.russellvillear.gov",
+"url": "https://www.russellvillear.gov/AgendaCenter/ViewFile/Agenda/_06042026-1159",
+"role": "document",
+"digest": "raw",
+"changed_at": "2026-10-19 11:39:01.690291+00",
+"kind": "agenda"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "www.russellvillear.gov",
+"url": "https://www.russellvillear.gov/AgendaCenter/ViewFile/Minutes/_06042026-1159",
+"role": "document",
+"digest": "raw",
+"changed_at": "2026-10-19 11:39:01.868144+00",
+"kind": "minutes"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "www.youtube.com",
+"url": "https://www.youtube.com/oembed?url=https%3A%2F%2Fwww.youtube.com%2Fwatch%3Fv%3Dk7uKe5EtZtc&format=json",
+"role": "reference"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "geocoding.geo.census.gov",
+"role": "geocode",
+"url": null,
+"geocode_key": "aa903818cc52e371ec24d22d9226349ae6284cb51a5213f23dbe8847358f74d7"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "www.russellvillear.gov",
+"url": "https://www.russellvillear.gov/AgendaCenter/ViewFile/Agenda/_05072026-1153",
+"role": "document",
+"digest": "raw",
+"changed_at": "2026-10-19 11:39:02.493054+00",
+"kind": "agenda"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "www.russellvillear.gov",
+"url": "https://www.russellvillear.gov/AgendaCenter/ViewFile/Minutes/_05072026-1153",
+"role": "document",
+"digest": "raw",
+"changed_at": "2026-10-19 11:39:02.662313+00",
+"kind": "minutes"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "www.youtube.com",
+"url": "https://www.youtube.com/oembed?url=https%3A%2F%2Fwww.youtube.com%2Fwatch%3Fv%3DW2bSgqLJe_Q&format=json",
+"role": "reference"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "geocoding.geo.census.gov",
+"role": "geocode",
+"url": null,
+"geocode_key": "aa903818cc52e371ec24d22d9226349ae6284cb51a5213f23dbe8847358f74d7"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "www.russellvillear.gov",
+"url": "https://www.russellvillear.gov/AgendaCenter/ViewFile/Agenda/_04022026-1146",
+"role": "document",
+"digest": "raw",
+"changed_at": "2026-10-19 11:39:03.54559+00",
+"kind": "agenda"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "www.russellvillear.gov",
+"url": "https://www.russellvillear.gov/AgendaCenter/ViewFile/Minutes/_04022026-1146",
+"role": "document",
+"digest": "raw",
+"changed_at": "2026-10-19 11:39:03.707128+00",
+"kind": "minutes"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "www.youtube.com",
+"url": "https://www.youtube.com/oembed?url=https%3A%2F%2Fwww.youtube.com%2Fwatch%3Fv%3DsxFQLU6OK2w&format=json",
+"role": "reference"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "geocoding.geo.census.gov",
+"role": "geocode",
+"url": null,
+"geocode_key": "aa903818cc52e371ec24d22d9226349ae6284cb51a5213f23dbe8847358f74d7"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "www.russellvillear.gov",
+"url": "https://www.russellvillear.gov/AgendaCenter/ViewFile/Agenda/_03052026-1142",
+"role": "document",
+"digest": "raw",
+"changed_at": "2026-10-19 11:39:04.36378+00",
+"kind": "agenda"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "www.russellvillear.gov",
+"url": "https://www.russellvillear.gov/AgendaCenter/ViewFile/Minutes/_03052026-1142",
+"role": "document",
+"digest": "raw",
+"changed_at": "2026-10-19 11:39:04.544064+00",
+"kind": "minutes"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "www.youtube.com",
+"url": "https://www.youtube.com/oembed?url=https%3A%2F%2Fwww.youtube.com%2Fwatch%3Fv%3Dgj6JLABFx8Y&format=json",
+"role": "reference"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "geocoding.geo.census.gov",
+"role": "geocode",
+"url": null,
+"geocode_key": "aa903818cc52e371ec24d22d9226349ae6284cb51a5213f23dbe8847358f74d7"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "www.russellvillear.gov",
+"url": "https://www.russellvillear.gov/AgendaCenter/ViewFile/Agenda/_02052026-1135",
+"role": "document",
+"digest": "raw",
+"changed_at": "2026-10-19 11:39:04.950509+00",
+"kind": "agenda"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "www.russellvillear.gov",
+"url": "https://www.russellvillear.gov/AgendaCenter/ViewFile/Minutes/_02052026-1135",
+"role": "document",
+"digest": "raw",
+"changed_at": "2026-10-19 11:39:05.127252+00",
+"kind": "minutes"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "www.youtube.com",
+"url": "https://www.youtube.com/oembed?url=https%3A%2F%2Fwww.youtube.com%2Fwatch%3Fv%3DPXX0M1K7uFU&format=json",
+"role": "reference"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "geocoding.geo.census.gov",
+"role": "geocode",
+"url": null,
+"geocode_key": "aa903818cc52e371ec24d22d9226349ae6284cb51a5213f23dbe8847358f74d7"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "www.russellvillear.gov",
+"url": "https://www.russellvillear.gov/AgendaCenter/ViewFile/Agenda/_01052026-1125",
+"role": "document",
+"digest": "raw",
+"changed_at": "2026-10-19 11:39:05.751132+00",
+"kind": "agenda"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "www.russellvillear.gov",
+"url": "https://www.russellvillear.gov/AgendaCenter/ViewFile/Minutes/_01052026-1125",
+"role": "document",
+"digest": "raw",
+"changed_at": "2026-10-19 11:39:05.917038+00",
+"kind": "minutes"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "www.youtube.com",
+"url": "https://www.youtube.com/oembed?url=https%3A%2F%2Fwww.youtube.com%2Fwatch%3Fv%3D2ZEzJiQXuJk&format=json",
+"role": "reference"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "geocoding.geo.census.gov",
+"role": "geocode",
+"url": null,
+"geocode_key": "aa903818cc52e371ec24d22d9226349ae6284cb51a5213f23dbe8847358f74d7"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "www.russellvillearkansas.org",
+"url": "https://www.russellvillearkansas.org/214/Planning-Commission",
+"role": "listing",
+"kind": "roster"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "www.citycorporation.com",
+"url": "https://www.citycorporation.com/administration/",
+"role": "listing",
+"kind": "roster"
+},
+{
+"method": "GET",
+"status": 302,
+"host": "citycorp.sharepoint.com",
+"url": "https://citycorp.sharepoint.com/bp/_layouts/15/guestaccess.aspx?folderid=01c69b988b1a64704a3b838404bbe95d1&authkey=AUrVdkxGZlalgKUC7SXElVg",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "citycorp.sharepoint.com",
+"url": "https://citycorp.sharepoint.com/bp/Shared%20Documents/Forms/Display%20files%20in%20decending%20order.aspx?id=%2Fbp%2FShared%20Documents%2FWebsite%2FBoard%20Packets&p=true&ga=1",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "citycorp.sharepoint.com",
+"url": "https://citycorp.sharepoint.com/bp/_api/web/GetFolderByServerRelativeUrl('/bp/Shared%20Documents/Website/Board%20Packets')?$expand=Files,Folders",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "citycorp.sharepoint.com",
+"url": "https://citycorp.sharepoint.com/bp/_api/web/GetFolderByServerRelativeUrl('/bp/Shared%20Documents/Website/Board%20Packets/2025')?$expand=Files,Folders",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "citycorp.sharepoint.com",
+"url": "https://citycorp.sharepoint.com/bp/_api/web/GetFolderByServerRelativeUrl('/bp/Shared%20Documents/Website/Board%20Packets/2026')?$expand=Files,Folders",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "citycorp.sharepoint.com",
+"url": "https://citycorp.sharepoint.com/bp/_api/web/GetFolderByServerRelativeUrl('/bp/Shared%20Documents/Website/Board%20Packets/2025/Old%20Packets')?$expand=Files,Folders",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "citycorp.sharepoint.com",
+"url": "https://citycorp.sharepoint.com/bp/_api/web/GetFolderByServerRelativeUrl('/bp/Shared%20Documents/Website/Board%20Packets/2026/Previous%20Packets')?$expand=Files,Folders",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "geocoding.geo.census.gov",
+"role": "geocode",
+"url": null,
+"geocode_key": "5665da9750ada05903844cd892a843e0f7166c4d2a5c28338b873e9b807aa72e"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "geocoding.geo.census.gov",
+"role": "geocode",
+"url": null,
+"geocode_key": "5665da9750ada05903844cd892a843e0f7166c4d2a5c28338b873e9b807aa72e"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "geocoding.geo.census.gov",
+"role": "geocode",
+"url": null,
+"geocode_key": "5665da9750ada05903844cd892a843e0f7166c4d2a5c28338b873e9b807aa72e"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "geocoding.geo.census.gov",
+"role": "geocode",
+"url": null,
+"geocode_key": "6b04b497f803ba7e4af7091c98fca874b1e695b0c50439ee532be15772c9dd4e"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "geocoding.geo.census.gov",
+"role": "geocode",
+"url": null,
+"geocode_key": "17333d8c4bd63c93aea74a6452d6ca007e9ca7eb52b82c10de9088c356d5610b"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "geocoding.geo.census.gov",
+"role": "geocode",
+"url": null,
+"geocode_key": "5665da9750ada05903844cd892a843e0f7166c4d2a5c28338b873e9b807aa72e"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "geocoding.geo.census.gov",
+"role": "geocode",
+"url": null,
+"geocode_key": "5665da9750ada05903844cd892a843e0f7166c4d2a5c28338b873e9b807aa72e"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "geocoding.geo.census.gov",
+"role": "geocode",
+"url": null,
+"geocode_key": "5665da9750ada05903844cd892a843e0f7166c4d2a5c28338b873e9b807aa72e"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "geocoding.geo.census.gov",
+"role": "geocode",
+"url": null,
+"geocode_key": "5665da9750ada05903844cd892a843e0f7166c4d2a5c28338b873e9b807aa72e"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "geocoding.geo.census.gov",
+"role": "geocode",
+"url": null,
+"geocode_key": "5665da9750ada05903844cd892a843e0f7166c4d2a5c28338b873e9b807aa72e"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "geocoding.geo.census.gov",
+"role": "geocode",
+"url": null,
+"geocode_key": "5665da9750ada05903844cd892a843e0f7166c4d2a5c28338b873e9b807aa72e"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "geocoding.geo.census.gov",
+"role": "geocode",
+"url": null,
+"geocode_key": "5665da9750ada05903844cd892a843e0f7166c4d2a5c28338b873e9b807aa72e"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "geocoding.geo.census.gov",
+"role": "geocode",
+"url": null,
+"geocode_key": "5665da9750ada05903844cd892a843e0f7166c4d2a5c28338b873e9b807aa72e"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "geocoding.geo.census.gov",
+"role": "geocode",
+"url": null,
+"geocode_key": "5665da9750ada05903844cd892a843e0f7166c4d2a5c28338b873e9b807aa72e"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "geocoding.geo.census.gov",
+"role": "geocode",
+"url": null,
+"geocode_key": "17333d8c4bd63c93aea74a6452d6ca007e9ca7eb52b82c10de9088c356d5610b"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "geocoding.geo.census.gov",
+"role": "geocode",
+"url": null,
+"geocode_key": "6b04b497f803ba7e4af7091c98fca874b1e695b0c50439ee532be15772c9dd4e"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "geocoding.geo.census.gov",
+"role": "geocode",
+"url": null,
+"geocode_key": "5665da9750ada05903844cd892a843e0f7166c4d2a5c28338b873e9b807aa72e"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "geocoding.geo.census.gov",
+"role": "geocode",
+"url": null,
+"geocode_key": "5665da9750ada05903844cd892a843e0f7166c4d2a5c28338b873e9b807aa72e"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "geocoding.geo.census.gov",
+"role": "geocode",
+"url": null,
+"geocode_key": "5665da9750ada05903844cd892a843e0f7166c4d2a5c28338b873e9b807aa72e"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "stategov.io",
+"url": "https://stategov.io/docket/sources/pope-quorum-court/manifest.json",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "www.popecountyar.gov",
+"url": "https://www.popecountyar.gov/justices-of-peace",
+"role": "listing",
+"kind": "roster"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "www.youtube.com",
+"url": "https://www.youtube.com/feeds/videos.xml?channel_id=UCUUPiHc3lxKSi_bIIhpgcvA",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Public/Organization/2994",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Public/Agenda/2994?meeting=750937",
+"role": "document",
+"digest": "stable_html",
+"changed_at": "2026-10-19 11:41:46.017527+00",
+"kind": "agenda"
+},
+{
+"method": "GET",
+"status": 401,
+"host": "www.youtube.com",
+"url": "https://www.youtube.com/oembed?url=https%3A%2F%2Fwww.youtube.com%2Fwatch%3Fv%3DLfanBLYkXEg&format=json",
+"role": "reference"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "geocoding.geo.census.gov",
+"role": "geocode",
+"url": null,
+"geocode_key": "f062d798852012709c313faca2af6c36b55d9e3eef99b717baad8b84d8a487f2"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Public/Agenda/2994?meeting=750936",
+"role": "document",
+"digest": "stable_html",
+"changed_at": "2026-10-19 11:41:46.466054+00",
+"kind": "agenda"
+},
+{
+"method": "GET",
+"status": 302,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Public/Minutes/2994?meeting=750936",
+"role": "document"
+},
+{
+"method": "GET",
+"status": 302,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Documents/CustomMinutesOrMinutesReport/2994?meeting=750936",
+"role": "document"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Documents/CustomMinutesForMeeting/2994?meeting=750936",
+"role": "document"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Documents/DownloadPDF/14582468?org=2994",
+"role": "document",
+"digest": "raw",
+"changed_at": "2026-10-21 16:31:38.452129+00",
+"kind": "minutes"
+},
+{
+"method": "GET",
+"status": 401,
+"host": "www.youtube.com",
+"url": "https://www.youtube.com/oembed?url=https%3A%2F%2Fwww.youtube.com%2Fwatch%3Fv%3D-m6JkDqhCbo&format=json",
+"role": "reference"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "geocoding.geo.census.gov",
+"role": "geocode",
+"url": null,
+"geocode_key": "f062d798852012709c313faca2af6c36b55d9e3eef99b717baad8b84d8a487f2"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Public/Agenda/2994?meeting=750933",
+"role": "document",
+"digest": "stable_html",
+"changed_at": "2026-10-19 11:41:46.938841+00",
+"kind": "agenda"
+},
+{
+"method": "GET",
+"status": 302,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Public/Minutes/2994?meeting=750933",
+"role": "document"
+},
+{
+"method": "GET",
+"status": 302,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Documents/CustomMinutesOrMinutesReport/2994?meeting=750933",
+"role": "document"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Documents/CustomMinutesForMeeting/2994?meeting=750933",
+"role": "document"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Documents/DownloadPDF/14431263?org=2994",
+"role": "document",
+"digest": "raw",
+"changed_at": "2026-10-19 11:41:49.356359+00",
+"kind": "minutes"
+},
+{
+"method": "GET",
+"status": 401,
+"host": "www.youtube.com",
+"url": "https://www.youtube.com/oembed?url=https%3A%2F%2Fwww.youtube.com%2Fwatch%3Fv%3D4clCCrAbzP8&format=json",
+"role": "reference"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "geocoding.geo.census.gov",
+"role": "geocode",
+"url": null,
+"geocode_key": "f062d798852012709c313faca2af6c36b55d9e3eef99b717baad8b84d8a487f2"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Public/Agenda/2994?meeting=759206",
+"role": "document",
+"digest": "stable_html",
+"changed_at": "2026-10-19 11:41:49.841189+00",
+"kind": "agenda"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "geocoding.geo.census.gov",
+"role": "geocode",
+"url": null,
+"geocode_key": "f062d798852012709c313faca2af6c36b55d9e3eef99b717baad8b84d8a487f2"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Public/Agenda/2994?meeting=758708",
+"role": "document",
+"digest": "stable_html",
+"changed_at": "2026-10-19 11:41:50.127122+00",
+"kind": "agenda"
+},
+{
+"method": "GET",
+"status": 302,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Public/Minutes/2994?meeting=758708",
+"role": "document"
+},
+{
+"method": "GET",
+"status": 302,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Documents/CustomMinutesOrMinutesReport/2994?meeting=758708",
+"role": "document"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Documents/CustomMinutesForMeeting/2994?meeting=758708",
+"role": "document"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Documents/DownloadPDF/14092148?org=2994",
+"role": "document",
+"digest": "raw",
+"changed_at": "2026-10-19 11:41:52.755537+00",
+"kind": "minutes"
+},
+{
+"method": "GET",
+"status": 401,
+"host": "www.youtube.com",
+"url": "https://www.youtube.com/oembed?url=https%3A%2F%2Fwww.youtube.com%2Fwatch%3Fv%3DFrt74z0j6EQ&format=json",
+"role": "reference"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "geocoding.geo.census.gov",
+"role": "geocode",
+"url": null,
+"geocode_key": "f062d798852012709c313faca2af6c36b55d9e3eef99b717baad8b84d8a487f2"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Public/Agenda/2994?meeting=727143",
+"role": "document",
+"digest": "stable_html",
+"changed_at": "2026-10-19 11:41:53.219377+00",
+"kind": "agenda"
+},
+{
+"method": "GET",
+"status": 302,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Public/Minutes/2994?meeting=727143",
+"role": "document"
+},
+{
+"method": "GET",
+"status": 302,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Documents/CustomMinutesOrMinutesReport/2994?meeting=727143",
+"role": "document"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Documents/CustomMinutesForMeeting/2994?meeting=727143",
+"role": "document"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Documents/DownloadPDF/14092147?org=2994",
+"role": "document",
+"digest": "raw",
+"changed_at": "2026-10-19 11:41:59.499777+00",
+"kind": "minutes"
+},
+{
+"method": "GET",
+"status": 401,
+"host": "www.youtube.com",
+"url": "https://www.youtube.com/oembed?url=https%3A%2F%2Fwww.youtube.com%2Fwatch%3Fv%3DQ1KXbiVMFBM&format=json",
+"role": "reference"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "geocoding.geo.census.gov",
+"role": "geocode",
+"url": null,
+"geocode_key": "f062d798852012709c313faca2af6c36b55d9e3eef99b717baad8b84d8a487f2"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Public/Agenda/2994?meeting=746766",
+"role": "document",
+"digest": "stable_html",
+"changed_at": "2026-10-19 11:42:00.331965+00",
+"kind": "agenda"
+},
+{
+"method": "GET",
+"status": 302,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Public/Minutes/2994?meeting=746766",
+"role": "document"
+},
+{
+"method": "GET",
+"status": 302,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Documents/CustomMinutesOrMinutesReport/2994?meeting=746766",
+"role": "document"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Documents/CustomMinutesForMeeting/2994?meeting=746766",
+"role": "document"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Documents/DownloadPDF/14092146?org=2994",
+"role": "document",
+"digest": "raw",
+"changed_at": "2026-10-19 11:42:01.709037+00",
+"kind": "minutes"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "geocoding.geo.census.gov",
+"role": "geocode",
+"url": null,
+"geocode_key": "f062d798852012709c313faca2af6c36b55d9e3eef99b717baad8b84d8a487f2"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Public/Agenda/2994?meeting=727141",
+"role": "document",
+"digest": "stable_html",
+"changed_at": "2026-10-19 11:42:02.070411+00",
+"kind": "agenda"
+},
+{
+"method": "GET",
+"status": 302,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Public/Minutes/2994?meeting=727141",
+"role": "document"
+},
+{
+"method": "GET",
+"status": 302,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Documents/CustomMinutesOrMinutesReport/2994?meeting=727141",
+"role": "document"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Documents/CustomMinutesForMeeting/2994?meeting=727141",
+"role": "document"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Documents/DownloadPDF/14092144?org=2994",
+"role": "document",
+"digest": "raw",
+"changed_at": "2026-10-19 11:42:06.52127+00",
+"kind": "minutes"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "geocoding.geo.census.gov",
+"role": "geocode",
+"url": null,
+"geocode_key": "f062d798852012709c313faca2af6c36b55d9e3eef99b717baad8b84d8a487f2"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Public/Agenda/2994?meeting=745374",
+"role": "document",
+"digest": "stable_html",
+"changed_at": "2026-10-19 11:42:07.112734+00",
+"kind": "agenda"
+},
+{
+"method": "GET",
+"status": 302,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Public/Minutes/2994?meeting=745374",
+"role": "document"
+},
+{
+"method": "GET",
+"status": 302,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Documents/CustomMinutesOrMinutesReport/2994?meeting=745374",
+"role": "document"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Documents/CustomMinutesForMeeting/2994?meeting=745374",
+"role": "document"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Documents/DownloadPDF/14092145?org=2994",
+"role": "document",
+"digest": "raw",
+"changed_at": "2026-10-19 11:42:08.45724+00",
+"kind": "minutes"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "geocoding.geo.census.gov",
+"role": "geocode",
+"url": null,
+"geocode_key": "f062d798852012709c313faca2af6c36b55d9e3eef99b717baad8b84d8a487f2"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Public/Agenda/2994?meeting=727140",
+"role": "document",
+"digest": "stable_html",
+"changed_at": "2026-10-19 11:42:08.78763+00",
+"kind": "agenda"
+},
+{
+"method": "GET",
+"status": 302,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Public/Minutes/2994?meeting=727140",
+"role": "document"
+},
+{
+"method": "GET",
+"status": 302,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Documents/CustomMinutesOrMinutesReport/2994?meeting=727140",
+"role": "document"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Documents/CustomMinutesForMeeting/2994?meeting=727140",
+"role": "document"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Documents/DownloadPDF/14092142?org=2994",
+"role": "document",
+"digest": "raw",
+"changed_at": "2026-10-19 11:42:13.919696+00",
+"kind": "minutes"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "geocoding.geo.census.gov",
+"role": "geocode",
+"url": null,
+"geocode_key": "f062d798852012709c313faca2af6c36b55d9e3eef99b717baad8b84d8a487f2"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Public/Agenda/2994?meeting=739511",
+"role": "document",
+"digest": "stable_html",
+"changed_at": "2026-10-19 11:42:14.569706+00",
+"kind": "agenda"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "geocoding.geo.census.gov",
+"role": "geocode",
+"url": null,
+"geocode_key": "f062d798852012709c313faca2af6c36b55d9e3eef99b717baad8b84d8a487f2"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Public/Agenda/2994?meeting=727060",
+"role": "document",
+"digest": "stable_html",
+"changed_at": "2026-10-19 11:42:14.871305+00",
+"kind": "agenda"
+},
+{
+"method": "GET",
+"status": 302,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Public/Minutes/2994?meeting=727060",
+"role": "document"
+},
+{
+"method": "GET",
+"status": 302,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Documents/CustomMinutesOrMinutesReport/2994?meeting=727060",
+"role": "document"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Documents/CustomMinutesForMeeting/2994?meeting=727060",
+"role": "document"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Documents/DownloadPDF/14092141?org=2994",
+"role": "document",
+"digest": "raw",
+"changed_at": "2026-10-19 11:42:19.306328+00",
+"kind": "minutes"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "geocoding.geo.census.gov",
+"role": "geocode",
+"url": null,
+"geocode_key": "f062d798852012709c313faca2af6c36b55d9e3eef99b717baad8b84d8a487f2"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Public/Agenda/2994?meeting=734950",
+"role": "document",
+"digest": "stable_html",
+"changed_at": "2026-10-19 11:42:19.815151+00",
+"kind": "agenda"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "geocoding.geo.census.gov",
+"role": "geocode",
+"url": null,
+"geocode_key": "95d7ec2d2d3634acb902378ed6b7529df6147425be5b5b4a296c914b34274c94"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Public/Agenda/2994?meeting=733523",
+"role": "document",
+"digest": "stable_html",
+"changed_at": "2026-10-19 11:42:20.092547+00",
+"kind": "agenda"
+},
+{
+"method": "GET",
+"status": 302,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Public/Minutes/2994?meeting=733523",
+"role": "document"
+},
+{
+"method": "GET",
+"status": 302,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Documents/CustomMinutesOrMinutesReport/2994?meeting=733523",
+"role": "document"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Documents/CustomMinutesForMeeting/2994?meeting=733523",
+"role": "document"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Documents/DownloadPDF/14092140?org=2994",
+"role": "document",
+"digest": "raw",
+"changed_at": "2026-10-19 11:42:22.207159+00",
+"kind": "minutes"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "geocoding.geo.census.gov",
+"role": "geocode",
+"url": null,
+"geocode_key": "f062d798852012709c313faca2af6c36b55d9e3eef99b717baad8b84d8a487f2"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Public/Agenda/2994?meeting=723510",
+"role": "document",
+"digest": "stable_html",
+"changed_at": "2026-10-19 11:42:22.550797+00",
+"kind": "agenda"
+},
+{
+"method": "GET",
+"status": 302,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Public/Minutes/2994?meeting=723510",
+"role": "document"
+},
+{
+"method": "GET",
+"status": 302,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Documents/CustomMinutesOrMinutesReport/2994?meeting=723510",
+"role": "document"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Documents/CustomMinutesForMeeting/2994?meeting=723510",
+"role": "document"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Documents/DownloadPDF/14092139?org=2994",
+"role": "document",
+"digest": "raw",
+"changed_at": "2026-10-19 11:42:25.407722+00",
+"kind": "minutes"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "geocoding.geo.census.gov",
+"role": "geocode",
+"url": null,
+"geocode_key": "f062d798852012709c313faca2af6c36b55d9e3eef99b717baad8b84d8a487f2"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Public/Agenda/2994?meeting=728149",
+"role": "document",
+"digest": "stable_html",
+"changed_at": "2026-10-19 11:42:25.828637+00",
+"kind": "agenda"
+},
+{
+"method": "GET",
+"status": 302,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Public/Minutes/2994?meeting=728149",
+"role": "document"
+},
+{
+"method": "GET",
+"status": 302,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Documents/CustomMinutesOrMinutesReport/2994?meeting=728149",
+"role": "document"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Documents/CustomMinutesForMeeting/2994?meeting=728149",
+"role": "document"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Documents/DownloadPDF/14092138?org=2994",
+"role": "document",
+"digest": "raw",
+"changed_at": "2026-10-19 11:42:27.265225+00",
+"kind": "minutes"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "geocoding.geo.census.gov",
+"role": "geocode",
+"url": null,
+"geocode_key": "f062d798852012709c313faca2af6c36b55d9e3eef99b717baad8b84d8a487f2"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Public/Agenda/2994?meeting=715845",
+"role": "document",
+"digest": "stable_html",
+"changed_at": "2026-10-19 11:42:27.592846+00",
+"kind": "agenda"
+},
+{
+"method": "GET",
+"status": 302,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Public/Minutes/2994?meeting=715845",
+"role": "document"
+},
+{
+"method": "GET",
+"status": 302,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Documents/CustomMinutesOrMinutesReport/2994?meeting=715845",
+"role": "document"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Documents/CustomMinutesForMeeting/2994?meeting=715845",
+"role": "document"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Documents/DownloadPDF/14092137?org=2994",
+"role": "document",
+"digest": "raw",
+"changed_at": "2026-10-19 11:42:30.530662+00",
+"kind": "minutes"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "geocoding.geo.census.gov",
+"role": "geocode",
+"url": null,
+"geocode_key": "f062d798852012709c313faca2af6c36b55d9e3eef99b717baad8b84d8a487f2"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Public/Agenda/2994?meeting=715837",
+"role": "document",
+"digest": "stable_html",
+"changed_at": "2026-10-19 11:42:30.942997+00",
+"kind": "agenda"
+},
+{
+"method": "GET",
+"status": 302,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Public/Minutes/2994?meeting=715837",
+"role": "document"
+},
+{
+"method": "GET",
+"status": 302,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Documents/CustomMinutesOrMinutesReport/2994?meeting=715837",
+"role": "document"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Documents/CustomMinutesForMeeting/2994?meeting=715837",
+"role": "document"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Documents/DownloadPDF/14092136?org=2994",
+"role": "document",
+"digest": "raw",
+"changed_at": "2026-10-19 11:42:33.8509+00",
+"kind": "minutes"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "geocoding.geo.census.gov",
+"role": "geocode",
+"url": null,
+"geocode_key": "f062d798852012709c313faca2af6c36b55d9e3eef99b717baad8b84d8a487f2"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Public/Agenda/2994?meeting=719720",
+"role": "document",
+"digest": "stable_html",
+"changed_at": "2026-10-19 11:42:34.265129+00",
+"kind": "agenda"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "geocoding.geo.census.gov",
+"role": "geocode",
+"url": null,
+"geocode_key": "f062d798852012709c313faca2af6c36b55d9e3eef99b717baad8b84d8a487f2"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Public/Agenda/2994?meeting=712118",
+"role": "document",
+"digest": "stable_html",
+"changed_at": "2026-10-19 11:42:34.533552+00",
+"kind": "agenda"
+},
+{
+"method": "GET",
+"status": 302,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Public/Minutes/2994?meeting=712118",
+"role": "document"
+},
+{
+"method": "GET",
+"status": 302,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Documents/CustomMinutesOrMinutesReport/2994?meeting=712118",
+"role": "document"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Documents/CustomMinutesForMeeting/2994?meeting=712118",
+"role": "document"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Documents/DownloadPDF/14092135?org=2994",
+"role": "document",
+"digest": "raw",
+"changed_at": "2026-10-19 11:42:38.74924+00",
+"kind": "minutes"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "geocoding.geo.census.gov",
+"role": "geocode",
+"url": null,
+"geocode_key": "f062d798852012709c313faca2af6c36b55d9e3eef99b717baad8b84d8a487f2"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Public/Agenda/2994?meeting=708951",
+"role": "document",
+"digest": "stable_html",
+"changed_at": "2026-10-19 11:42:39.272423+00",
+"kind": "agenda"
+},
+{
+"method": "GET",
+"status": 302,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Public/Minutes/2994?meeting=708951",
+"role": "document"
+},
+{
+"method": "GET",
+"status": 302,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Documents/CustomMinutesOrMinutesReport/2994?meeting=708951",
+"role": "document"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Documents/CustomMinutesForMeeting/2994?meeting=708951",
+"role": "document"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Documents/DownloadPDF/14092134?org=2994",
+"role": "document",
+"digest": "raw",
+"changed_at": "2026-10-19 11:42:42.813053+00",
+"kind": "minutes"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "geocoding.geo.census.gov",
+"role": "geocode",
+"url": null,
+"geocode_key": "f062d798852012709c313faca2af6c36b55d9e3eef99b717baad8b84d8a487f2"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Public/Agenda/2994?meeting=707076",
+"role": "document",
+"digest": "stable_html",
+"changed_at": "2026-10-19 11:42:43.328192+00",
+"kind": "agenda"
+},
+{
+"method": "GET",
+"status": 302,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Public/Minutes/2994?meeting=707076",
+"role": "document"
+},
+{
+"method": "GET",
+"status": 302,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Documents/CustomMinutesOrMinutesReport/2994?meeting=707076",
+"role": "document"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Documents/CustomMinutesForMeeting/2994?meeting=707076",
+"role": "document"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Documents/DownloadPDF/14092132?org=2994",
+"role": "document",
+"digest": "raw",
+"changed_at": "2026-10-19 11:42:45.762333+00",
+"kind": "minutes"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "geocoding.geo.census.gov",
+"role": "geocode",
+"url": null,
+"geocode_key": "f062d798852012709c313faca2af6c36b55d9e3eef99b717baad8b84d8a487f2"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Public/Agenda/2994?meeting=709794",
+"role": "document",
+"digest": "stable_html",
+"changed_at": "2026-10-19 11:42:46.573015+00",
+"kind": "agenda"
+},
+{
+"method": "GET",
+"status": 302,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Public/Minutes/2994?meeting=709794",
+"role": "document"
+},
+{
+"method": "GET",
+"status": 302,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Documents/CustomMinutesOrMinutesReport/2994?meeting=709794",
+"role": "document"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Documents/CustomMinutesForMeeting/2994?meeting=709794",
+"role": "document"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Documents/DownloadPDF/14092131?org=2994",
+"role": "document",
+"digest": "raw",
+"changed_at": "2026-10-19 11:42:48.786986+00",
+"kind": "minutes"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "geocoding.geo.census.gov",
+"role": "geocode",
+"url": null,
+"geocode_key": "f062d798852012709c313faca2af6c36b55d9e3eef99b717baad8b84d8a487f2"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Public/Agenda/2994?meeting=702800",
+"role": "document",
+"digest": "stable_html",
+"changed_at": "2026-10-19 11:42:49.130432+00",
+"kind": "agenda"
+},
+{
+"method": "GET",
+"status": 302,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Public/Minutes/2994?meeting=702800",
+"role": "document"
+},
+{
+"method": "GET",
+"status": 302,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Documents/CustomMinutesOrMinutesReport/2994?meeting=702800",
+"role": "document"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Documents/CustomMinutesForMeeting/2994?meeting=702800",
+"role": "document"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Documents/DownloadPDF/14092133?org=2994",
+"role": "document",
+"digest": "raw",
+"changed_at": "2026-10-19 11:42:52.087823+00",
+"kind": "minutes"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "geocoding.geo.census.gov",
+"role": "geocode",
+"url": null,
+"geocode_key": "f062d798852012709c313faca2af6c36b55d9e3eef99b717baad8b84d8a487f2"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Public/Agenda/2994?meeting=693903",
+"role": "document",
+"digest": "stable_html",
+"changed_at": "2026-10-19 11:42:52.556169+00",
+"kind": "agenda"
+},
+{
+"method": "GET",
+"status": 302,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Public/Minutes/2994?meeting=693903",
+"role": "document"
+},
+{
+"method": "GET",
+"status": 302,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Documents/CustomMinutesOrMinutesReport/2994?meeting=693903",
+"role": "document"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Documents/CustomMinutesForMeeting/2994?meeting=693903",
+"role": "document"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Documents/DownloadPDF/14092129?org=2994",
+"role": "document",
+"digest": "raw",
+"changed_at": "2026-10-19 11:42:56.048895+00",
+"kind": "minutes"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "geocoding.geo.census.gov",
+"role": "geocode",
+"url": null,
+"geocode_key": "f062d798852012709c313faca2af6c36b55d9e3eef99b717baad8b84d8a487f2"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Public/Agenda/2994?meeting=693895",
+"role": "document",
+"digest": "stable_html",
+"changed_at": "2026-10-19 11:42:56.505284+00",
+"kind": "agenda"
+},
+{
+"method": "GET",
+"status": 302,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Public/Minutes/2994?meeting=693895",
+"role": "document"
+},
+{
+"method": "GET",
+"status": 302,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Documents/CustomMinutesOrMinutesReport/2994?meeting=693895",
+"role": "document"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Documents/CustomMinutesForMeeting/2994?meeting=693895",
+"role": "document"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Documents/DownloadPDF/14092128?org=2994",
+"role": "document",
+"digest": "raw",
+"changed_at": "2026-10-19 11:42:58.805185+00",
+"kind": "minutes"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "geocoding.geo.census.gov",
+"role": "geocode",
+"url": null,
+"geocode_key": "f062d798852012709c313faca2af6c36b55d9e3eef99b717baad8b84d8a487f2"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Public/Agenda/2994?meeting=670608",
+"role": "document",
+"digest": "stable_html",
+"changed_at": "2026-10-19 11:42:59.190158+00",
+"kind": "agenda"
+},
+{
+"method": "GET",
+"status": 302,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Public/Minutes/2994?meeting=670608",
+"role": "document"
+},
+{
+"method": "GET",
+"status": 302,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Documents/CustomMinutesOrMinutesReport/2994?meeting=670608",
+"role": "document"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Documents/CustomMinutesForMeeting/2994?meeting=670608",
+"role": "document"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Documents/DownloadPDF/14092127?org=2994",
+"role": "document",
+"digest": "raw",
+"changed_at": "2026-10-19 11:43:07.063333+00",
+"kind": "minutes"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "geocoding.geo.census.gov",
+"role": "geocode",
+"url": null,
+"geocode_key": "f062d798852012709c313faca2af6c36b55d9e3eef99b717baad8b84d8a487f2"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Public/Agenda/2994?meeting=670607",
+"role": "document",
+"digest": "stable_html",
+"changed_at": "2026-10-19 11:43:08.111408+00",
+"kind": "agenda"
+},
+{
+"method": "GET",
+"status": 302,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Public/Minutes/2994?meeting=670607",
+"role": "document"
+},
+{
+"method": "GET",
+"status": 302,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Documents/CustomMinutesOrMinutesReport/2994?meeting=670607",
+"role": "document"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Documents/CustomMinutesForMeeting/2994?meeting=670607",
+"role": "document"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Documents/DownloadPDF/14092125?org=2994",
+"role": "document",
+"digest": "raw",
+"changed_at": "2026-10-19 11:43:15.263809+00",
+"kind": "minutes"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "geocoding.geo.census.gov",
+"role": "geocode",
+"url": null,
+"geocode_key": "f062d798852012709c313faca2af6c36b55d9e3eef99b717baad8b84d8a487f2"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Public/Agenda/2994?meeting=689185",
+"role": "document",
+"digest": "stable_html",
+"changed_at": "2026-10-19 11:43:16.027227+00",
+"kind": "agenda"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "geocoding.geo.census.gov",
+"role": "geocode",
+"url": null,
+"geocode_key": "f062d798852012709c313faca2af6c36b55d9e3eef99b717baad8b84d8a487f2"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Public/Agenda/2994?meeting=689320",
+"role": "document",
+"digest": "stable_html",
+"changed_at": "2026-10-19 11:43:16.335541+00",
+"kind": "agenda"
+},
+{
+"method": "GET",
+"status": 302,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Public/Minutes/2994?meeting=689320",
+"role": "document"
+},
+{
+"method": "GET",
+"status": 302,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Documents/CustomMinutesOrMinutesReport/2994?meeting=689320",
+"role": "document"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Documents/CustomMinutesForMeeting/2994?meeting=689320",
+"role": "document"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Documents/DownloadPDF/14092126?org=2994",
+"role": "document",
+"digest": "raw",
+"changed_at": "2026-10-19 11:43:17.712344+00",
+"kind": "minutes"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "geocoding.geo.census.gov",
+"role": "geocode",
+"url": null,
+"geocode_key": "f062d798852012709c313faca2af6c36b55d9e3eef99b717baad8b84d8a487f2"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Public/Agenda/2994?meeting=684711",
+"role": "document",
+"digest": "stable_html",
+"changed_at": "2026-10-19 11:43:18.017046+00",
+"kind": "agenda"
+},
+{
+"method": "GET",
+"status": 302,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Public/Minutes/2994?meeting=684711",
+"role": "document"
+},
+{
+"method": "GET",
+"status": 302,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Documents/CustomMinutesOrMinutesReport/2994?meeting=684711",
+"role": "document"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Documents/CustomMinutesForMeeting/2994?meeting=684711",
+"role": "document"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Documents/DownloadPDF/14092124?org=2994",
+"role": "document",
+"digest": "raw",
+"changed_at": "2026-10-19 11:43:19.209617+00",
+"kind": "minutes"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "geocoding.geo.census.gov",
+"role": "geocode",
+"url": null,
+"geocode_key": "f062d798852012709c313faca2af6c36b55d9e3eef99b717baad8b84d8a487f2"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Public/Agenda/2994?meeting=683938",
+"role": "document",
+"digest": "stable_html",
+"changed_at": "2026-10-19 11:43:19.471391+00",
+"kind": "agenda"
+},
+{
+"method": "GET",
+"status": 302,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Public/Minutes/2994?meeting=683938",
+"role": "document"
+},
+{
+"method": "GET",
+"status": 302,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Documents/CustomMinutesOrMinutesReport/2994?meeting=683938",
+"role": "document"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Documents/CustomMinutesForMeeting/2994?meeting=683938",
+"role": "document"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Documents/DownloadPDF/14092123?org=2994",
+"role": "document",
+"digest": "raw",
+"changed_at": "2026-10-19 11:43:20.568275+00",
+"kind": "minutes"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "geocoding.geo.census.gov",
+"role": "geocode",
+"url": null,
+"geocode_key": "f062d798852012709c313faca2af6c36b55d9e3eef99b717baad8b84d8a487f2"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Public/Agenda/2994?meeting=683934",
+"role": "document",
+"digest": "stable_html",
+"changed_at": "2026-10-19 11:43:20.857218+00",
+"kind": "agenda"
+},
+{
+"method": "GET",
+"status": 302,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Public/Minutes/2994?meeting=683934",
+"role": "document"
+},
+{
+"method": "GET",
+"status": 302,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Documents/CustomMinutesOrMinutesReport/2994?meeting=683934",
+"role": "document"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Documents/CustomMinutesForMeeting/2994?meeting=683934",
+"role": "document"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Documents/DownloadPDF/14092122?org=2994",
+"role": "document",
+"digest": "raw",
+"changed_at": "2026-10-19 11:43:22.2838+00",
+"kind": "minutes"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "geocoding.geo.census.gov",
+"role": "geocode",
+"url": null,
+"geocode_key": "69ff1f444f7d1b2fa465d321853d1c40665d1afc3674f5a9c8ced9889da62f77"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Public/Agenda/2994?meeting=670606",
+"role": "document",
+"digest": "stable_html",
+"changed_at": "2026-10-19 11:43:22.60414+00",
+"kind": "agenda"
+},
+{
+"method": "GET",
+"status": 302,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Public/Minutes/2994?meeting=670606",
+"role": "document"
+},
+{
+"method": "GET",
+"status": 302,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Documents/CustomMinutesOrMinutesReport/2994?meeting=670606",
+"role": "document"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Documents/CustomMinutesForMeeting/2994?meeting=670606",
+"role": "document"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Documents/DownloadPDF/14092121?org=2994",
+"role": "document",
+"digest": "raw",
+"changed_at": "2026-10-19 11:43:27.11359+00",
+"kind": "minutes"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "geocoding.geo.census.gov",
+"role": "geocode",
+"url": null,
+"geocode_key": "f062d798852012709c313faca2af6c36b55d9e3eef99b717baad8b84d8a487f2"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Public/Agenda/2994?meeting=681665",
+"role": "document",
+"digest": "stable_html",
+"changed_at": "2026-10-19 11:43:27.582125+00",
+"kind": "agenda"
+},
+{
+"method": "GET",
+"status": 302,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Public/Minutes/2994?meeting=681665",
+"role": "document"
+},
+{
+"method": "GET",
+"status": 302,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Documents/CustomMinutesOrMinutesReport/2994?meeting=681665",
+"role": "document"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Documents/CustomMinutesForMeeting/2994?meeting=681665",
+"role": "document"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Documents/DownloadPDF/14092120?org=2994",
+"role": "document",
+"digest": "raw",
+"changed_at": "2026-10-19 11:43:28.729744+00",
+"kind": "minutes"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "geocoding.geo.census.gov",
+"role": "geocode",
+"url": null,
+"geocode_key": "f062d798852012709c313faca2af6c36b55d9e3eef99b717baad8b84d8a487f2"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Public/Agenda/2994?meeting=681427",
+"role": "document",
+"digest": "stable_html",
+"changed_at": "2026-10-19 11:43:29.040636+00",
+"kind": "agenda"
+},
+{
+"method": "GET",
+"status": 302,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Public/Minutes/2994?meeting=681427",
+"role": "document"
+},
+{
+"method": "GET",
+"status": 302,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Documents/CustomMinutesOrMinutesReport/2994?meeting=681427",
+"role": "document"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Documents/CustomMinutesForMeeting/2994?meeting=681427",
+"role": "document"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Documents/DownloadPDF/14092119?org=2994",
+"role": "document",
+"digest": "raw",
+"changed_at": "2026-10-19 11:43:29.842371+00",
+"kind": "minutes"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "geocoding.geo.census.gov",
+"role": "geocode",
+"url": null,
+"geocode_key": "f062d798852012709c313faca2af6c36b55d9e3eef99b717baad8b84d8a487f2"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Public/Agenda/2994?meeting=679248",
+"role": "document",
+"digest": "stable_html",
+"changed_at": "2026-10-19 11:43:30.417149+00",
+"kind": "agenda"
+},
+{
+"method": "GET",
+"status": 302,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Public/Minutes/2994?meeting=679248",
+"role": "document"
+},
+{
+"method": "GET",
+"status": 302,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Documents/CustomMinutesOrMinutesReport/2994?meeting=679248",
+"role": "document"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Documents/CustomMinutesForMeeting/2994?meeting=679248",
+"role": "document"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Documents/DownloadPDF/14092118?org=2994",
+"role": "document",
+"digest": "raw",
+"changed_at": "2026-10-19 11:43:32.137463+00",
+"kind": "minutes"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "geocoding.geo.census.gov",
+"role": "geocode",
+"url": null,
+"geocode_key": "f062d798852012709c313faca2af6c36b55d9e3eef99b717baad8b84d8a487f2"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Public/Agenda/2994?meeting=670605",
+"role": "document",
+"digest": "stable_html",
+"changed_at": "2026-10-19 11:43:32.429037+00",
+"kind": "agenda"
+},
+{
+"method": "GET",
+"status": 302,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Public/Minutes/2994?meeting=670605",
+"role": "document"
+},
+{
+"method": "GET",
+"status": 302,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Documents/CustomMinutesOrMinutesReport/2994?meeting=670605",
+"role": "document"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Documents/CustomMinutesForMeeting/2994?meeting=670605",
+"role": "document"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Documents/DownloadPDF/14092117?org=2994",
+"role": "document",
+"digest": "raw",
+"changed_at": "2026-10-19 11:43:37.965742+00",
+"kind": "minutes"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "geocoding.geo.census.gov",
+"role": "geocode",
+"url": null,
+"geocode_key": "f062d798852012709c313faca2af6c36b55d9e3eef99b717baad8b84d8a487f2"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Public/Agenda/2994?meeting=678056",
+"role": "document",
+"digest": "stable_html",
+"changed_at": "2026-10-19 11:43:38.611681+00",
+"kind": "agenda"
+},
+{
+"method": "GET",
+"status": 302,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Public/Minutes/2994?meeting=678056",
+"role": "document"
+},
+{
+"method": "GET",
+"status": 302,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Documents/CustomMinutesOrMinutesReport/2994?meeting=678056",
+"role": "document"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Documents/CustomMinutesForMeeting/2994?meeting=678056",
+"role": "document"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Documents/DownloadPDF/14092116?org=2994",
+"role": "document",
+"digest": "raw",
+"changed_at": "2026-10-19 11:43:40.066559+00",
+"kind": "minutes"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "geocoding.geo.census.gov",
+"role": "geocode",
+"url": null,
+"geocode_key": "f062d798852012709c313faca2af6c36b55d9e3eef99b717baad8b84d8a487f2"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Public/Agenda/2994?meeting=670596",
+"role": "document",
+"digest": "stable_html",
+"changed_at": "2026-10-19 11:43:40.38585+00",
+"kind": "agenda"
+},
+{
+"method": "GET",
+"status": 302,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Public/Minutes/2994?meeting=670596",
+"role": "document"
+},
+{
+"method": "GET",
+"status": 302,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Documents/CustomMinutesOrMinutesReport/2994?meeting=670596",
+"role": "document"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Documents/CustomMinutesForMeeting/2994?meeting=670596",
+"role": "document"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Documents/DownloadPDF/14092115?org=2994",
+"role": "document",
+"digest": "raw",
+"changed_at": "2026-10-19 11:43:44.227975+00",
+"kind": "minutes"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "geocoding.geo.census.gov",
+"role": "geocode",
+"url": null,
+"geocode_key": "f062d798852012709c313faca2af6c36b55d9e3eef99b717baad8b84d8a487f2"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Public/Agenda/2994?meeting=673598",
+"role": "document",
+"digest": "stable_html",
+"changed_at": "2026-10-19 11:43:44.694838+00",
+"kind": "agenda"
+},
+{
+"method": "GET",
+"status": 302,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Public/Minutes/2994?meeting=673598",
+"role": "document"
+},
+{
+"method": "GET",
+"status": 302,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Documents/CustomMinutesOrMinutesReport/2994?meeting=673598",
+"role": "document"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Documents/CustomMinutesForMeeting/2994?meeting=673598",
+"role": "document"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Documents/DownloadPDF/14092114?org=2994",
+"role": "document",
+"digest": "raw",
+"changed_at": "2026-10-19 11:43:46.30535+00",
+"kind": "minutes"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "geocoding.geo.census.gov",
+"role": "geocode",
+"url": null,
+"geocode_key": "f062d798852012709c313faca2af6c36b55d9e3eef99b717baad8b84d8a487f2"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Public/Agenda/2994?meeting=672526",
+"role": "document",
+"digest": "stable_html",
+"changed_at": "2026-10-19 11:43:46.594284+00",
+"kind": "agenda"
+},
+{
+"method": "GET",
+"status": 302,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Public/Minutes/2994?meeting=672526",
+"role": "document"
+},
+{
+"method": "GET",
+"status": 302,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Documents/CustomMinutesOrMinutesReport/2994?meeting=672526",
+"role": "document"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Documents/CustomMinutesForMeeting/2994?meeting=672526",
+"role": "document"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Documents/DownloadPDF/14092113?org=2994",
+"role": "document",
+"digest": "raw",
+"changed_at": "2026-10-19 11:43:47.745032+00",
+"kind": "minutes"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "geocoding.geo.census.gov",
+"role": "geocode",
+"url": null,
+"geocode_key": "f062d798852012709c313faca2af6c36b55d9e3eef99b717baad8b84d8a487f2"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Public/Agenda/2994?meeting=671853",
+"role": "document",
+"digest": "stable_html",
+"changed_at": "2026-10-19 11:43:47.991938+00",
+"kind": "agenda"
+},
+{
+"method": "GET",
+"status": 302,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Public/Minutes/2994?meeting=671853",
+"role": "document"
+},
+{
+"method": "GET",
+"status": 302,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Documents/CustomMinutesOrMinutesReport/2994?meeting=671853",
+"role": "document"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Documents/CustomMinutesForMeeting/2994?meeting=671853",
+"role": "document"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Documents/DownloadPDF/14092112?org=2994",
+"role": "document",
+"digest": "raw",
+"changed_at": "2026-10-19 11:43:49.136238+00",
+"kind": "minutes"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "geocoding.geo.census.gov",
+"role": "geocode",
+"url": null,
+"geocode_key": "f062d798852012709c313faca2af6c36b55d9e3eef99b717baad8b84d8a487f2"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Public/Agenda/2994?meeting=668088",
+"role": "document",
+"digest": "stable_html",
+"changed_at": "2026-10-19 11:43:49.4058+00",
+"kind": "agenda"
+},
+{
+"method": "GET",
+"status": 302,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Public/Minutes/2994?meeting=668088",
+"role": "document"
+},
+{
+"method": "GET",
+"status": 302,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Documents/CustomMinutesOrMinutesReport/2994?meeting=668088",
+"role": "document"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Documents/CustomMinutesForMeeting/2994?meeting=668088",
+"role": "document"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "meetings.boardbook.org",
+"url": "https://meetings.boardbook.org/Documents/DownloadPDF/14092106?org=2994",
+"role": "document",
+"digest": "raw",
+"changed_at": "2026-10-19 11:43:53.432481+00",
+"kind": "minutes"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "geocoding.geo.census.gov",
+"role": "geocode",
+"url": null,
+"geocode_key": "f062d798852012709c313faca2af6c36b55d9e3eef99b717baad8b84d8a487f2"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "core-docs.s3.us-east-1.amazonaws.com",
+"url": "https://core-docs.s3.us-east-1.amazonaws.com/documents/asset/uploaded_file/120/District/6068676/Binder5.pdf",
+"role": "document",
+"digest": "raw",
+"changed_at": "2026-10-19 11:43:53.997809+00",
+"kind": "rules"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "www.hotspringsar.gov",
+"url": "https://www.hotspringsar.gov/223/Board-of-Directors",
+"role": "listing",
+"kind": "roster"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "www.hotspringsar.gov",
+"url": "https://www.hotspringsar.gov/AgendaCenter",
+"role": "listing"
+},
+{
+"method": "POST",
+"status": 200,
+"host": "www.hotspringsar.gov",
+"url": "https://www.hotspringsar.gov/AgendaCenter/UpdateCategoryList",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "www.hotspringsar.gov",
+"url": "https://www.hotspringsar.gov/AgendaCenter/ViewFile/Agenda/_10202026-1317",
+"role": "document",
+"digest": "raw",
+"changed_at": "2026-10-21 02:03:55.332231+00",
+"kind": "agenda"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "www.hotspringsar.gov",
+"url": "https://www.hotspringsar.gov/AgendaCenter/ViewFile/Agenda/_10062026-1308",
+"role": "document",
+"digest": "raw",
+"changed_at": "2026-10-21 02:03:59.356203+00",
+"kind": "agenda"
+},
+{
+"method": "GET",
+"status": 404,
+"host": "www.youtube.com",
+"url": "https://www.youtube.com/oembed?url=https%3A%2F%2Fwww.youtube.com%2Fwatch%3Fv%3D2UHIfKP4HCM&format=json",
+"role": "reference"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "www.hotspringsar.gov",
+"url": "https://www.hotspringsar.gov/AgendaCenter",
+"role": "listing"
+},
+{
+"method": "POST",
+"status": 200,
+"host": "www.hotspringsar.gov",
+"url": "https://www.hotspringsar.gov/AgendaCenter/UpdateCategoryList",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "www.hotspringsar.gov",
+"url": "https://www.hotspringsar.gov/AgendaCenter/ViewFile/Agenda/_10082026-1309",
+"role": "document",
+"digest": "raw",
+"changed_at": "2026-10-21 02:11:45.594825+00",
+"kind": "agenda"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "www.hotspringsar.gov",
+"url": "https://www.hotspringsar.gov/AgendaCenter/ViewFile/Minutes/_10082026-1309",
+"role": "document",
+"digest": "raw",
+"changed_at": "2026-10-21 02:11:52.253066+00",
+"kind": "minutes"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "www.garlandcounty.org",
+"url": "https://www.garlandcounty.org/m/directory/department?did=37",
+"role": "listing",
+"kind": "roster"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "www.garlandcounty.org",
+"url": "https://www.garlandcounty.org/AgendaCenter",
+"role": "listing"
+},
+{
+"method": "POST",
+"status": 200,
+"host": "www.garlandcounty.org",
+"url": "https://www.garlandcounty.org/AgendaCenter/UpdateCategoryList",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "www.garlandcounty.org",
+"url": "https://www.garlandcounty.org/AgendaCenter/ViewFile/Agenda/_10122026-787",
+"role": "document",
+"digest": "raw",
+"changed_at": "2026-10-21 02:16:15.490797+00",
+"kind": "agenda"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "hssd.community.diligentoneplatform.com",
+"url": "https://hssd.community.diligentoneplatform.com/Services/MeetingsService.svc/meetings?from=2025-01-01&to=2027-02-23",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "hssd.community.diligentoneplatform.com",
+"url": "https://hssd.community.diligentoneplatform.com/Services/MeetingsService.svc/meetings/81/meetingDocuments",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "geocoding.geo.census.gov",
+"role": "geocode",
+"url": null,
+"geocode_key": "2e8b55ad8542c10bd3a8218c1679a58387cf6430af34ef2683f0fd1e880db91d"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "hssd.community.diligentoneplatform.com",
+"url": "https://hssd.community.diligentoneplatform.com/Services/MeetingsService.svc/meetings/85/meetingDocuments",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "hssd.community.diligentoneplatform.com",
+"url": "https://hssd.community.diligentoneplatform.com/Services/MeetingsService.svc/meetings/86/meetingDocuments",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "hssd.community.diligentoneplatform.com",
+"url": "https://hssd.community.diligentoneplatform.com/Services/MeetingsService.svc/meetings/87/meetingDocuments",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "hssd.community.diligentoneplatform.com",
+"url": "https://hssd.community.diligentoneplatform.com/Services/MeetingsService.svc/meetings/88/meetingDocuments",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "hssd.community.diligentoneplatform.com",
+"url": "https://hssd.community.diligentoneplatform.com/Services/MeetingsService.svc/meetings/91/meetingDocuments",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "hssd.community.diligentoneplatform.com",
+"url": "https://hssd.community.diligentoneplatform.com/Services/MeetingsService.svc/meetings/95/meetingDocuments",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "hssd.community.diligentoneplatform.com",
+"url": "https://hssd.community.diligentoneplatform.com/Services/MeetingsService.svc/meetings/101/meetingDocuments",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "hssd.community.diligentoneplatform.com",
+"url": "https://hssd.community.diligentoneplatform.com/Services/MeetingsService.svc/meetings/107/meetingDocuments",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "hssd.community.diligentoneplatform.com",
+"url": "https://hssd.community.diligentoneplatform.com/Services/MeetingsService.svc/meetings/108/meetingDocuments",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "hssd.community.diligentoneplatform.com",
+"url": "https://hssd.community.diligentoneplatform.com/document/10219/",
+"role": "document",
+"digest": "stable_html",
+"changed_at": "2026-10-21 16:33:00.242984+00",
+"kind": "minutes"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "hssd.community.diligentoneplatform.com",
+"url": "https://hssd.community.diligentoneplatform.com/Services/MeetingsService.svc/meetings/109/meetingDocuments",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "hssd.community.diligentoneplatform.com",
+"url": "https://hssd.community.diligentoneplatform.com/Services/MeetingsService.svc/meetings/110/meetingDocuments",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "lrsd.community.diligentoneplatform.com",
+"url": "https://lrsd.community.diligentoneplatform.com/Services/MeetingsService.svc/meetings?from=2025-01-01&to=2027-02-23",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "lrsd.community.diligentoneplatform.com",
+"url": "https://lrsd.community.diligentoneplatform.com/Services/MeetingsService.svc/meetings/139/meetingDocuments",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "geocoding.geo.census.gov",
+"role": "geocode",
+"url": null,
+"geocode_key": "3978241c22da27db7f83b21701da1a491d3f4b49f6ce52786b1889c9ac57d489"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "lrsd.community.diligentoneplatform.com",
+"url": "https://lrsd.community.diligentoneplatform.com/Services/MeetingsService.svc/meetings/141/meetingDocuments",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "lrsd.community.diligentoneplatform.com",
+"url": "https://lrsd.community.diligentoneplatform.com/Services/MeetingsService.svc/meetings/143/meetingDocuments",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "lrsd.community.diligentoneplatform.com",
+"url": "https://lrsd.community.diligentoneplatform.com/Services/MeetingsService.svc/meetings/145/meetingDocuments",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "lrsd.community.diligentoneplatform.com",
+"url": "https://lrsd.community.diligentoneplatform.com/Services/MeetingsService.svc/meetings/177/meetingDocuments",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "lrsd.community.diligentoneplatform.com",
+"url": "https://lrsd.community.diligentoneplatform.com/Services/MeetingsService.svc/meetings/147/meetingDocuments",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "lrsd.community.diligentoneplatform.com",
+"url": "https://lrsd.community.diligentoneplatform.com/Services/MeetingsService.svc/meetings/180/meetingDocuments",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "lrsd.community.diligentoneplatform.com",
+"url": "https://lrsd.community.diligentoneplatform.com/Services/MeetingsService.svc/meetings/182/meetingDocuments",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "lrsd.community.diligentoneplatform.com",
+"url": "https://lrsd.community.diligentoneplatform.com/Services/MeetingsService.svc/meetings/183/meetingDocuments",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "lrsd.community.diligentoneplatform.com",
+"url": "https://lrsd.community.diligentoneplatform.com/Services/MeetingsService.svc/meetings/184/meetingDocuments",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "lrsd.community.diligentoneplatform.com",
+"url": "https://lrsd.community.diligentoneplatform.com/Services/MeetingsService.svc/meetings/186/meetingDocuments",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "lrsd.community.diligentoneplatform.com",
+"url": "https://lrsd.community.diligentoneplatform.com/Services/MeetingsService.svc/meetings/189/meetingDocuments",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "lrsd.community.diligentoneplatform.com",
+"url": "https://lrsd.community.diligentoneplatform.com/Services/MeetingsService.svc/meetings/193/meetingDocuments",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "lrsd.community.diligentoneplatform.com",
+"url": "https://lrsd.community.diligentoneplatform.com/Services/MeetingsService.svc/meetings/197/meetingDocuments",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "lrsd.community.diligentoneplatform.com",
+"url": "https://lrsd.community.diligentoneplatform.com/Services/MeetingsService.svc/meetings/200/meetingDocuments",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "lrsd.community.diligentoneplatform.com",
+"url": "https://lrsd.community.diligentoneplatform.com/Services/MeetingsService.svc/meetings/202/meetingDocuments",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "lrsd.community.diligentoneplatform.com",
+"url": "https://lrsd.community.diligentoneplatform.com/Services/MeetingsService.svc/meetings/204/meetingDocuments",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "lrsd.community.diligentoneplatform.com",
+"url": "https://lrsd.community.diligentoneplatform.com/Services/MeetingsService.svc/meetings/208/meetingDocuments",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "lrsd.community.diligentoneplatform.com",
+"url": "https://lrsd.community.diligentoneplatform.com/Services/MeetingsService.svc/meetings/212/meetingDocuments",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "lrsd.community.diligentoneplatform.com",
+"url": "https://lrsd.community.diligentoneplatform.com/Services/MeetingsService.svc/meetings/216/meetingDocuments",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "lrsd.community.diligentoneplatform.com",
+"url": "https://lrsd.community.diligentoneplatform.com/Services/MeetingsService.svc/meetings/222/meetingDocuments",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "lrsd.community.diligentoneplatform.com",
+"url": "https://lrsd.community.diligentoneplatform.com/Services/MeetingsService.svc/meetings/223/meetingDocuments",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "lrsd.community.diligentoneplatform.com",
+"url": "https://lrsd.community.diligentoneplatform.com/Services/MeetingsService.svc/meetings/224/meetingDocuments",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "lrsd.community.diligentoneplatform.com",
+"url": "https://lrsd.community.diligentoneplatform.com/Services/MeetingsService.svc/meetings/225/meetingDocuments",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "lrsd.community.diligentoneplatform.com",
+"url": "https://lrsd.community.diligentoneplatform.com/Services/MeetingsService.svc/meetings/227/meetingDocuments",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "lrsd.community.diligentoneplatform.com",
+"url": "https://lrsd.community.diligentoneplatform.com/Services/MeetingsService.svc/meetings/228/meetingDocuments",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "lrsd.community.diligentoneplatform.com",
+"url": "https://lrsd.community.diligentoneplatform.com/Services/MeetingsService.svc/meetings/229/meetingDocuments",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "lrsd.community.diligentoneplatform.com",
+"url": "https://lrsd.community.diligentoneplatform.com/Services/MeetingsService.svc/meetings/232/meetingDocuments",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "lrsd.community.diligentoneplatform.com",
+"url": "https://lrsd.community.diligentoneplatform.com/Services/MeetingsService.svc/meetings/233/meetingDocuments",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "lrsd.community.diligentoneplatform.com",
+"url": "https://lrsd.community.diligentoneplatform.com/document/29325/",
+"role": "document",
+"digest": "raw",
+"changed_at": "2026-10-25 13:27:29.634673+00",
+"kind": "minutes"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "lrsd.community.diligentoneplatform.com",
+"url": "https://lrsd.community.diligentoneplatform.com/Services/MeetingsService.svc/meetings/234/meetingDocuments",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "lrsd.community.diligentoneplatform.com",
+"url": "https://lrsd.community.diligentoneplatform.com/Services/MeetingsService.svc/meetings/235/meetingDocuments",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "lrsd.community.diligentoneplatform.com",
+"url": "https://lrsd.community.diligentoneplatform.com/document/29333/",
+"role": "document",
+"digest": "raw",
+"changed_at": "2026-10-25 13:27:36.361435+00",
+"kind": "minutes"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "lrsd.community.diligentoneplatform.com",
+"url": "https://lrsd.community.diligentoneplatform.com/Services/MeetingsService.svc/meetings/236/meetingDocuments",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "lrsd.community.diligentoneplatform.com",
+"url": "https://lrsd.community.diligentoneplatform.com/Services/MeetingsService.svc/meetings/240/meetingDocuments",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "lrsd.community.diligentoneplatform.com",
+"url": "https://lrsd.community.diligentoneplatform.com/Services/MeetingsService.svc/meetings/239/meetingDocuments",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "lrsd.community.diligentoneplatform.com",
+"url": "https://lrsd.community.diligentoneplatform.com/Services/MeetingsService.svc/meetings/241/meetingDocuments",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "lrsd.community.diligentoneplatform.com",
+"url": "https://lrsd.community.diligentoneplatform.com/portal/members.aspx?id=24",
+"role": "listing",
+"kind": "roster"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "cityofblytheville.gov",
+"url": "https://cityofblytheville.gov/government/city-council",
+"role": "listing",
+"kind": "roster"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "cityofblytheville.gov",
+"url": "https://cityofblytheville.gov/government/agendas-minutes",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "osceolaar.org",
+"url": "https://osceolaar.org/2025-public-documents",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "osceolaar.org",
+"url": "https://osceolaar.org/2026-public-documents",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "geocoding.geo.census.gov",
+"role": "geocode",
+"url": null,
+"geocode_key": "61e65cd7531644a20dd175a230b63a698bca3b6aaaca2fa23d920793b98af0f4"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "geocoding.geo.census.gov",
+"role": "geocode",
+"url": null,
+"geocode_key": "61e65cd7531644a20dd175a230b63a698bca3b6aaaca2fa23d920793b98af0f4"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "geocoding.geo.census.gov",
+"role": "geocode",
+"url": null,
+"geocode_key": "61e65cd7531644a20dd175a230b63a698bca3b6aaaca2fa23d920793b98af0f4"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "geocoding.geo.census.gov",
+"role": "geocode",
+"url": null,
+"geocode_key": "61e65cd7531644a20dd175a230b63a698bca3b6aaaca2fa23d920793b98af0f4"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "geocoding.geo.census.gov",
+"role": "geocode",
+"url": null,
+"geocode_key": "61e65cd7531644a20dd175a230b63a698bca3b6aaaca2fa23d920793b98af0f4"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "geocoding.geo.census.gov",
+"role": "geocode",
+"url": null,
+"geocode_key": "61e65cd7531644a20dd175a230b63a698bca3b6aaaca2fa23d920793b98af0f4"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "geocoding.geo.census.gov",
+"role": "geocode",
+"url": null,
+"geocode_key": "61e65cd7531644a20dd175a230b63a698bca3b6aaaca2fa23d920793b98af0f4"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "geocoding.geo.census.gov",
+"role": "geocode",
+"url": null,
+"geocode_key": "61e65cd7531644a20dd175a230b63a698bca3b6aaaca2fa23d920793b98af0f4"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "geocoding.geo.census.gov",
+"role": "geocode",
+"url": null,
+"geocode_key": "61e65cd7531644a20dd175a230b63a698bca3b6aaaca2fa23d920793b98af0f4"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "geocoding.geo.census.gov",
+"role": "geocode",
+"url": null,
+"geocode_key": "61e65cd7531644a20dd175a230b63a698bca3b6aaaca2fa23d920793b98af0f4"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "geocoding.geo.census.gov",
+"role": "geocode",
+"url": null,
+"geocode_key": "61e65cd7531644a20dd175a230b63a698bca3b6aaaca2fa23d920793b98af0f4"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "geocoding.geo.census.gov",
+"role": "geocode",
+"url": null,
+"geocode_key": "61e65cd7531644a20dd175a230b63a698bca3b6aaaca2fa23d920793b98af0f4"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "geocoding.geo.census.gov",
+"role": "geocode",
+"url": null,
+"geocode_key": "61e65cd7531644a20dd175a230b63a698bca3b6aaaca2fa23d920793b98af0f4"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "geocoding.geo.census.gov",
+"role": "geocode",
+"url": null,
+"geocode_key": "61e65cd7531644a20dd175a230b63a698bca3b6aaaca2fa23d920793b98af0f4"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "geocoding.geo.census.gov",
+"role": "geocode",
+"url": null,
+"geocode_key": "61e65cd7531644a20dd175a230b63a698bca3b6aaaca2fa23d920793b98af0f4"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "geocoding.geo.census.gov",
+"role": "geocode",
+"url": null,
+"geocode_key": "61e65cd7531644a20dd175a230b63a698bca3b6aaaca2fa23d920793b98af0f4"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "geocoding.geo.census.gov",
+"role": "geocode",
+"url": null,
+"geocode_key": "61e65cd7531644a20dd175a230b63a698bca3b6aaaca2fa23d920793b98af0f4"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "geocoding.geo.census.gov",
+"role": "geocode",
+"url": null,
+"geocode_key": "61e65cd7531644a20dd175a230b63a698bca3b6aaaca2fa23d920793b98af0f4"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "geocoding.geo.census.gov",
+"role": "geocode",
+"url": null,
+"geocode_key": "61e65cd7531644a20dd175a230b63a698bca3b6aaaca2fa23d920793b98af0f4"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "geocoding.geo.census.gov",
+"role": "geocode",
+"url": null,
+"geocode_key": "61e65cd7531644a20dd175a230b63a698bca3b6aaaca2fa23d920793b98af0f4"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "geocoding.geo.census.gov",
+"role": "geocode",
+"url": null,
+"geocode_key": "61e65cd7531644a20dd175a230b63a698bca3b6aaaca2fa23d920793b98af0f4"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "geocoding.geo.census.gov",
+"role": "geocode",
+"url": null,
+"geocode_key": "61e65cd7531644a20dd175a230b63a698bca3b6aaaca2fa23d920793b98af0f4"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "geocoding.geo.census.gov",
+"role": "geocode",
+"url": null,
+"geocode_key": "61e65cd7531644a20dd175a230b63a698bca3b6aaaca2fa23d920793b98af0f4"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "armorelar.sites.thrillshare.com",
+"url": "https://armorelar.sites.thrillshare.com/page/board-of-education",
+"role": "listing",
+"kind": "roster"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "thrillshare-cmsv2.services.thrillshare.com",
+"url": "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/34139/documents?folder_id=20195373",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "thrillshare-cmsv2.services.thrillshare.com",
+"url": "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/34139/documents?folder_id=27458642",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "thrillshare-cmsv2.services.thrillshare.com",
+"url": "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/34139/documents?folder_id=30399142",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "thrillshare-cmsv2.services.thrillshare.com",
+"url": "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/34139/documents?folder_id=27458671",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "thrillshare-cmsv2.services.thrillshare.com",
+"url": "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/34139/documents?folder_id=27458711",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "thrillshare-cmsv2.services.thrillshare.com",
+"url": "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/34139/documents?folder_id=27458715",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "thrillshare-cmsv2.services.thrillshare.com",
+"url": "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/34139/documents?folder_id=27458703",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "thrillshare-cmsv2.services.thrillshare.com",
+"url": "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/34139/documents?folder_id=27458700",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "thrillshare-cmsv2.services.thrillshare.com",
+"url": "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/34139/documents?folder_id=27458707",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "thrillshare-cmsv2.services.thrillshare.com",
+"url": "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/34139/documents?folder_id=27458723",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "thrillshare-cmsv2.services.thrillshare.com",
+"url": "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/34139/documents?folder_id=27458727",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "thrillshare-cmsv2.services.thrillshare.com",
+"url": "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/34139/documents?folder_id=27458699",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "thrillshare-cmsv2.services.thrillshare.com",
+"url": "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/34139/documents?folder_id=27458690",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "thrillshare-cmsv2.services.thrillshare.com",
+"url": "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/34139/documents?folder_id=27458688",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "thrillshare-cmsv2.services.thrillshare.com",
+"url": "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/34139/documents?folder_id=27458684",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "thrillshare-cmsv2.services.thrillshare.com",
+"url": "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/34139/documents?folder_id=27458581",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "thrillshare-cmsv2.services.thrillshare.com",
+"url": "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/34139/documents?folder_id=20195376",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "thrillshare-cmsv2.services.thrillshare.com",
+"url": "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/34139/documents?folder_id=20195383",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "thrillshare-cmsv2.services.thrillshare.com",
+"url": "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/34139/documents?folder_id=20195396",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "thrillshare-cmsv2.services.thrillshare.com",
+"url": "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/34139/documents?folder_id=20195377",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "thrillshare-cmsv2.services.thrillshare.com",
+"url": "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/34139/documents?folder_id=20195380",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "thrillshare-cmsv2.services.thrillshare.com",
+"url": "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/34139/documents?folder_id=20195375",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "thrillshare-cmsv2.services.thrillshare.com",
+"url": "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/34139/documents?folder_id=20195386",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "thrillshare-cmsv2.services.thrillshare.com",
+"url": "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/34139/documents?folder_id=20195397",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "thrillshare-cmsv2.services.thrillshare.com",
+"url": "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/34139/documents?folder_id=20195385",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "thrillshare-cmsv2.services.thrillshare.com",
+"url": "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/34139/documents?folder_id=20195390",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "thrillshare-cmsv2.services.thrillshare.com",
+"url": "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/34139/documents?folder_id=20195387",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "thrillshare-cmsv2.services.thrillshare.com",
+"url": "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/34139/documents?folder_id=20195393",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "thrillshare-cmsv2.services.thrillshare.com",
+"url": "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/34139/documents?folder_id=20195144",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "thrillshare-cmsv2.services.thrillshare.com",
+"url": "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/34139/documents?folder_id=28781889",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "thrillshare-cmsv2.services.thrillshare.com",
+"url": "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/34139/documents?folder_id=30399158",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "thrillshare-cmsv2.services.thrillshare.com",
+"url": "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/34139/documents?folder_id=28781952",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "thrillshare-cmsv2.services.thrillshare.com",
+"url": "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/34139/documents?folder_id=28781938",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "thrillshare-cmsv2.services.thrillshare.com",
+"url": "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/34139/documents?folder_id=28781929",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "thrillshare-cmsv2.services.thrillshare.com",
+"url": "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/34139/documents?folder_id=28781957",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "thrillshare-cmsv2.services.thrillshare.com",
+"url": "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/34139/documents?folder_id=28781964",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "thrillshare-cmsv2.services.thrillshare.com",
+"url": "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/34139/documents?folder_id=28781944",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "thrillshare-cmsv2.services.thrillshare.com",
+"url": "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/34139/documents?folder_id=28781960",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "thrillshare-cmsv2.services.thrillshare.com",
+"url": "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/34139/documents?folder_id=28781948",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "thrillshare-cmsv2.services.thrillshare.com",
+"url": "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/34139/documents?folder_id=28781933",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "thrillshare-cmsv2.services.thrillshare.com",
+"url": "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/34139/documents?folder_id=28781919",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "thrillshare-cmsv2.services.thrillshare.com",
+"url": "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/34139/documents?folder_id=28781966",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "thrillshare-cmsv2.services.thrillshare.com",
+"url": "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/34139/documents?folder_id=28781953",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "thrillshare-cmsv2.services.thrillshare.com",
+"url": "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/34139/documents?folder_id=20195255",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "thrillshare-cmsv2.services.thrillshare.com",
+"url": "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/34139/documents?folder_id=20195209",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "thrillshare-cmsv2.services.thrillshare.com",
+"url": "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/34139/documents?folder_id=20195270",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "thrillshare-cmsv2.services.thrillshare.com",
+"url": "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/34139/documents?folder_id=20195260",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "thrillshare-cmsv2.services.thrillshare.com",
+"url": "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/34139/documents?folder_id=20195257",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "thrillshare-cmsv2.services.thrillshare.com",
+"url": "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/34139/documents?folder_id=20195259",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "thrillshare-cmsv2.services.thrillshare.com",
+"url": "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/34139/documents?folder_id=20195267",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "thrillshare-cmsv2.services.thrillshare.com",
+"url": "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/34139/documents?folder_id=20195263",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "thrillshare-cmsv2.services.thrillshare.com",
+"url": "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/34139/documents?folder_id=20195266",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "thrillshare-cmsv2.services.thrillshare.com",
+"url": "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/34139/documents?folder_id=20195278",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "thrillshare-cmsv2.services.thrillshare.com",
+"url": "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/34139/documents?folder_id=20195269",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "thrillshare-cmsv2.services.thrillshare.com",
+"url": "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/34139/documents?folder_id=20195276",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "thrillshare-cmsv2.services.thrillshare.com",
+"url": "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/34139/documents?folder_id=20195272",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "thrillshare-cmsv2.services.thrillshare.com",
+"url": "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/34139/documents?folder_id=20195279",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "thrillshare-cmsv2.services.thrillshare.com",
+"url": "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/34139/documents?folder_id=20195236",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "thrillshare-cmsv2.services.thrillshare.com",
+"url": "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/34139/documents?folder_id=20195248",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "thrillshare-cmsv2.services.thrillshare.com",
+"url": "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/34139/documents?folder_id=20195239",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "thrillshare-cmsv2.services.thrillshare.com",
+"url": "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/34139/documents?folder_id=20195251",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "thrillshare-cmsv2.services.thrillshare.com",
+"url": "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/34139/documents?folder_id=20195244",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "thrillshare-cmsv2.services.thrillshare.com",
+"url": "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/34139/documents?folder_id=20195242",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "gosnellar.sites.thrillshare.com",
+"url": "https://gosnellar.sites.thrillshare.com/page/school-board",
+"role": "listing",
+"kind": "roster"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "thrillshare-cmsv2.services.thrillshare.com",
+"url": "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/99478/documents?folder_id=20199135",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "thrillshare-cmsv2.services.thrillshare.com",
+"url": "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/99478/documents?folder_id=28994378",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "thrillshare-cmsv2.services.thrillshare.com",
+"url": "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/99478/documents?folder_id=20199155",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "thrillshare-cmsv2.services.thrillshare.com",
+"url": "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/99478/documents?folder_id=20199158",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "osceolasdar.sites.thrillshare.com",
+"url": "https://osceolasdar.sites.thrillshare.com/page/school-board",
+"role": "listing",
+"kind": "roster"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "thrillshare-cmsv2.services.thrillshare.com",
+"url": "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/127149/documents?folder_id=20279384",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "thrillshare-cmsv2.services.thrillshare.com",
+"url": "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/127149/documents?folder_id=20279388",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "thrillshare-cmsv2.services.thrillshare.com",
+"url": "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/127149/documents?folder_id=20279390",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "thrillshare-cmsv2.services.thrillshare.com",
+"url": "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/127149/documents?folder_id=28748277",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "thrillshare-cmsv2.services.thrillshare.com",
+"url": "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/127149/documents?folder_id=20279321",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "thrillshare-cmsv2.services.thrillshare.com",
+"url": "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/127149/documents?folder_id=20279336",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "thrillshare-cmsv2.services.thrillshare.com",
+"url": "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/127149/documents?folder_id=20279335",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "thrillshare-cmsv2.services.thrillshare.com",
+"url": "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/127149/documents?folder_id=20279335&page_no=2",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "thrillshare-cmsv2.services.thrillshare.com",
+"url": "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/127149/documents?folder_id=28725999",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "thrillshare-cmsv2.services.thrillshare.com",
+"url": "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/248439/documents?folder_id=21455110",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "thrillshare-cmsv2.services.thrillshare.com",
+"url": "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/248439/documents?folder_id=21455098",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "thrillshare-cmsv2.services.thrillshare.com",
+"url": "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/248439/documents?folder_id=21455107",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "thrillshare-cmsv2.services.thrillshare.com",
+"url": "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/248439/documents?folder_id=21455101",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "thrillshare-cmsv2.services.thrillshare.com",
+"url": "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/248439/documents?folder_id=28418885",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "thrillshare-cmsv2.services.thrillshare.com",
+"url": "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/84565/documents?folder_id=23691863",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "thrillshare-cmsv2.services.thrillshare.com",
+"url": "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/84565/documents?folder_id=23691742",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "thrillshare-cmsv2.services.thrillshare.com",
+"url": "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/84565/documents?folder_id=23691800",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "thrillshare-cmsv2.services.thrillshare.com",
+"url": "https://thrillshare-cmsv2.services.thrillshare.com/api/v2/s/84565/documents?folder_id=24833688",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "littlerock.gov",
+"url": "https://littlerock.gov/government/board-of-directors/meet-your-board-members/",
+"role": "listing",
+"kind": "roster"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "littlerock.gov",
+"url": "https://littlerock.gov/government/mayors-office/",
+"role": "listing",
+"kind": "roster"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "littlerock.gov",
+"url": "https://littlerock.gov/government/board-of-directors/meeting-agendas/",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "littlerock.gov",
+"url": "https://littlerock.gov/wp-content/uploads/meeting-agenda/AGENDA%20-%20WEB%20-%2010-13-2026%20-%20Reconvened%20Meeting/Agenda-October-13-2026-Reconvened-Meeting.htm",
+"role": "document",
+"digest": "stable_html",
+"changed_at": "2026-10-21 02:43:09.501074+00",
+"kind": "agenda"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "littlerock.gov",
+"url": "https://littlerock.gov/wp-content/uploads/meeting-agenda/AGENDA%20-%20WEB%20-%2010-20-2026/Agenda-October-20-2026.htm",
+"role": "document",
+"digest": "stable_html",
+"changed_at": "2026-10-21 02:43:12.626065+00",
+"kind": "agenda"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "geocoding.geo.census.gov",
+"role": "geocode",
+"url": null,
+"geocode_key": "78822a35347b35aa79b7096cd2bd38398e13255c8c493eb4903164dc8f236ef1"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "littlerock.gov",
+"url": "https://littlerock.gov/wp-content/uploads/meeting-agenda/AGENDA%20-%20WEB%20-%2011-02-2026/Agenda-November-2-2026.htm",
+"role": "document",
+"digest": "stable_html",
+"changed_at": "2026-10-24 00:30:41.859756+00",
+"kind": "agenda"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "www.pulaskicounty.net",
+"url": "https://www.pulaskicounty.net/quorum-court",
+"role": "listing",
+"kind": "roster"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "portal.laserfiche.com",
+"url": "https://portal.laserfiche.com/Portal/Welcome.aspx?repo=r-67d81273",
+"role": "listing"
+},
+{
+"method": "POST",
+"status": 200,
+"host": "portal.laserfiche.com",
+"url": "https://portal.laserfiche.com/Portal/FolderListingService.aspx/GetFolderListing2",
+"role": "listing"
+},
+{
+"method": "POST",
+"status": 200,
+"host": "portal.laserfiche.com",
+"url": "https://portal.laserfiche.com/Portal/FolderListingService.aspx/GetFolderListing2",
+"role": "listing"
+},
+{
+"method": "POST",
+"status": 200,
+"host": "portal.laserfiche.com",
+"url": "https://portal.laserfiche.com/Portal/FolderListingService.aspx/GetFolderListing2",
+"role": "listing"
+},
+{
+"method": "POST",
+"status": 200,
+"host": "portal.laserfiche.com",
+"url": "https://portal.laserfiche.com/Portal/FolderListingService.aspx/GetFolderListing2",
+"role": "listing"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "geocoding.geo.census.gov",
+"role": "geocode",
+"url": null,
+"geocode_key": "a316ce8e374e235630f5a2e4955695db907386ccd8daa629887a804efb164c90"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "geocoding.geo.census.gov",
+"role": "geocode",
+"url": null,
+"geocode_key": "a316ce8e374e235630f5a2e4955695db907386ccd8daa629887a804efb164c90"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "geocoding.geo.census.gov",
+"role": "geocode",
+"url": null,
+"geocode_key": "a316ce8e374e235630f5a2e4955695db907386ccd8daa629887a804efb164c90"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "geocoding.geo.census.gov",
+"role": "geocode",
+"url": null,
+"geocode_key": "a316ce8e374e235630f5a2e4955695db907386ccd8daa629887a804efb164c90"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "geocoding.geo.census.gov",
+"role": "geocode",
+"url": null,
+"geocode_key": "a316ce8e374e235630f5a2e4955695db907386ccd8daa629887a804efb164c90"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "geocoding.geo.census.gov",
+"role": "geocode",
+"url": null,
+"geocode_key": "a316ce8e374e235630f5a2e4955695db907386ccd8daa629887a804efb164c90"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "geocoding.geo.census.gov",
+"role": "geocode",
+"url": null,
+"geocode_key": "a316ce8e374e235630f5a2e4955695db907386ccd8daa629887a804efb164c90"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "geocoding.geo.census.gov",
+"role": "geocode",
+"url": null,
+"geocode_key": "a316ce8e374e235630f5a2e4955695db907386ccd8daa629887a804efb164c90"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "geocoding.geo.census.gov",
+"role": "geocode",
+"url": null,
+"geocode_key": "a316ce8e374e235630f5a2e4955695db907386ccd8daa629887a804efb164c90"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "geocoding.geo.census.gov",
+"role": "geocode",
+"url": null,
+"geocode_key": "a316ce8e374e235630f5a2e4955695db907386ccd8daa629887a804efb164c90"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "geocoding.geo.census.gov",
+"role": "geocode",
+"url": null,
+"geocode_key": "a316ce8e374e235630f5a2e4955695db907386ccd8daa629887a804efb164c90"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "geocoding.geo.census.gov",
+"role": "geocode",
+"url": null,
+"geocode_key": "a316ce8e374e235630f5a2e4955695db907386ccd8daa629887a804efb164c90"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "geocoding.geo.census.gov",
+"role": "geocode",
+"url": null,
+"geocode_key": "a316ce8e374e235630f5a2e4955695db907386ccd8daa629887a804efb164c90"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "geocoding.geo.census.gov",
+"role": "geocode",
+"url": null,
+"geocode_key": "a316ce8e374e235630f5a2e4955695db907386ccd8daa629887a804efb164c90"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "geocoding.geo.census.gov",
+"role": "geocode",
+"url": null,
+"geocode_key": "a316ce8e374e235630f5a2e4955695db907386ccd8daa629887a804efb164c90"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "geocoding.geo.census.gov",
+"role": "geocode",
+"url": null,
+"geocode_key": "a316ce8e374e235630f5a2e4955695db907386ccd8daa629887a804efb164c90"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "geocoding.geo.census.gov",
+"role": "geocode",
+"url": null,
+"geocode_key": "a316ce8e374e235630f5a2e4955695db907386ccd8daa629887a804efb164c90"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "geocoding.geo.census.gov",
+"role": "geocode",
+"url": null,
+"geocode_key": "a316ce8e374e235630f5a2e4955695db907386ccd8daa629887a804efb164c90"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "geocoding.geo.census.gov",
+"role": "geocode",
+"url": null,
+"geocode_key": "a316ce8e374e235630f5a2e4955695db907386ccd8daa629887a804efb164c90"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "geocoding.geo.census.gov",
+"role": "geocode",
+"url": null,
+"geocode_key": "a316ce8e374e235630f5a2e4955695db907386ccd8daa629887a804efb164c90"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "geocoding.geo.census.gov",
+"role": "geocode",
+"url": null,
+"geocode_key": "a316ce8e374e235630f5a2e4955695db907386ccd8daa629887a804efb164c90"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "geocoding.geo.census.gov",
+"role": "geocode",
+"url": null,
+"geocode_key": "a316ce8e374e235630f5a2e4955695db907386ccd8daa629887a804efb164c90"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "geocoding.geo.census.gov",
+"role": "geocode",
+"url": null,
+"geocode_key": "a316ce8e374e235630f5a2e4955695db907386ccd8daa629887a804efb164c90"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "geocoding.geo.census.gov",
+"role": "geocode",
+"url": null,
+"geocode_key": "a316ce8e374e235630f5a2e4955695db907386ccd8daa629887a804efb164c90"
+},
+{
+"method": "GET",
+"status": 200,
+"host": "geocoding.geo.census.gov",
+"role": "geocode",
+"url": null,
+"geocode_key": "a316ce8e374e235630f5a2e4955695db907386ccd8daa629887a804efb164c90"
+}
+]
+}

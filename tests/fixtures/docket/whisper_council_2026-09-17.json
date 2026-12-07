@@ -1,0 +1,114 @@
+{
+ "transcription": [
+  {
+   "timestamps": {
+    "from": "00:00:00,000",
+    "to": "00:00:29,980"
+   },
+   "offsets": {
+    "from": 0,
+    "to": 29980
+   },
+   "text": " Thank you."
+  },
+  {
+   "timestamps": {
+    "from": "00:00:30,000",
+    "to": "00:00:59,980"
+   },
+   "offsets": {
+    "from": 30000,
+    "to": 59980
+   },
+   "text": " Thank you."
+  },
+  {
+   "timestamps": {
+    "from": "00:01:00,000",
+    "to": "00:01:29,980"
+   },
+   "offsets": {
+    "from": 60000,
+    "to": 89980
+   },
+   "text": " Thank you."
+  },
+  {
+   "timestamps": {
+    "from": "00:01:30,000",
+    "to": "00:01:59,980"
+   },
+   "offsets": {
+    "from": 90000,
+    "to": 119980
+   },
+   "text": " Thank you."
+  },
+  {
+   "timestamps": {
+    "from": "00:01:59,980",
+    "to": "00:02:02,300"
+   },
+   "offsets": {
+    "from": 119980,
+    "to": 122300
+   },
+   "text": " September 17, 2026, full council."
+  },
+  {
+   "timestamps": {
+    "from": "00:02:03,100",
+    "to": "00:02:04,340"
+   },
+   "offsets": {
+    "from": 123100,
+    "to": 124340
+   },
+   "text": " Call this meeting to order."
+  },
+  {
+   "timestamps": {
+    "from": "00:02:05,520",
+    "to": "00:02:06,940"
+   },
+   "offsets": {
+    "from": 125520,
+    "to": 126940
+   },
+   "text": " Boy, it's Daniel Johnson."
+  },
+  {
+   "timestamps": {
+    "from": "00:02:08,460",
+    "to": "00:02:12,340"
+   },
+   "offsets": {
+    "from": 128460,
+    "to": 132340
+   },
+   "text": " Mr. Daniel Johnson is going to come to the podium and pray."
+  },
+  {
+   "timestamps": {
+    "from": "00:02:13,000",
+    "to": "00:02:14,160"
+   },
+   "offsets": {
+    "from": 133000,
+    "to": 134160
+   },
+   "text": " Please remain standing."
+  },
+  {
+   "timestamps": {
+    "from": "00:02:14,800",
+    "to": "00:02:17,600"
+   },
+   "offsets": {
+    "from": 134800,
+    "to": 137600
+   },
+   "text": " We will have a 30-minute moment of silence after that."
+  }
+ ]
+}

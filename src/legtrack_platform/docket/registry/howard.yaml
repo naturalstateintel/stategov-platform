@@ -1,0 +1,138 @@
+# Howard County: the registry for The Square.
+# Schema: src/legtrack_platform/docket/registry/schema.py
+# Guide:  docs/docket-registry-yaml.md
+#
+# School districts only, written 2026-10-27 by statewide WS7 (plan section
+# 10, item 6). Each district here is one the geography spine
+# (docket/geo_spine_data, governments.csv.gz) puts in this county, and each
+# entry is disabled, so nothing here is served yet. The county, its cities
+# and towns come with WS8. Sources and coverage states follow the WS8a rules
+# (benton.yaml's header): platforms and URLs come only from the lane 03 and
+# lane 04 research and their stored survey files, nothing was fetched to
+# write this file, and a board with no researched records location stays
+# coverage_state unknown with no sources. School boards are tier A.
+
+schema_version: 1
+scope: county
+county:
+  name: Howard County
+  fips: '05061'
+places: []
+jurisdictions:
+- slug: nashville-school-district
+  level: schools
+  kind: school_district
+  name: Nashville School District
+  geoid: '0510380'
+  boundary_layer: school_district
+  spine_id: '70945df7-6715-5996-8feb-b9f7018b3730'
+  enabled: false
+- slug: dierks-school-district
+  level: schools
+  kind: school_district
+  name: Dierks School District
+  geoid: '0505340'
+  boundary_layer: school_district
+  spine_id: '6d73c56b-49a5-52f7-b42f-faecd608e1f0'
+  enabled: false
+# Formed by election on 3/3/2026. A known district with its spine id, but Census has
+# no outline for it yet, so it has no geoid or boundary_layer until one is published.
+- slug: umpire-school-district
+  level: schools
+  kind: school_district
+  name: Umpire School District
+  spine_id: '00afb3cb-8f48-56b6-b0b9-008c326f9dfd'
+  enabled: false
+bodies:
+# Evidence: lane 03 Apptegy sitemap pass (~/square-survey/apptegy_out_k.json on Office): board
+# agenda or minutes folder in the sitemap (9 found); lane 04 site census (district_sites.csv):
+# the district site runs on Apptegy.
+- slug: nashville-school-board
+  jurisdiction: nashville-school-district
+  level: schools
+  kind: school_board
+  name: Nashville School District Board of Directors
+  short_name: School Board
+  website_url: null
+  video_channel_url: null
+  seat_layer: school_zone
+  seat_key: '10380'
+  enabled: false
+  tier: A
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources:
+  - key: thrillshare
+    roles: [agenda, minutes]
+    platform: apptegy
+    adapter: thrillshare
+    url: https://www.nashvillesd.com/documents/--state-required-information/board-agenda/818465
+    collector: null
+    enabled: false
+# Evidence: lane 03 Apptegy sitemap pass (~/square-survey/apptegy_out_k.json on Office): board
+# agenda or minutes folder in the sitemap (11 found); lane 04 site census (district_sites.csv):
+# the district site runs on Apptegy.
+- slug: dierks-school-board
+  jurisdiction: dierks-school-district
+  level: schools
+  kind: school_board
+  name: Dierks School District Board of Directors
+  short_name: School Board
+  website_url: null
+  video_channel_url: null
+  seat_layer: school_zone
+  seat_key: '05340'
+  enabled: false
+  tier: A
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources:
+  - key: thrillshare
+    roles: [agenda, minutes]
+    platform: apptegy
+    adapter: thrillshare
+    url: https://www.dierksschools.org/documents/state-required-information/minutes-of-regular-and-special-board-minutes/142626
+    collector: null
+    enabled: false
+# Evidence: lane 04 (04-school-districts.md; ~/square-research/04-school on Office) and lane 03
+# school survey (~/square-survey/schools_out_class.json on Office): no board records location
+# found; geo spine note: AGIO: Formed by election 3/3/2026; Isolated School District
+# reconstituted per Act 919 of 2026. Not in TIGER 2026, NCES or the DESE NID as of 2026-10-26;
+# board not confirmed.
+- slug: umpire-school-board
+  jurisdiction: umpire-school-district
+  level: schools
+  kind: school_board
+  name: Umpire School District Board of Directors
+  short_name: School Board
+  website_url: null
+  video_channel_url: null
+  enabled: false
+  tier: A
+  records_mode: null
+  coverage_state: unknown
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources: []

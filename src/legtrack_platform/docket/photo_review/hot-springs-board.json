@@ -1,0 +1,229 @@
+{
+  "body_id": "03d917e2-4115-4584-a5e0-1967b1296bb3",
+  "body_slug": "hot-springs-board",
+  "body_name": "Hot Springs Board of Directors",
+  "roster_url": "https://www.hotspringsar.gov/223/Board-of-Directors",
+  "roster_source_id": "f2cac279-d79e-4a6b-9243-eb94ea1205c7",
+  "fetched_at": "2026-10-27T13:21:20+00:00",
+  "rule": "Each photo is paired with a member only by the name printed next to it on the body's own roster page. A person checks every candidate and sets approved, reviewed_by and reviewed_at. Nothing is shown until then.",
+  "counts": {
+    "candidate": 7
+  },
+  "entries": [
+    {
+      "member_id": "5a24be15-69bf-41d5-aab2-fb513e849419",
+      "member_name": "Pat McCabe",
+      "seat": "Mayor",
+      "photo_url": "https://www.hotspringsar.gov/ImageRepository/Document?documentId=16982",
+      "printed_on_page": "Pat McCabe , Mayor Term expires Dec. 2026",
+      "alt": "McCabe - Mayor",
+      "how": "cell below",
+      "image": {
+        "content_type": "image/jpeg",
+        "bytes": 12326,
+        "sha256": "5a3df66fdf7a69bc1c0426200bf0e1243f240bfe9b18db9ca1c28d0f23c2077d"
+      },
+      "status": "candidate",
+      "note": null,
+      "approved": true,
+      "reviewed_by": "Records Reviewer",
+      "reviewed_at": "2026-10-27"
+    },
+    {
+      "member_id": "d9d99137-acbb-4ce6-b55c-c844a7006a35",
+      "member_name": "Erin Holliday",
+      "seat": "District 1",
+      "photo_url": "https://www.hotspringsar.gov/ImageRepository/Document?documentId=16981",
+      "printed_on_page": "Erin Holliday , Director - District 1 Term expires Dec. 2028",
+      "alt": "Erin Holliday - 2022 headshot - BoardReport",
+      "how": "cell below",
+      "image": {
+        "content_type": "image/jpeg",
+        "bytes": 14341,
+        "sha256": "f2f43e4a5cb70bb537e0654949df8b476a41b162fc5bc581d88203637fe91e97"
+      },
+      "status": "candidate",
+      "note": null,
+      "approved": true,
+      "reviewed_by": "Records Reviewer",
+      "reviewed_at": "2026-10-27"
+    },
+    {
+      "member_id": "02024dca-5a38-4fa7-a0af-74681ec95303",
+      "member_name": "Phyllis Beard",
+      "seat": "District 2",
+      "photo_url": "https://www.hotspringsar.gov/ImageRepository/Document?documentId=18513",
+      "printed_on_page": "Phyllis Beard , Director - District 2 Term expires Dec. 2026",
+      "alt": "Phyllis Beard_website",
+      "how": "cell below",
+      "image": {
+        "content_type": "image/png",
+        "bytes": 100027,
+        "sha256": "946f29407a2bb0c92c1d3898f7623bb28661d59502c670288a54bb52bbaead78"
+      },
+      "status": "candidate",
+      "note": null,
+      "approved": true,
+      "reviewed_by": "Records Reviewer",
+      "reviewed_at": "2026-10-27"
+    },
+    {
+      "member_id": "849afe1a-1677-4b77-b374-c23c8609050f",
+      "member_name": "Marcia Dobbs-Smith",
+      "seat": "District 3",
+      "photo_url": "https://www.hotspringsar.gov/ImageRepository/Document?documentId=23690",
+      "printed_on_page": "Marcia Dobbs-Smith , Director - District 3 Term expires Dec. 2028",
+      "alt": "Dobbs-Smith headshot-website2025-240px",
+      "how": "cell below",
+      "image": {
+        "content_type": "image/png",
+        "bytes": 140322,
+        "sha256": "d5f9c783a7de08ca5df3efda5c4ddfdff15a890cc2b4f2d2d625d6c39a91e62b"
+      },
+      "status": "candidate",
+      "note": null,
+      "approved": true,
+      "reviewed_by": "Records Reviewer",
+      "reviewed_at": "2026-10-27"
+    },
+    {
+      "member_id": "619c28a1-884f-4ac8-93f9-ea91845f1925",
+      "member_name": "Dudley Webb, III",
+      "seat": "District 4",
+      "photo_url": "https://www.hotspringsar.gov/ImageRepository/Document?documentId=18514",
+      "printed_on_page": "Dudley Webb, III , Director - District 4 Term expires Dec. 2026",
+      "alt": "Dudley Webb_website",
+      "how": "cell below",
+      "image": {
+        "content_type": "image/png",
+        "bytes": 102324,
+        "sha256": "ef59deb5aeb2658e99db1555e223e4a0efb95fdda25b4fb0b5974c62683777b9"
+      },
+      "status": "candidate",
+      "note": null,
+      "approved": true,
+      "reviewed_by": "Records Reviewer",
+      "reviewed_at": "2026-10-27"
+    },
+    {
+      "member_id": "928ab6c3-849a-4a7e-b723-f0d2dd6b992d",
+      "member_name": "Karen Garcia",
+      "seat": "District 5",
+      "photo_url": "https://www.hotspringsar.gov/ImageRepository/Document?documentId=22351",
+      "printed_on_page": "Karen Garcia , Director - District 5 Term expires Dec. 2026",
+      "alt": "Garcia-teal",
+      "how": "cell below",
+      "image": {
+        "content_type": "image/png",
+        "bytes": 2702824,
+        "sha256": "8f7724b01f671a350d6249ff22c173338ad98f74c5bbe8ea1145a4e044cad37e"
+      },
+      "status": "candidate",
+      "note": null,
+      "approved": true,
+      "reviewed_by": "Records Reviewer",
+      "reviewed_at": "2026-10-27"
+    },
+    {
+      "member_id": "e0c58f44-8cec-49b4-bf93-57fbec64b958",
+      "member_name": "Steve Trusty",
+      "seat": "District 6",
+      "photo_url": "https://www.hotspringsar.gov/ImageRepository/Document?documentId=23691",
+      "printed_on_page": "Steve Trusty , Director - District 6 Term expires Dec. 2028",
+      "alt": "S.Trusty - IMG_6630-240px",
+      "how": "cell below",
+      "image": {
+        "content_type": "image/png",
+        "bytes": 136914,
+        "sha256": "fd8e3819d910e53682aa911f782ea1feffc8c49006164e396c9b6a3f9ffb9b20"
+      },
+      "status": "candidate",
+      "note": null,
+      "approved": true,
+      "reviewed_by": "Records Reviewer",
+      "reviewed_at": "2026-10-27"
+    }
+  ],
+  "skipped": [
+    {
+      "photo_url": "https://www.hotspringsar.gov/Common/Images/AlertCenter/alertBarBlink.svg",
+      "reason": "no member's name printed next to it",
+      "printed": null
+    },
+    {
+      "photo_url": "https://www.hotspringsar.gov/ImageRepository/Document?documentID=27632",
+      "reason": "no member's name printed next to it",
+      "printed": null
+    },
+    {
+      "photo_url": "https://www.hotspringsar.gov/ImageRepository/Document?documentID=27645",
+      "reason": "no member's name printed next to it",
+      "printed": null
+    },
+    {
+      "photo_url": "https://www.hotspringsar.gov/ImageRepository/Document?documentID=27644",
+      "reason": "no member's name printed next to it",
+      "printed": null
+    },
+    {
+      "photo_url": "https://www.hotspringsar.gov/ImageRepository/Document?documentID=27648",
+      "reason": "no member's name printed next to it",
+      "printed": null
+    },
+    {
+      "photo_url": "https://www.hotspringsar.gov/ImageRepository/Document?documentID=27646",
+      "reason": "no member's name printed next to it",
+      "printed": null
+    },
+    {
+      "photo_url": "https://www.hotspringsar.gov/ImageRepository/Document?documentID=27647",
+      "reason": "no member's name printed next to it",
+      "printed": null
+    },
+    {
+      "photo_url": "https://www.hotspringsar.gov/ImageRepository/Document?documentID=27779",
+      "reason": "no member's name printed next to it",
+      "printed": null
+    },
+    {
+      "photo_url": "https://www.hotspringsar.gov/ImageRepository/Document?documentID=27649",
+      "reason": "no member's name printed next to it",
+      "printed": null
+    },
+    {
+      "photo_url": "https://www.hotspringsar.gov/ImageRepository/Document?documentId=27651",
+      "reason": "no member's name printed next to it",
+      "printed": null
+    },
+    {
+      "photo_url": "https://www.hotspringsar.gov/ImageRepository/Document?documentID=27640",
+      "reason": "no member's name printed next to it",
+      "printed": null
+    },
+    {
+      "photo_url": "https://www.hotspringsar.gov/ImageRepository/Document?documentID=27639",
+      "reason": "no member's name printed next to it",
+      "printed": null
+    },
+    {
+      "photo_url": "https://www.hotspringsar.gov/ImageRepository/Document?documentID=27641",
+      "reason": "no member's name printed next to it",
+      "printed": null
+    },
+    {
+      "photo_url": "https://www.hotspringsar.gov/ImageRepository/Document?documentID=27643",
+      "reason": "no member's name printed next to it",
+      "printed": null
+    },
+    {
+      "photo_url": "https://www.hotspringsar.gov/ImageRepository/Document?documentID=27642",
+      "reason": "no member's name printed next to it",
+      "printed": null
+    },
+    {
+      "photo_url": "https://www.hotspringsar.gov/ImageRepository/Document?documentID=27780",
+      "reason": "no member's name printed next to it",
+      "printed": null
+    }
+  ]
+}

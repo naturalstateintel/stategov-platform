@@ -1,0 +1,727 @@
+# Faulkner County: the registry for The Square.
+# Schema: src/legtrack_platform/docket/registry/schema.py
+# Guide:  docs/docket-registry-yaml.md
+#
+# Big-eight stub, written 2026-10-26 by statewide WS8a (plan section 10, item 12).
+# Every government here is one the geography spine (docket/geo_spine_data,
+# governments.csv.gz) puts in this county, and every entry is disabled, so
+# nothing here is served yet. Platforms, URLs and coverage states come only
+# from the lane 03 and lane 04 research and their stored survey files; nothing
+# was fetched to write this file. A body with no researched records location
+# stays coverage_state unknown with no sources.
+#
+# Tier rule (lane 08 wave 1): quorum courts and school boards are tier A;
+# city councils are tier A at 2020 population 10,000 or more, otherwise B.
+# Custodians name an office only (county clerk from the Secretary of State
+# list, city clerk or recorder title from the Municipal League directory).
+# Names and contact details stay in the lane 05 working files on Office.
+# Seat layers are set only where the AGIO ward, JP district or school zone
+# layer has the government.
+
+schema_version: 1
+scope: county
+county:
+  name: Faulkner County
+  fips: '05045'
+places: []
+jurisdictions:
+- slug: faulkner-county
+  level: county
+  kind: county
+  name: Faulkner County
+  geoid: '05045'
+  boundary_layer: county
+  census_class: H1
+  census_class_source: Census TIGER/Line 2026 county file (tl_2026_us_county), CLASSFP
+  enabled: false
+- slug: city-of-conway
+  level: city
+  kind: city
+  name: City of Conway
+  geoid: '0515190'
+  boundary_layer: city
+  census_class: C1
+  census_class_source: Census TIGER/Line 2026 place file (tl_2026_05_place), CLASSFP
+  enabled: false
+- slug: city-of-greenbrier
+  level: city
+  kind: city
+  name: City of Greenbrier
+  geoid: '0528510'
+  boundary_layer: city
+  census_class: C1
+  census_class_source: Census TIGER/Line 2026 place file (tl_2026_05_place), CLASSFP
+  enabled: false
+- slug: city-of-vilonia
+  level: city
+  kind: city
+  name: City of Vilonia
+  geoid: '0571960'
+  boundary_layer: city
+  census_class: C1
+  census_class_source: Census TIGER/Line 2026 place file (tl_2026_05_place), CLASSFP
+  enabled: false
+- slug: city-of-mayflower
+  level: city
+  kind: city
+  name: City of Mayflower
+  geoid: '0544750'
+  boundary_layer: city
+  census_class: C1
+  census_class_source: Census TIGER/Line 2026 place file (tl_2026_05_place), CLASSFP
+  enabled: false
+- slug: city-of-wooster
+  level: city
+  kind: city
+  name: City of Wooster
+  geoid: '0576820'
+  boundary_layer: city
+  census_class: C1
+  census_class_source: Census TIGER/Line 2026 place file (tl_2026_05_place), CLASSFP
+  enabled: false
+- slug: city-of-guy
+  level: city
+  kind: city
+  name: City of Guy
+  geoid: '0529230'
+  boundary_layer: city
+  census_class: C1
+  census_class_source: Census TIGER/Line 2026 place file (tl_2026_05_place), CLASSFP
+  enabled: false
+- slug: city-of-holland
+  level: city
+  kind: city
+  name: City of Holland
+  geoid: '0532710'
+  boundary_layer: city
+  census_class: C1
+  census_class_source: Census TIGER/Line 2026 place file (tl_2026_05_place), CLASSFP
+  enabled: false
+- slug: town-of-enola
+  level: city
+  kind: town
+  name: Town of Enola
+  geoid: '0521820'
+  boundary_layer: city
+  census_class: C1
+  census_class_source: Census TIGER/Line 2026 place file (tl_2026_05_place), CLASSFP
+  enabled: false
+- slug: town-of-twin-groves
+  level: city
+  kind: town
+  name: Town of Twin Groves
+  geoid: '0570540'
+  boundary_layer: city
+  census_class: C1
+  census_class_source: Census TIGER/Line 2026 place file (tl_2026_05_place), CLASSFP
+  enabled: false
+- slug: town-of-mount-vernon
+  level: city
+  kind: town
+  name: Town of Mount Vernon
+  geoid: '0548020'
+  boundary_layer: city
+  census_class: C1
+  census_class_source: Census TIGER/Line 2026 place file (tl_2026_05_place), CLASSFP
+  enabled: false
+- slug: conway-public-schools
+  level: schools
+  kind: school_district
+  name: Conway Public Schools
+  geoid: '0504590'
+  boundary_layer: school_district
+  spine_id: '20425dd6-bb3e-5acd-b127-c56ccd30f9dc'
+  enabled: false
+- slug: greenbrier-school-district
+  level: schools
+  kind: school_district
+  name: Greenbrier School District
+  geoid: '0506900'
+  boundary_layer: school_district
+  spine_id: 'fd1d8979-95be-5c32-ba26-3b951a2c83ef'
+  enabled: false
+- slug: vilonia-school-district
+  level: schools
+  kind: school_district
+  name: Vilonia School District
+  geoid: '0513530'
+  boundary_layer: school_district
+  spine_id: 'c9f32893-6fe1-5ee4-bb32-e826ca6a9fc2'
+  enabled: false
+- slug: mayflower-school-district
+  level: schools
+  kind: school_district
+  name: Mayflower School District
+  geoid: '0509540'
+  boundary_layer: school_district
+  spine_id: '98aa8323-b1b2-5715-9119-4c336eadc55c'
+  enabled: false
+- slug: mount-vernon-enola-school-district
+  level: schools
+  kind: school_district
+  name: Mount Vernon-Enola School District
+  geoid: '0510080'
+  boundary_layer: school_district
+  spine_id: '52189fb0-0051-5e85-9ebe-26c67b38ce25'
+  enabled: false
+- slug: guy-perkins-schools
+  level: schools
+  kind: school_district
+  name: Guy-Perkins Schools
+  geoid: '0507140'
+  boundary_layer: school_district
+  spine_id: 'e41ba484-7385-5a67-a2b2-fe7b3908c8a8'
+  enabled: false
+bodies:
+# Evidence: lane 03 (03-agenda-platforms.md): WordPress site with 49 PDFs, recordings, and CIS
+# Arkansas.
+- slug: faulkner-quorum-court
+  jurisdiction: faulkner-county
+  level: county
+  kind: quorum_court
+  name: Faulkner County Quorum Court
+  short_name: Quorum Court
+  website_url: null
+  video_channel_url: null
+  seat_layer: jp_district
+  seat_key: Faulkner
+  enabled: false
+  tier: A
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  # The Secretary of State county clerk list names this office (lane 05;
+  # ~/research/square-statewide-05/sos/clerks.txt on Office). Contact details stay out of the
+  # repo until verified.
+  custodian:
+    office: Faulkner County Clerk
+    request_tier: C
+  sources:
+  - key: cis
+    roles: [agenda, minutes]
+    platform: cis_arkansas
+    adapter: cis_arkansas
+    url: https://documents.cisarkansas.com/
+    config:
+      county: Faulkner
+    collector: null
+    enabled: false
+  - key: site
+    roles: [agenda, minutes]
+    platform: wordpress
+    adapter: pdf_list
+    url: https://www.faulknercountyar.gov/events/763-quorum-court-meeting/
+    collector: null
+    enabled: false
+# Evidence: lane 03 (03-agenda-platforms.md): conwayarkansas.gov /meetings/ (WordPress) and
+# YouTube. The survey looked up the wrong domain, so it holds no rows for this city.
+- slug: conway-city-council
+  jurisdiction: city-of-conway
+  level: city
+  kind: city_council
+  name: Conway City Council
+  short_name: City Council
+  website_url: https://conwayarkansas.gov/meetings/
+  video_channel_url: null
+  seat_layer: city_ward
+  seat_key: Conway
+  enabled: false
+  tier: A
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  # The Arkansas Municipal League 2026 directory lists a clerk/treasurer for this government
+  # (lane 05; ~/research/square-statewide-05/aml/aml_cities.csv on Office). Contact details stay
+  # out of the repo.
+  custodian:
+    office: Conway City Clerk/Treasurer
+    request_tier: C
+  sources:
+  - key: site
+    roles: [agenda, minutes]
+    platform: wordpress
+    adapter: null
+    url: https://conwayarkansas.gov/meetings/
+    collector: null
+    enabled: false
+# Evidence: lane 05 (05-counties-cities-directories.md) names Conway Corporation as a city
+# utility commission; no records location was researched.
+- slug: conway-corporation
+  jurisdiction: city-of-conway
+  level: city
+  kind: utility_board
+  name: Conway Corporation
+  short_name: Conway Corporation
+  website_url: null
+  video_channel_url: null
+  enabled: false
+  tier: B
+  records_mode: null
+  coverage_state: unknown
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources: []
+# Evidence: lane 03 survey (~/square-survey/cities_out_class.json on Office): Wix minutes page,
+# 61 PDFs.
+- slug: greenbrier-city-council
+  jurisdiction: city-of-greenbrier
+  level: city
+  kind: city_council
+  name: Greenbrier City Council
+  short_name: City Council
+  website_url: https://www.greenbrierar.gov/minutes
+  video_channel_url: null
+  seat_layer: city_ward
+  seat_key: Greenbrier
+  enabled: false
+  tier: B
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  # The Arkansas Municipal League 2026 directory lists a recorder/treasurer for this government
+  # (lane 05; ~/research/square-statewide-05/aml/aml_cities.csv on Office). Contact details stay
+  # out of the repo.
+  custodian:
+    office: Greenbrier Recorder/Treasurer
+    request_tier: C
+  sources:
+  - key: site
+    roles: [agenda, minutes]
+    platform: wix
+    adapter: pdf_list
+    url: https://www.greenbrierar.gov/minutes
+    collector: null
+    enabled: false
+# Evidence: lane 03 (03-agenda-platforms.md): Wix agendas page found, 0 documents.
+- slug: vilonia-city-council
+  jurisdiction: city-of-vilonia
+  level: city
+  kind: city_council
+  name: Vilonia City Council
+  short_name: City Council
+  website_url: null
+  video_channel_url: null
+  seat_layer: city_ward
+  seat_key: Vilonia
+  enabled: false
+  tier: B
+  records_mode: null
+  coverage_state: unknown
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  # The Arkansas Municipal League 2026 directory lists a recorder/treasurer for this government
+  # (lane 05; ~/research/square-statewide-05/aml/aml_cities.csv on Office). Contact details stay
+  # out of the repo.
+  custodian:
+    office: Vilonia Recorder/Treasurer
+    request_tier: C
+  sources: []
+# Evidence: lane 03 survey (~/square-survey/cities_out_class.json on Office): WordPress boards
+# page, 6 PDFs, 2026.
+- slug: mayflower-city-council
+  jurisdiction: city-of-mayflower
+  level: city
+  kind: city_council
+  name: Mayflower City Council
+  short_name: City Council
+  website_url: https://mayflowerar.gov/boards/
+  video_channel_url: null
+  seat_layer: city_ward
+  seat_key: Mayflower
+  enabled: false
+  tier: B
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  # The Arkansas Municipal League 2026 directory lists a recorder for this government (lane 05;
+  # ~/research/square-statewide-05/aml/aml_cities.csv on Office). Contact details stay out of
+  # the repo.
+  custodian:
+    office: Mayflower City Recorder
+    request_tier: C
+  sources:
+  - key: site
+    roles: [agenda, minutes]
+    platform: wordpress
+    adapter: pdf_list
+    url: https://mayflowerar.gov/boards/
+    collector: null
+    enabled: false
+# Evidence: lane 03 (03-agenda-platforms.md): no records page found.
+- slug: wooster-city-council
+  jurisdiction: city-of-wooster
+  level: city
+  kind: city_council
+  name: Wooster City Council
+  short_name: City Council
+  website_url: null
+  video_channel_url: null
+  seat_layer: city_ward
+  seat_key: Wooster
+  enabled: false
+  tier: B
+  records_mode: null
+  coverage_state: unknown
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources: []
+# Evidence: lane 03 (03-agenda-platforms.md): no records page found.
+- slug: guy-city-council
+  jurisdiction: city-of-guy
+  level: city
+  kind: city_council
+  name: Guy City Council
+  short_name: City Council
+  website_url: null
+  video_channel_url: null
+  seat_layer: city_ward
+  seat_key: Guy
+  enabled: false
+  tier: B
+  records_mode: null
+  coverage_state: unknown
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  # The Arkansas Municipal League 2026 directory lists a recorder/treasurer for this government
+  # (lane 05; ~/research/square-statewide-05/aml/aml_cities.csv on Office). Contact details stay
+  # out of the repo.
+  custodian:
+    office: Guy Recorder/Treasurer
+    request_tier: C
+  sources: []
+# Evidence: lane 03 (03-agenda-platforms.md): no records page found.
+- slug: holland-city-council
+  jurisdiction: city-of-holland
+  level: city
+  kind: city_council
+  name: Holland City Council
+  short_name: City Council
+  website_url: null
+  video_channel_url: null
+  seat_layer: city_ward
+  seat_key: Holland
+  enabled: false
+  tier: B
+  records_mode: null
+  coverage_state: unknown
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  # The Arkansas Municipal League 2026 directory lists a recorder/treasurer for this government
+  # (lane 05; ~/research/square-statewide-05/aml/aml_cities.csv on Office). Contact details stay
+  # out of the repo.
+  custodian:
+    office: Holland Recorder/Treasurer
+    request_tier: C
+  sources: []
+# Evidence: lane 03 (03-agenda-platforms.md): no records page found.
+- slug: enola-town-council
+  jurisdiction: town-of-enola
+  level: city
+  kind: city_council
+  name: Enola Town Council
+  short_name: Town Council
+  website_url: null
+  video_channel_url: null
+  enabled: false
+  tier: B
+  records_mode: null
+  coverage_state: unknown
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  # The Arkansas Municipal League 2026 directory lists a recorder/treasurer for this government
+  # (lane 05; ~/research/square-statewide-05/aml/aml_cities.csv on Office). Contact details stay
+  # out of the repo.
+  custodian:
+    office: Enola Recorder/Treasurer
+    request_tier: C
+  sources: []
+# Evidence: lane 03 (03-agenda-platforms.md): no records page found.
+- slug: twin-groves-town-council
+  jurisdiction: town-of-twin-groves
+  level: city
+  kind: city_council
+  name: Twin Groves Town Council
+  short_name: Town Council
+  website_url: null
+  video_channel_url: null
+  enabled: false
+  tier: B
+  records_mode: null
+  coverage_state: unknown
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  # The Arkansas Municipal League 2026 directory lists a recorder/treasurer for this government
+  # (lane 05; ~/research/square-statewide-05/aml/aml_cities.csv on Office). Contact details stay
+  # out of the repo.
+  custodian:
+    office: Twin Groves Recorder/Treasurer
+    request_tier: C
+  sources: []
+# Evidence: lane 03 (03-agenda-platforms.md): no records page found.
+- slug: mount-vernon-town-council
+  jurisdiction: town-of-mount-vernon
+  level: city
+  kind: city_council
+  name: Mount Vernon Town Council
+  short_name: Town Council
+  website_url: null
+  video_channel_url: null
+  enabled: false
+  tier: B
+  records_mode: null
+  coverage_state: unknown
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  # The Arkansas Municipal League 2026 directory lists a recorder/treasurer for this government
+  # (lane 05; ~/research/square-statewide-05/aml/aml_cities.csv on Office). Contact details stay
+  # out of the repo.
+  custodian:
+    office: Mount Vernon Recorder/Treasurer
+    request_tier: C
+  sources: []
+# Evidence: lane 03 Apptegy sitemap pass (~/square-survey/apptegy_out_k.json on Office): board
+# agenda or minutes folder in the sitemap (7 found).
+- slug: conway-school-board
+  jurisdiction: conway-public-schools
+  level: schools
+  kind: school_board
+  name: Conway Public Schools Board of Directors
+  short_name: School Board
+  website_url: null
+  video_channel_url: null
+  seat_layer: school_zone
+  seat_key: '04590'
+  enabled: false
+  tier: A
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources:
+  - key: thrillshare
+    roles: [agenda, minutes]
+    platform: apptegy
+    adapter: thrillshare
+    url: https://www.conwayschools.org/documents/our-district/school-board-agendas/minutes/475269
+    collector: null
+    enabled: false
+# Evidence: lane 04 (04-school-districts.md; ~/square-research/04-school on Office): the
+# district uses Diligent Community; the portal URL was not recorded.
+# Fill pass 2026-10-28 (polite reads from docket-ingester; ~/square-survey/ws7/fill_out on
+# Office): the board page (https://www.greenbrierschools.org/190573_2) links "Board Agenda,
+# Minutes and Policies" to this Diligent Community portal; the portal itself was not read.
+- slug: greenbrier-school-board
+  jurisdiction: greenbrier-school-district
+  level: schools
+  kind: school_board
+  name: Greenbrier School District Board of Directors
+  short_name: School Board
+  website_url: null
+  video_channel_url: null
+  seat_layer: school_zone
+  seat_key: '06900'
+  enabled: false
+  tier: A
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources:
+  - key: diligent
+    roles: [agenda, minutes]
+    platform: diligent
+    adapter: diligent
+    url: https://greenbrierschools.diligent.community/Portal
+    collector: null
+    enabled: false
+# Evidence: lane 04 (04-school-districts.md; ~/square-research/04-school on Office) and lane 03
+# school survey (~/square-survey/schools_out_class.json on Office): no board records location
+# found.
+# Fill pass 2026-10-28 (polite reads from docket-ingester; ~/square-survey/ws7/fill_out on
+# Office): still unknown: no board agenda or minutes folder found in the first 10 Thrillshare
+# listings (section 465379).
+- slug: vilonia-school-board
+  jurisdiction: vilonia-school-district
+  level: schools
+  kind: school_board
+  name: Vilonia School District Board of Directors
+  short_name: School Board
+  website_url: null
+  video_channel_url: null
+  seat_layer: school_zone
+  seat_key: '13530'
+  enabled: false
+  tier: A
+  records_mode: null
+  coverage_state: unknown
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources: []
+# Evidence: lane 04 (04-school-districts.md; ~/square-research/04-school on Office) and lane 03
+# school survey (~/square-survey/schools_out_class.json on Office): no board records location
+# found.
+# Fill pass 2026-10-28 (polite reads from docket-ingester; ~/square-survey/ws7/fill_out on
+# Office): still unknown: no board agenda or minutes folder found in the first 10 Thrillshare
+# listings (section 141714).
+- slug: mayflower-school-board
+  jurisdiction: mayflower-school-district
+  level: schools
+  kind: school_board
+  name: Mayflower School District Board of Directors
+  short_name: School Board
+  website_url: null
+  video_channel_url: null
+  seat_layer: school_zone
+  seat_key: '09540'
+  enabled: false
+  tier: A
+  records_mode: null
+  coverage_state: unknown
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources: []
+# Evidence: lane 04 (04-school-districts.md; ~/square-research/04-school on Office) and lane 03
+# school survey (~/square-survey/schools_out_class.json on Office): no board records location
+# found.
+# Fill pass 2026-10-28 (polite reads from docket-ingester; ~/square-survey/ws7/fill_out on
+# Office): still unknown: no board agenda or minutes folder found in the first 10 Thrillshare
+# listings (section 342795).
+- slug: mt-vernon-enola-school-board
+  jurisdiction: mount-vernon-enola-school-district
+  level: schools
+  kind: school_board
+  name: Mount Vernon-Enola School District Board of Directors
+  short_name: School Board
+  website_url: null
+  video_channel_url: null
+  seat_layer: school_zone
+  seat_key: '10080'
+  enabled: false
+  tier: A
+  records_mode: null
+  coverage_state: unknown
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources: []
+# Evidence: lane 04 (04-school-districts.md; ~/square-research/04-school on Office) and lane 03
+# school survey (~/square-survey/schools_out_class.json on Office): no board records location
+# found.
+- slug: guy-perkins-school-board
+  jurisdiction: guy-perkins-schools
+  level: schools
+  kind: school_board
+  name: Guy-Perkins Schools Board of Directors
+  short_name: School Board
+  website_url: null
+  video_channel_url: null
+  seat_layer: school_zone
+  seat_key: '07140'
+  enabled: false
+  tier: A
+  records_mode: null
+  coverage_state: unknown
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources: []

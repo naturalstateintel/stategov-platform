@@ -1,0 +1,12 @@
+# T2. Recurring request, one per meeting cycle.
+# When: Tier A, 2 business days after the meeting that approves the record; Tier B, the first business week of January, April, July and October.
+# Send as a reply in the clerk's existing thread so the history stays together.
+# Rules: no fee language, no deadline. No body gets more than one request email a month.
+Subject: {body_name} {record_name}, {meeting_text} meeting
+
+{greeting}
+
+Could you email me a copy of the approved {record_name} for the {body_name}'s {meeting_text} meeting when you have it? Any special meetings since then would help too.
+
+Thanks again for your help,
+{signer_name}

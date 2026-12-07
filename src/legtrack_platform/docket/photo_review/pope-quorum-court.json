@@ -1,0 +1,298 @@
+{
+  "body_id": "9c7bb518-fb77-4966-8686-0199c4225b69",
+  "body_slug": "pope-quorum-court",
+  "body_name": "Pope County Quorum Court",
+  "roster_url": "https://www.popecountyar.gov/justices-of-peace",
+  "roster_source_id": "f15ebc5a-6d07-4d36-846b-8613da67ad59",
+  "fetched_at": "2026-10-27T13:23:44+00:00",
+  "rule": "Each photo is paired with a member only by the name printed next to it on the body's own roster page. A person checks every candidate and sets approved, reviewed_by and reviewed_at. Nothing is shown until then.",
+  "counts": {
+    "candidate": 13
+  },
+  "entries": [
+    {
+      "member_id": "6e93e0cc-5737-49ff-ba66-4ec8d41945f3",
+      "member_name": "Phillip Haney",
+      "seat": "District 1",
+      "photo_url": "https://www.popecountyar.gov/plugins/show_image.php?id=895",
+      "printed_on_page": "Justice Phillip Haney District 1 (479)857-1240 Email",
+      "alt": "Phillip Haney",
+      "how": "same block",
+      "image": {
+        "content_type": "image/jpeg",
+        "bytes": 58531,
+        "sha256": "b60cf35bad6dff6932246cc2917be93143494659987d650f37e1af9c19072f80"
+      },
+      "status": "candidate",
+      "note": null,
+      "approved": true,
+      "reviewed_by": "Records Reviewer",
+      "reviewed_at": "2026-10-27"
+    },
+    {
+      "member_id": "b3aff411-625d-4f11-af58-b2800c596338",
+      "member_name": "Margaret Motley",
+      "seat": "District 2",
+      "photo_url": "https://www.popecountyar.gov/plugins/show_image.php?id=1447",
+      "printed_on_page": "Justice Margaret Motley District 2 (479)858-1575 Email",
+      "alt": "Pic Placeholder.jpg",
+      "how": "same block",
+      "image": {
+        "content_type": "image/jpeg",
+        "bytes": 75161,
+        "sha256": "eb09e7851f1374bcee8e2f325ed45dfd66abfc8792b6ef6b0d0734bf4b728d22"
+      },
+      "status": "candidate",
+      "note": "The alt text reads 'Pic Placeholder.jpg'. Check that this is a real portrait.",
+      "approved": true,
+      "reviewed_by": "Records Reviewer",
+      "reviewed_at": "2026-10-27"
+    },
+    {
+      "member_id": "e2579a27-0b42-48e8-86b8-661cf0d75180",
+      "member_name": "Tim Whittenburg",
+      "seat": "District 3",
+      "photo_url": "https://www.popecountyar.gov/plugins/show_image.php?id=1449",
+      "printed_on_page": "Justice Tim Whittenburg District 3 (479)886-2915 Email",
+      "alt": "Tim Whittenburg",
+      "how": "same block",
+      "image": {
+        "content_type": "image/jpeg",
+        "bytes": 49977,
+        "sha256": "18736ad36dda5cabee6b45c46cbf6caaa501543c660b24eeafa5c02377c6822d"
+      },
+      "status": "candidate",
+      "note": null,
+      "approved": true,
+      "reviewed_by": "Records Reviewer",
+      "reviewed_at": "2026-10-27"
+    },
+    {
+      "member_id": "7464ef2d-1fef-47ea-bda7-05a8dbf27350",
+      "member_name": "Ronnie Wilbanks",
+      "seat": "District 4",
+      "photo_url": "https://www.popecountyar.gov/plugins/show_image.php?id=893",
+      "printed_on_page": "Justice Ronnie Wilbanks District 4 (479)970-8986 Email",
+      "alt": "Pic Placeholder.jpg",
+      "how": "same block",
+      "image": {
+        "content_type": "image/jpeg",
+        "bytes": 76297,
+        "sha256": "999bfa7747c77430495a7c6e690434a45c2f6cd09615b1967739900a13f85e83"
+      },
+      "status": "candidate",
+      "note": "The alt text reads 'Pic Placeholder.jpg'. Check that this is a real portrait.",
+      "approved": true,
+      "reviewed_by": "Records Reviewer",
+      "reviewed_at": "2026-10-27"
+    },
+    {
+      "member_id": "ede40647-40a1-48e8-8f5d-20b83080a1dc",
+      "member_name": "Jackie Heflin",
+      "seat": "District 5",
+      "photo_url": "https://www.popecountyar.gov/plugins/show_image.php?id=899",
+      "printed_on_page": "Justice Jackie Heflin District 5 (479)970-0337 Email",
+      "alt": "Jackie Heflin",
+      "how": "same block",
+      "image": {
+        "content_type": "image/jpeg",
+        "bytes": 54607,
+        "sha256": "a019aa03f4bf3616ae070b81c432f3f862f67a22a1f9fb1f8dccf9b2f5501064"
+      },
+      "status": "candidate",
+      "note": null,
+      "approved": true,
+      "reviewed_by": "Records Reviewer",
+      "reviewed_at": "2026-10-27"
+    },
+    {
+      "member_id": "b5e8c579-0369-4040-9673-a893bebe4e1a",
+      "member_name": "Suzanne McCall",
+      "seat": "District 6",
+      "photo_url": "https://www.popecountyar.gov/plugins/show_image.php?id=1448",
+      "printed_on_page": "Justice Suzanne McCall District 6 Email",
+      "alt": "Suzanne McCall_2025.jpg",
+      "how": "same block",
+      "image": {
+        "content_type": "image/jpeg",
+        "bytes": 63108,
+        "sha256": "d20844a14d6a2342f4452bf91b7bfad9843b86ee444b314b29099df6d783d788"
+      },
+      "status": "candidate",
+      "note": null,
+      "approved": true,
+      "reviewed_by": "Records Reviewer",
+      "reviewed_at": "2026-10-27"
+    },
+    {
+      "member_id": "6f18ed23-2458-48eb-93fc-ba9431d50fdc",
+      "member_name": "Blake Tarpley",
+      "seat": "District 7",
+      "photo_url": "https://www.popecountyar.gov/plugins/show_image.php?id=900",
+      "printed_on_page": "Justice Blake Tarpley District 7 (479)970-0564 Email",
+      "alt": "Pic Placeholder.jpg",
+      "how": "same block",
+      "image": {
+        "content_type": "image/jpeg",
+        "bytes": 58328,
+        "sha256": "607782923fd595f9560e96602bd68b8975a1ed43329e40572ded30c8fbd5484a"
+      },
+      "status": "candidate",
+      "note": "The alt text reads 'Pic Placeholder.jpg'. Check that this is a real portrait.",
+      "approved": true,
+      "reviewed_by": "Records Reviewer",
+      "reviewed_at": "2026-10-27"
+    },
+    {
+      "member_id": "2bf2f99e-8727-4353-b7ee-fdf6efa10f77",
+      "member_name": "Doug Skelton",
+      "seat": "District 8",
+      "photo_url": "https://www.popecountyar.gov/plugins/show_image.php?id=1443",
+      "printed_on_page": "Justice Doug Skelton District 8 Email PERSONNEL/BUDGET CHAIRMAN",
+      "alt": "Pic Placeholder.jpg",
+      "how": "same block",
+      "image": {
+        "content_type": "image/jpeg",
+        "bytes": 67518,
+        "sha256": "f8ced6f540d23ca1d43304df0f2a722087f74baccebc8fa3270b6ce5bdfa9555"
+      },
+      "status": "candidate",
+      "note": "The alt text reads 'Pic Placeholder.jpg'. Check that this is a real portrait.",
+      "approved": true,
+      "reviewed_by": "Records Reviewer",
+      "reviewed_at": "2026-10-27"
+    },
+    {
+      "member_id": "f56921ad-7ed6-46c6-9346-091bd43fd15d",
+      "member_name": "Bill Sparks",
+      "seat": "District 9",
+      "photo_url": "https://www.popecountyar.gov/plugins/show_image.php?id=1440",
+      "printed_on_page": "Justice Bill Sparks District 9 (479)264-8445 Email PERSONNEL/BUDGET CO-CHAIRMAN",
+      "alt": "Bill Sparks",
+      "how": "same block",
+      "image": {
+        "content_type": "image/jpeg",
+        "bytes": 55534,
+        "sha256": "0e730ffb9701fadbbc6f4d2cf26bb768ec5110a176cc3b20de7dcbface1685b7"
+      },
+      "status": "candidate",
+      "note": null,
+      "approved": true,
+      "reviewed_by": "Records Reviewer",
+      "reviewed_at": "2026-10-27"
+    },
+    {
+      "member_id": "8e9fb34a-9744-48db-bca2-1558db400183",
+      "member_name": "Jamie Jackson",
+      "seat": "District 10",
+      "photo_url": "https://www.popecountyar.gov/plugins/show_image.php?id=1444",
+      "printed_on_page": "Jamie Jackson District 10 Email",
+      "alt": "Jamie Jackson_2025.jpg",
+      "how": "same block",
+      "image": {
+        "content_type": "image/jpeg",
+        "bytes": 72836,
+        "sha256": "e6c5fdb7d49ab94eb989040a28ecce264dea3787607740f6ebcc025c9b596f5a"
+      },
+      "status": "candidate",
+      "note": null,
+      "approved": true,
+      "reviewed_by": "Records Reviewer",
+      "reviewed_at": "2026-10-27"
+    },
+    {
+      "member_id": "59615baf-6837-402a-8503-97de9f555459",
+      "member_name": "Leo Cantu",
+      "seat": "District 11",
+      "photo_url": "https://www.popecountyar.gov/plugins/show_image.php?id=1637",
+      "printed_on_page": "Leo Cantu District 11 Email",
+      "alt": "Pic Placeholder.jpg",
+      "how": "same block",
+      "image": {
+        "content_type": "image/jpeg",
+        "bytes": 32969,
+        "sha256": "b9d8b64c46f6abab0961c708593f0843fd5003fbfeb782886766783c6e7c4c7d"
+      },
+      "status": "candidate",
+      "note": "The alt text reads 'Pic Placeholder.jpg'. Check that this is a real portrait.",
+      "approved": true,
+      "reviewed_by": "Records Reviewer",
+      "reviewed_at": "2026-10-27"
+    },
+    {
+      "member_id": "b722fce3-0d3e-41b3-ac52-9a0d2604c443",
+      "member_name": "Jordan Sowers",
+      "seat": "District 12",
+      "photo_url": "https://www.popecountyar.gov/plugins/show_image.php?id=897",
+      "printed_on_page": "Justice Jordan Sowers District 12 (479)857-3996 Email",
+      "alt": "Pic Placeholder.jpg",
+      "how": "same block",
+      "image": {
+        "content_type": "image/jpeg",
+        "bytes": 61355,
+        "sha256": "24c77951e57e26280ea630733ac912ea91d2d9486960c86fd39d56e81054b872"
+      },
+      "status": "candidate",
+      "note": "The alt text reads 'Pic Placeholder.jpg'. Check that this is a real portrait.",
+      "approved": true,
+      "reviewed_by": "Records Reviewer",
+      "reviewed_at": "2026-10-27"
+    },
+    {
+      "member_id": "a1355c98-b105-4660-81a2-9c513a8c8721",
+      "member_name": "David Ivy",
+      "seat": "District 13",
+      "photo_url": "https://www.popecountyar.gov/plugins/show_image.php?id=1441",
+      "printed_on_page": "Justice David Ivy District 13 (479)280-1662 Email Association of Arkansas Counties Representative",
+      "alt": "David Ivy",
+      "how": "same block",
+      "image": {
+        "content_type": "image/jpeg",
+        "bytes": 48930,
+        "sha256": "4ad56025298f66d78573fcbfad3f153a98c580cb278452be1fd002b701fab851"
+      },
+      "status": "candidate",
+      "note": null,
+      "approved": true,
+      "reviewed_by": "Records Reviewer",
+      "reviewed_at": "2026-10-27"
+    }
+  ],
+  "skipped": [
+    {
+      "photo_url": "https://www.popecountyar.gov/templates/popecountyar.gov/images/logo.png",
+      "reason": "no member's name printed next to it",
+      "printed": null
+    },
+    {
+      "photo_url": "https://www.popecountyar.gov/templates/popecountyar.gov/images/association-links/library.png",
+      "reason": "no member's name printed next to it",
+      "printed": null
+    },
+    {
+      "photo_url": "https://www.popecountyar.gov/templates/popecountyar.gov/images/association-links/aac.png",
+      "reason": "no member's name printed next to it",
+      "printed": null
+    },
+    {
+      "photo_url": "https://www.popecountyar.gov/templates/popecountyar.gov/images/association-links/russellville.png",
+      "reason": "no member's name printed next to it",
+      "printed": null
+    },
+    {
+      "photo_url": "https://www.popecountyar.gov/templates/popecountyar.gov/images/association-links/sheriff.png",
+      "reason": "no member's name printed next to it",
+      "printed": null
+    },
+    {
+      "photo_url": "https://www.popecountyar.gov/templates/popecountyar.gov/images/icons/translate.svg",
+      "reason": "no member's name printed next to it",
+      "printed": null
+    },
+    {
+      "photo_url": "https://www.popecountyar.gov/templates/popecountyar.gov/images/bjm_logo.png",
+      "reason": "no member's name printed next to it",
+      "printed": null
+    }
+  ]
+}

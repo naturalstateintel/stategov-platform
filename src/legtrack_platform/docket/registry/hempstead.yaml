@@ -1,0 +1,184 @@
+# Hempstead County: the registry for The Square.
+# Schema: src/legtrack_platform/docket/registry/schema.py
+# Guide:  docs/docket-registry-yaml.md
+#
+# School districts only, written 2026-10-27 by statewide WS7 (plan section
+# 10, item 6). Each district here is one the geography spine
+# (docket/geo_spine_data, governments.csv.gz) puts in this county, and each
+# entry is disabled, so nothing here is served yet. The county, its cities
+# and towns come with WS8. Sources and coverage states follow the WS8a rules
+# (benton.yaml's header): platforms and URLs come only from the lane 03 and
+# lane 04 research and their stored survey files, nothing was fetched to
+# write this file, and a board with no researched records location stays
+# coverage_state unknown with no sources. School boards are tier A.
+
+schema_version: 1
+scope: county
+county:
+  name: Hempstead County
+  fips: '05057'
+places: []
+jurisdictions:
+- slug: hope-school-district
+  level: schools
+  kind: school_district
+  name: Hope School District
+  geoid: '0507840'
+  boundary_layer: school_district
+  spine_id: 'c3c87385-0303-5bf9-b5d7-0b10ba3d20ba'
+  enabled: false
+- slug: mineral-springs-school-district
+  level: schools
+  kind: school_district
+  name: Mineral Springs School District
+  geoid: '0509780'
+  boundary_layer: school_district
+  spine_id: '7482749b-f8d9-5672-9e7f-89b81dd995fa'
+  enabled: false
+- slug: blevins-school-district
+  level: schools
+  kind: school_district
+  name: Blevins School District
+  geoid: '0503300'
+  boundary_layer: school_district
+  spine_id: '39c068a7-6df5-5090-b4fa-5c6239972ac7'
+  enabled: false
+- slug: spring-hill-school-district
+  level: schools
+  kind: school_district
+  name: Spring Hill School District
+  geoid: '0512630'
+  boundary_layer: school_district
+  spine_id: 'efcd07c5-9963-56d1-a9a7-3d2c7e0c23e3'
+  enabled: false
+bodies:
+# Evidence: lane 03 Apptegy sitemap pass (~/square-survey/apptegy_out_k.json on Office): board
+# agenda or minutes folder in the sitemap (9 found); lane 04 site census (district_sites.csv):
+# the district site runs on Apptegy.
+- slug: hope-school-board
+  jurisdiction: hope-school-district
+  level: schools
+  kind: school_board
+  name: Hope School District Board of Directors
+  short_name: School Board
+  website_url: null
+  video_channel_url: null
+  seat_layer: school_zone
+  seat_key: '07840'
+  enabled: false
+  tier: A
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources:
+  - key: thrillshare
+    roles: [agenda, minutes]
+    platform: apptegy
+    adapter: thrillshare
+    url: https://www.hpsdistrict.org/documents/state-required-information-a.c.a.-&#xA7;-6-11-129/school-board-minutes-a.c.a.-&#xA7;-6-11-129/2025--2026-/844545
+    collector: null
+    enabled: false
+# Evidence: lane 03 school survey (~/square-survey/schools_out_class.json on Office): board page
+# with 12 PDFs and 19 minutes links; lane 04 site census (district_sites.csv): the district site
+# runs on SmartSites (ParentSquare).
+- slug: mineral-springs-school-board
+  jurisdiction: mineral-springs-school-district
+  level: schools
+  kind: school_board
+  name: Mineral Springs School District Board of Directors
+  short_name: School Board
+  website_url: null
+  video_channel_url: null
+  seat_layer: school_zone
+  seat_key: '09780'
+  enabled: false
+  tier: A
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources:
+  - key: board_page
+    roles: [agenda, minutes]
+    platform: smartsites
+    adapter: smartsites
+    url: https://www.msisd.net/162659_3
+    collector: null
+    enabled: false
+# Evidence: lane 04 (04-school-districts.md; ~/square-research/04-school on Office) and lane 03
+# school survey (~/square-survey/schools_out_class.json on Office): no board records location
+# found; lane 04 site census (district_sites.csv): the district site runs on SmartSites
+# (ParentSquare).
+# Fill pass 2026-10-28 (polite reads from docket-ingester; ~/square-survey/ws7/fill_out on
+# Office): still unknown: the board pages read list no agenda or minutes files
+# (https://blevinshornets.org/98053_2).
+- slug: blevins-school-board
+  jurisdiction: blevins-school-district
+  level: schools
+  kind: school_board
+  name: Blevins School District Board of Directors
+  short_name: School Board
+  website_url: null
+  video_channel_url: null
+  seat_layer: school_zone
+  seat_key: '03300'
+  enabled: false
+  tier: A
+  records_mode: null
+  coverage_state: unknown
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources: []
+# Evidence: lane 03 school survey (~/square-survey/schools_out_class.json on Office): board page
+# with 1 PDFs and 1 minutes links; lane 04 site census (district_sites.csv): the district site
+# runs on SmartSites (ParentSquare). Board page found on 2026-10-27 in the site's sitemap
+# (https://www.shbears.org/sitemap.xml) and checked with one polite fetch from docket-ingester:
+# it lists board agendas by month and minutes as one PDF per school year. The page used before
+# (/399261_2) points its agenda and minutes buttons at /sri, which holds only policies.
+- slug: spring-hill-school-board
+  jurisdiction: spring-hill-school-district
+  level: schools
+  kind: school_board
+  name: Spring Hill School District Board of Directors
+  short_name: School Board
+  website_url: null
+  video_channel_url: null
+  enabled: false
+  tier: A
+  records_mode: online
+  coverage_state: not_yet
+  coverage:
+    agendas: false
+    minutes: false
+    named_votes: false
+    video: false
+    note: Not collected yet.
+  cadence: null
+  custodian: null
+  sources:
+  - key: board_page
+    roles: [agenda, minutes]
+    platform: smartsites
+    adapter: smartsites
+    url: https://www.shbears.org/school-board-information
+    collector: null
+    enabled: false

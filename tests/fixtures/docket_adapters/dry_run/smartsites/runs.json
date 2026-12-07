@@ -1,0 +1,947 @@
+{
+ "since": "2025-10-27",
+ "runs": [
+  {
+   "adapter": "smartsites",
+   "source": {
+    "body": "hamburg-school-board",
+    "key": "board_page",
+    "url": "https://hsdlions.org/309624_2",
+    "config": {},
+    "name": "Hamburg School District Board of Directors"
+   },
+   "refs": [
+    {
+     "url": "https://files.smartsites.parentsquare.com/6066/2025_july_agenda_and_board_minutes.pdf",
+     "fetch_url": "https://files.smartsites.parentsquare.com/6066/2025_july_agenda_and_board_minutes.pdf",
+     "role": "minutes",
+     "external_key": "smartsites:6066/2025_july_agenda_and_board_minutes.pdf",
+     "meeting_date_hint": null,
+     "title": "2025 July Board Meeting",
+     "posted_at": "2025-07-23T00:00:00",
+     "size_hint": null
+    },
+    {
+     "url": "https://files.smartsites.parentsquare.com/6066/2025_august_agenda_and_board_minutes.pdf",
+     "fetch_url": "https://files.smartsites.parentsquare.com/6066/2025_august_agenda_and_board_minutes.pdf",
+     "role": "minutes",
+     "external_key": "smartsites:6066/2025_august_agenda_and_board_minutes.pdf",
+     "meeting_date_hint": null,
+     "title": "2025 August Board Meeting",
+     "posted_at": "2025-09-25T00:00:00",
+     "size_hint": null
+    },
+    {
+     "url": "https://files.smartsites.parentsquare.com/6066/2025_october_board_minutes.pdf",
+     "fetch_url": "https://files.smartsites.parentsquare.com/6066/2025_october_board_minutes.pdf",
+     "role": "minutes",
+     "external_key": "smartsites:6066/2025_october_board_minutes.pdf",
+     "meeting_date_hint": null,
+     "title": "2025 October Board Meeting",
+     "posted_at": "2025-11-11T00:00:00",
+     "size_hint": null
+    },
+    {
+     "url": "https://files.smartsites.parentsquare.com/6066/2025_nov_board_meeting_and_agenda.pdf",
+     "fetch_url": "https://files.smartsites.parentsquare.com/6066/2025_nov_board_meeting_and_agenda.pdf",
+     "role": "agenda",
+     "external_key": "smartsites:6066/2025_nov_board_meeting_and_agenda.pdf",
+     "meeting_date_hint": null,
+     "title": "2025 November Board Meeting",
+     "posted_at": "2025-12-09T00:00:00",
+     "size_hint": null
+    },
+    {
+     "url": "https://files.smartsites.parentsquare.com/6066/2026_january_board_minutes.pdf",
+     "fetch_url": "https://files.smartsites.parentsquare.com/6066/2026_january_board_minutes.pdf",
+     "role": "minutes",
+     "external_key": "smartsites:6066/2026_january_board_minutes.pdf",
+     "meeting_date_hint": null,
+     "title": "2026 January Board Meeting",
+     "posted_at": "2026-02-10T00:00:00",
+     "size_hint": null
+    },
+    {
+     "url": "https://files.smartsites.parentsquare.com/6066/2026_feb_board_minutes.pdf",
+     "fetch_url": "https://files.smartsites.parentsquare.com/6066/2026_feb_board_minutes.pdf",
+     "role": "minutes",
+     "external_key": "smartsites:6066/2026_feb_board_minutes.pdf",
+     "meeting_date_hint": null,
+     "title": "2026 February Board Meeting",
+     "posted_at": "2026-03-10T00:00:00",
+     "size_hint": null
+    },
+    {
+     "url": "https://files.smartsites.parentsquare.com/6066/2026_march_2_minutes.pdf",
+     "fetch_url": "https://files.smartsites.parentsquare.com/6066/2026_march_2_minutes.pdf",
+     "role": "minutes",
+     "external_key": "smartsites:6066/2026_march_2_minutes.pdf",
+     "meeting_date_hint": "2026-03-02",
+     "title": "2026 March 2 Special Called Meeting",
+     "posted_at": "2026-03-10T00:00:00",
+     "size_hint": null
+    },
+    {
+     "url": "https://files.smartsites.parentsquare.com/6066/2026_march_school_board_minutes.pdf",
+     "fetch_url": "https://files.smartsites.parentsquare.com/6066/2026_march_school_board_minutes.pdf",
+     "role": "minutes",
+     "external_key": "smartsites:6066/2026_march_school_board_minutes.pdf",
+     "meeting_date_hint": null,
+     "title": "2026 March School Board Meeting",
+     "posted_at": "2026-04-14T00:00:00",
+     "size_hint": null
+    },
+    {
+     "url": "https://files.smartsites.parentsquare.com/6066/2026_may_11_regular_board_minutes.pdf",
+     "fetch_url": "https://files.smartsites.parentsquare.com/6066/2026_may_11_regular_board_minutes.pdf",
+     "role": "minutes",
+     "external_key": "smartsites:6066/2026_may_11_regular_board_minutes.pdf",
+     "meeting_date_hint": null,
+     "title": "2026 May Regular School Board Meeting",
+     "posted_at": "2026-06-09T00:00:00",
+     "size_hint": null
+    },
+    {
+     "url": "https://files.smartsites.parentsquare.com/6066/2026_may_14_special_called_board_minutes.pdf",
+     "fetch_url": "https://files.smartsites.parentsquare.com/6066/2026_may_14_special_called_board_minutes.pdf",
+     "role": "minutes",
+     "external_key": "smartsites:6066/2026_may_14_special_called_board_minutes.pdf",
+     "meeting_date_hint": "2026-05-14",
+     "title": "2026 May 14 Special Called Board Meeting",
+     "posted_at": "2026-06-09T00:00:00",
+     "size_hint": null
+    },
+    {
+     "url": "https://files.smartsites.parentsquare.com/6066/2026_june_board_minutes.pdf",
+     "fetch_url": "https://files.smartsites.parentsquare.com/6066/2026_june_board_minutes.pdf",
+     "role": "minutes",
+     "external_key": "smartsites:6066/2026_june_board_minutes.pdf",
+     "meeting_date_hint": null,
+     "title": "2026 June Board Meeting",
+     "posted_at": "2026-07-14T00:00:00",
+     "size_hint": null
+    },
+    {
+     "url": "https://files.smartsites.parentsquare.com/6066/2026_july_board_minutes.pdf",
+     "fetch_url": "https://files.smartsites.parentsquare.com/6066/2026_july_board_minutes.pdf",
+     "role": "minutes",
+     "external_key": "smartsites:6066/2026_july_board_minutes.pdf",
+     "meeting_date_hint": null,
+     "title": "2026 July Board Minutes",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files.smartsites.parentsquare.com/6066/2026_august_10_board_minutes.pdf",
+     "fetch_url": "https://files.smartsites.parentsquare.com/6066/2026_august_10_board_minutes.pdf",
+     "role": "minutes",
+     "external_key": "smartsites:6066/2026_august_10_board_minutes.pdf",
+     "meeting_date_hint": "2026-08-10",
+     "title": "2026 August 10 Board Minutes",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files.smartsites.parentsquare.com/6066/2026_august_17_board_minutes.pdf",
+     "fetch_url": "https://files.smartsites.parentsquare.com/6066/2026_august_17_board_minutes.pdf",
+     "role": "minutes",
+     "external_key": "smartsites:6066/2026_august_17_board_minutes.pdf",
+     "meeting_date_hint": "2026-08-17",
+     "title": "2026 August 17 Board Minutes",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files.smartsites.parentsquare.com/6066/doc01861520261007084917_1.pdf",
+     "fetch_url": "https://files.smartsites.parentsquare.com/6066/doc01861520261007084917_1.pdf",
+     "role": "agenda",
+     "external_key": "smartsites:6066/doc01861520261007084917_1.pdf",
+     "meeting_date_hint": null,
+     "title": "2026 October Board Agenda",
+     "posted_at": null,
+     "size_hint": null
+    }
+   ],
+   "found": {
+    "pages": [
+     {
+      "url": "https://hsdlions.org/425336_2"
+     }
+    ]
+   }
+  },
+  {
+   "adapter": "smartsites",
+   "source": {
+    "body": "warren-school-board",
+    "key": "board_page",
+    "url": "https://www.warrensd.org/board-of-education-home",
+    "config": {},
+    "name": "Warren School District Board of Directors"
+   },
+   "refs": [],
+   "found": {
+    "pages": []
+   }
+  },
+  {
+   "adapter": "smartsites",
+   "source": {
+    "body": "bearden-school-board",
+    "key": "board_page",
+    "url": "https://www.beardenschools.org/board-minutes-2024-2025",
+    "config": {},
+    "name": "Bearden School District Board of Directors"
+   },
+   "refs": [
+    {
+     "url": "https://files.smartsites.parentsquare.com/8160/july_9_2026_school_board_minutes_2.pdf",
+     "fetch_url": "https://files.smartsites.parentsquare.com/8160/july_9_2026_school_board_minutes_2.pdf",
+     "role": "minutes",
+     "external_key": "smartsites:8160/july_9_2026_school_board_minutes_2.pdf",
+     "meeting_date_hint": "2026-07-09",
+     "title": "July 9, 2026 school board minutes",
+     "posted_at": "2026-08-18T00:00:00",
+     "size_hint": null
+    },
+    {
+     "url": "https://files.smartsites.parentsquare.com/8160/august_13_2026_school_board_minutes_1.pdf",
+     "fetch_url": "https://files.smartsites.parentsquare.com/8160/august_13_2026_school_board_minutes_1.pdf",
+     "role": "minutes",
+     "external_key": "smartsites:8160/august_13_2026_school_board_minutes_1.pdf",
+     "meeting_date_hint": "2026-08-13",
+     "title": "August 13, 2026 school board minutes",
+     "posted_at": "2026-09-21T00:00:00",
+     "size_hint": null
+    },
+    {
+     "url": "https://files.smartsites.parentsquare.com/8160/september_8_2026_school_board_minutes.pdf",
+     "fetch_url": "https://files.smartsites.parentsquare.com/8160/september_8_2026_school_board_minutes.pdf",
+     "role": "minutes",
+     "external_key": "smartsites:8160/september_8_2026_school_board_minutes.pdf",
+     "meeting_date_hint": "2026-09-08",
+     "title": "Board Minutes Sept. 8, 2026",
+     "posted_at": "2026-10-19T00:00:00",
+     "size_hint": null
+    },
+    {
+     "url": "https://files.smartsites.parentsquare.com/8160/may_14_school_board_minutes_2026.pdf",
+     "fetch_url": "https://files.smartsites.parentsquare.com/8160/may_14_school_board_minutes_2026.pdf",
+     "role": "minutes",
+     "external_key": "smartsites:8160/may_14_school_board_minutes_2026.pdf",
+     "meeting_date_hint": null,
+     "title": "May 14, school board minutes 2026",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files.smartsites.parentsquare.com/8160/april_9_school_board_minutes_2026_1.pdf",
+     "fetch_url": "https://files.smartsites.parentsquare.com/8160/april_9_school_board_minutes_2026_1.pdf",
+     "role": "minutes",
+     "external_key": "smartsites:8160/april_9_school_board_minutes_2026_1.pdf",
+     "meeting_date_hint": null,
+     "title": "April 9, school board minutes 2026 (1)",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files.smartsites.parentsquare.com/8160/dec_15_2025_school_board_minutes.pdf",
+     "fetch_url": "https://files.smartsites.parentsquare.com/8160/dec_15_2025_school_board_minutes.pdf",
+     "role": "minutes",
+     "external_key": "smartsites:8160/dec_15_2025_school_board_minutes.pdf",
+     "meeting_date_hint": "2025-12-15",
+     "title": "Dec 15, 2025 school board minutes",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files.smartsites.parentsquare.com/8160/feb_board_minutes_2026.pdf",
+     "fetch_url": "https://files.smartsites.parentsquare.com/8160/feb_board_minutes_2026.pdf",
+     "role": "minutes",
+     "external_key": "smartsites:8160/feb_board_minutes_2026.pdf",
+     "meeting_date_hint": null,
+     "title": "Feb board minutes 2026",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files.smartsites.parentsquare.com/8160/jan_board_minutes_2026.pdf",
+     "fetch_url": "https://files.smartsites.parentsquare.com/8160/jan_board_minutes_2026.pdf",
+     "role": "minutes",
+     "external_key": "smartsites:8160/jan_board_minutes_2026.pdf",
+     "meeting_date_hint": null,
+     "title": "Jan board minutes 2026",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files.smartsites.parentsquare.com/8160/march_19_school_board_minutes_2026.pdf",
+     "fetch_url": "https://files.smartsites.parentsquare.com/8160/march_19_school_board_minutes_2026.pdf",
+     "role": "minutes",
+     "external_key": "smartsites:8160/march_19_school_board_minutes_2026.pdf",
+     "meeting_date_hint": null,
+     "title": "March 19 school board minutes 2026",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files.smartsites.parentsquare.com/8160/march_19_school_board_minutes_2026_1.pdf",
+     "fetch_url": "https://files.smartsites.parentsquare.com/8160/march_19_school_board_minutes_2026_1.pdf",
+     "role": "minutes",
+     "external_key": "smartsites:8160/march_19_school_board_minutes_2026_1.pdf",
+     "meeting_date_hint": null,
+     "title": "March 19 school board minutes 2026",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files.smartsites.parentsquare.com/8160/nov_13_2025_school_board_minutes.pdf",
+     "fetch_url": "https://files.smartsites.parentsquare.com/8160/nov_13_2025_school_board_minutes.pdf",
+     "role": "minutes",
+     "external_key": "smartsites:8160/nov_13_2025_school_board_minutes.pdf",
+     "meeting_date_hint": "2025-11-13",
+     "title": "Nov 13, 2025 school board minutes",
+     "posted_at": null,
+     "size_hint": null
+    }
+   ],
+   "found": {
+    "pages": [
+     {
+      "url": "https://www.beardenschools.org/board-minutes-2026-2027"
+     },
+     {
+      "url": "https://www.beardenschools.org/168138_3"
+     }
+    ]
+   }
+  },
+  {
+   "adapter": "smartsites",
+   "source": {
+    "body": "green-forest-school-board",
+    "key": "board_page",
+    "url": "https://www.gf.k12.ar.us/board-minutes",
+    "config": {},
+    "name": "Green Forest School District Board of Directors"
+   },
+   "refs": [
+    {
+     "url": "https://files.smartsites.parentsquare.com/6620/board_minutes_2025-2026.pdf",
+     "fetch_url": "https://files.smartsites.parentsquare.com/6620/board_minutes_2025-2026.pdf",
+     "role": "minutes",
+     "external_key": "smartsites:6620/board_minutes_2025-2026.pdf",
+     "meeting_date_hint": null,
+     "title": "Board of Education Minutes, 2025 - 2026",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files.smartsites.parentsquare.com/6620/24-25_board_minutes_june.pdf",
+     "fetch_url": "https://files.smartsites.parentsquare.com/6620/24-25_board_minutes_june.pdf",
+     "role": "minutes",
+     "external_key": "smartsites:6620/24-25_board_minutes_june.pdf",
+     "meeting_date_hint": null,
+     "title": "Board of Education Minutes, 2024-2025",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files.smartsites.parentsquare.com/6620/board_of_education_agenda_-_april_17_and_18.pdf",
+     "fetch_url": "https://files.smartsites.parentsquare.com/6620/board_of_education_agenda_-_april_17_and_18.pdf",
+     "role": "agenda",
+     "external_key": "smartsites:6620/board_of_education_agenda_-_april_17_and_18.pdf",
+     "meeting_date_hint": null,
+     "title": "Board of Education Agenda - April 17 and 18",
+     "posted_at": "2025-01-28T00:00:00",
+     "size_hint": null
+    }
+   ],
+   "found": {
+    "pages": [
+     {
+      "url": "https://www.gf.k12.ar.us/board-agenda"
+     }
+    ]
+   }
+  },
+  {
+   "adapter": "smartsites",
+   "source": {
+    "body": "charleston-school-board",
+    "key": "board_page",
+    "url": "https://www.tigers.wsc.k12.ar.us/board-meeting-agendas",
+    "config": {},
+    "name": "Charleston School District Board of Directors"
+   },
+   "refs": [
+    {
+     "url": "https://files.smartsites.parentsquare.com/13832/july_2025.pdf",
+     "fetch_url": "https://files.smartsites.parentsquare.com/13832/july_2025.pdf",
+     "role": "agenda",
+     "external_key": "smartsites:13832/july_2025.pdf",
+     "meeting_date_hint": null,
+     "title": "July 2025",
+     "posted_at": "2026-07-20T00:00:00",
+     "size_hint": null
+    },
+    {
+     "url": "https://files.smartsites.parentsquare.com/13832/august_2025.pdf",
+     "fetch_url": "https://files.smartsites.parentsquare.com/13832/august_2025.pdf",
+     "role": "agenda",
+     "external_key": "smartsites:13832/august_2025.pdf",
+     "meeting_date_hint": null,
+     "title": "August 2025",
+     "posted_at": "2026-07-20T00:00:00",
+     "size_hint": null
+    },
+    {
+     "url": "https://files.smartsites.parentsquare.com/13832/september_2025.pdf",
+     "fetch_url": "https://files.smartsites.parentsquare.com/13832/september_2025.pdf",
+     "role": "agenda",
+     "external_key": "smartsites:13832/september_2025.pdf",
+     "meeting_date_hint": null,
+     "title": "September 2025",
+     "posted_at": "2026-07-20T00:00:00",
+     "size_hint": null
+    },
+    {
+     "url": "https://files.smartsites.parentsquare.com/13832/september_2025_special_meeting.pdf",
+     "fetch_url": "https://files.smartsites.parentsquare.com/13832/september_2025_special_meeting.pdf",
+     "role": "agenda",
+     "external_key": "smartsites:13832/september_2025_special_meeting.pdf",
+     "meeting_date_hint": null,
+     "title": "September 2025 Special Meeting",
+     "posted_at": "2026-07-20T00:00:00",
+     "size_hint": null
+    },
+    {
+     "url": "https://files.smartsites.parentsquare.com/13832/october_2025.pdf",
+     "fetch_url": "https://files.smartsites.parentsquare.com/13832/october_2025.pdf",
+     "role": "agenda",
+     "external_key": "smartsites:13832/october_2025.pdf",
+     "meeting_date_hint": null,
+     "title": "October 2025",
+     "posted_at": "2026-07-20T00:00:00",
+     "size_hint": null
+    },
+    {
+     "url": "https://files.smartsites.parentsquare.com/13832/october_2025_special_meeting.pdf",
+     "fetch_url": "https://files.smartsites.parentsquare.com/13832/october_2025_special_meeting.pdf",
+     "role": "agenda",
+     "external_key": "smartsites:13832/october_2025_special_meeting.pdf",
+     "meeting_date_hint": null,
+     "title": "October 2025 Special Meeting",
+     "posted_at": "2026-07-20T00:00:00",
+     "size_hint": null
+    },
+    {
+     "url": "https://files.smartsites.parentsquare.com/13832/november_2025.pdf",
+     "fetch_url": "https://files.smartsites.parentsquare.com/13832/november_2025.pdf",
+     "role": "agenda",
+     "external_key": "smartsites:13832/november_2025.pdf",
+     "meeting_date_hint": null,
+     "title": "November 2025",
+     "posted_at": "2026-07-20T00:00:00",
+     "size_hint": null
+    },
+    {
+     "url": "https://files.smartsites.parentsquare.com/13832/december_2025.pdf",
+     "fetch_url": "https://files.smartsites.parentsquare.com/13832/december_2025.pdf",
+     "role": "agenda",
+     "external_key": "smartsites:13832/december_2025.pdf",
+     "meeting_date_hint": null,
+     "title": "December 2025",
+     "posted_at": "2026-07-20T00:00:00",
+     "size_hint": null
+    },
+    {
+     "url": "https://files.smartsites.parentsquare.com/13832/january_2026.pdf",
+     "fetch_url": "https://files.smartsites.parentsquare.com/13832/january_2026.pdf",
+     "role": "agenda",
+     "external_key": "smartsites:13832/january_2026.pdf",
+     "meeting_date_hint": null,
+     "title": "January 2026",
+     "posted_at": "2026-07-20T00:00:00",
+     "size_hint": null
+    },
+    {
+     "url": "https://files.smartsites.parentsquare.com/13832/february_2026.pdf",
+     "fetch_url": "https://files.smartsites.parentsquare.com/13832/february_2026.pdf",
+     "role": "agenda",
+     "external_key": "smartsites:13832/february_2026.pdf",
+     "meeting_date_hint": null,
+     "title": "February 2026",
+     "posted_at": "2026-07-20T00:00:00",
+     "size_hint": null
+    },
+    {
+     "url": "https://files.smartsites.parentsquare.com/13832/march_2026.pdf",
+     "fetch_url": "https://files.smartsites.parentsquare.com/13832/march_2026.pdf",
+     "role": "agenda",
+     "external_key": "smartsites:13832/march_2026.pdf",
+     "meeting_date_hint": null,
+     "title": "March 2026",
+     "posted_at": "2026-07-20T00:00:00",
+     "size_hint": null
+    },
+    {
+     "url": "https://files.smartsites.parentsquare.com/13832/april_2026.pdf",
+     "fetch_url": "https://files.smartsites.parentsquare.com/13832/april_2026.pdf",
+     "role": "agenda",
+     "external_key": "smartsites:13832/april_2026.pdf",
+     "meeting_date_hint": null,
+     "title": "April 2026",
+     "posted_at": "2026-07-20T00:00:00",
+     "size_hint": null
+    },
+    {
+     "url": "https://files.smartsites.parentsquare.com/13832/april_2026_special_meeting.pdf",
+     "fetch_url": "https://files.smartsites.parentsquare.com/13832/april_2026_special_meeting.pdf",
+     "role": "agenda",
+     "external_key": "smartsites:13832/april_2026_special_meeting.pdf",
+     "meeting_date_hint": null,
+     "title": "April 2026 Special Meeting",
+     "posted_at": "2026-07-20T00:00:00",
+     "size_hint": null
+    },
+    {
+     "url": "https://files.smartsites.parentsquare.com/13832/may_2026.pdf",
+     "fetch_url": "https://files.smartsites.parentsquare.com/13832/may_2026.pdf",
+     "role": "agenda",
+     "external_key": "smartsites:13832/may_2026.pdf",
+     "meeting_date_hint": null,
+     "title": "May 2026",
+     "posted_at": "2026-07-20T00:00:00",
+     "size_hint": null
+    },
+    {
+     "url": "https://files.smartsites.parentsquare.com/13832/june_2026.pdf",
+     "fetch_url": "https://files.smartsites.parentsquare.com/13832/june_2026.pdf",
+     "role": "agenda",
+     "external_key": "smartsites:13832/june_2026.pdf",
+     "meeting_date_hint": null,
+     "title": "June 2026",
+     "posted_at": "2026-07-20T00:00:00",
+     "size_hint": null
+    },
+    {
+     "url": "https://files.smartsites.parentsquare.com/13832/agenda_july_2026.pdf",
+     "fetch_url": "https://files.smartsites.parentsquare.com/13832/agenda_july_2026.pdf",
+     "role": "agenda",
+     "external_key": "smartsites:13832/agenda_july_2026.pdf",
+     "meeting_date_hint": null,
+     "title": "July 2026",
+     "posted_at": "2026-08-26T00:00:00",
+     "size_hint": null
+    },
+    {
+     "url": "https://files.smartsites.parentsquare.com/13832/agenda_august__2026.pdf",
+     "fetch_url": "https://files.smartsites.parentsquare.com/13832/agenda_august__2026.pdf",
+     "role": "agenda",
+     "external_key": "smartsites:13832/agenda_august__2026.pdf",
+     "meeting_date_hint": null,
+     "title": "August 2026",
+     "posted_at": "2026-08-26T00:00:00",
+     "size_hint": null
+    },
+    {
+     "url": "https://files.smartsites.parentsquare.com/13832/agenda_sept_2026.pdf",
+     "fetch_url": "https://files.smartsites.parentsquare.com/13832/agenda_sept_2026.pdf",
+     "role": "agenda",
+     "external_key": "smartsites:13832/agenda_sept_2026.pdf",
+     "meeting_date_hint": null,
+     "title": "September 2026",
+     "posted_at": "2026-09-22T00:00:00",
+     "size_hint": null
+    },
+    {
+     "url": "https://files.smartsites.parentsquare.com/13832/agenda_oct__2026.pdf",
+     "fetch_url": "https://files.smartsites.parentsquare.com/13832/agenda_oct__2026.pdf",
+     "role": "agenda",
+     "external_key": "smartsites:13832/agenda_oct__2026.pdf",
+     "meeting_date_hint": null,
+     "title": "October 2026",
+     "posted_at": "2026-10-23T00:00:00",
+     "size_hint": null
+    },
+    {
+     "url": "https://files.smartsites.parentsquare.com/13832/minutes_sept__2026.pdf",
+     "fetch_url": "https://files.smartsites.parentsquare.com/13832/minutes_sept__2026.pdf",
+     "role": "minutes",
+     "external_key": "smartsites:13832/minutes_sept__2026.pdf",
+     "meeting_date_hint": null,
+     "title": "September 2026",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files.smartsites.parentsquare.com/13832/minutes_august__2026.pdf",
+     "fetch_url": "https://files.smartsites.parentsquare.com/13832/minutes_august__2026.pdf",
+     "role": "minutes",
+     "external_key": "smartsites:13832/minutes_august__2026.pdf",
+     "meeting_date_hint": null,
+     "title": "August 2026",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files.smartsites.parentsquare.com/13832/minutes_july_2026.pdf",
+     "fetch_url": "https://files.smartsites.parentsquare.com/13832/minutes_july_2026.pdf",
+     "role": "minutes",
+     "external_key": "smartsites:13832/minutes_july_2026.pdf",
+     "meeting_date_hint": null,
+     "title": "July 2026",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files.smartsites.parentsquare.com/13832/minutes_june_2026.pdf",
+     "fetch_url": "https://files.smartsites.parentsquare.com/13832/minutes_june_2026.pdf",
+     "role": "minutes",
+     "external_key": "smartsites:13832/minutes_june_2026.pdf",
+     "meeting_date_hint": null,
+     "title": "June 2026",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files.smartsites.parentsquare.com/13832/may_2026_1.pdf",
+     "fetch_url": "https://files.smartsites.parentsquare.com/13832/may_2026_1.pdf",
+     "role": "minutes",
+     "external_key": "smartsites:13832/may_2026_1.pdf",
+     "meeting_date_hint": null,
+     "title": "May 2026",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files.smartsites.parentsquare.com/13832/april_2026_special.pdf",
+     "fetch_url": "https://files.smartsites.parentsquare.com/13832/april_2026_special.pdf",
+     "role": "minutes",
+     "external_key": "smartsites:13832/april_2026_special.pdf",
+     "meeting_date_hint": null,
+     "title": "April 2026 Special",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files.smartsites.parentsquare.com/13832/april_2026_1.pdf",
+     "fetch_url": "https://files.smartsites.parentsquare.com/13832/april_2026_1.pdf",
+     "role": "minutes",
+     "external_key": "smartsites:13832/april_2026_1.pdf",
+     "meeting_date_hint": null,
+     "title": "April 2026",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files.smartsites.parentsquare.com/13832/march_2026_1.pdf",
+     "fetch_url": "https://files.smartsites.parentsquare.com/13832/march_2026_1.pdf",
+     "role": "minutes",
+     "external_key": "smartsites:13832/march_2026_1.pdf",
+     "meeting_date_hint": null,
+     "title": "March 2026",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files.smartsites.parentsquare.com/13832/february_2026_1.pdf",
+     "fetch_url": "https://files.smartsites.parentsquare.com/13832/february_2026_1.pdf",
+     "role": "minutes",
+     "external_key": "smartsites:13832/february_2026_1.pdf",
+     "meeting_date_hint": null,
+     "title": "February 2026",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files.smartsites.parentsquare.com/13832/december_2025_1.pdf",
+     "fetch_url": "https://files.smartsites.parentsquare.com/13832/december_2025_1.pdf",
+     "role": "minutes",
+     "external_key": "smartsites:13832/december_2025_1.pdf",
+     "meeting_date_hint": null,
+     "title": "December 2025",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files.smartsites.parentsquare.com/13832/january_2026_1.pdf",
+     "fetch_url": "https://files.smartsites.parentsquare.com/13832/january_2026_1.pdf",
+     "role": "minutes",
+     "external_key": "smartsites:13832/january_2026_1.pdf",
+     "meeting_date_hint": null,
+     "title": "January 2026",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files.smartsites.parentsquare.com/13832/november_2025_1.pdf",
+     "fetch_url": "https://files.smartsites.parentsquare.com/13832/november_2025_1.pdf",
+     "role": "minutes",
+     "external_key": "smartsites:13832/november_2025_1.pdf",
+     "meeting_date_hint": null,
+     "title": "November 2025",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files.smartsites.parentsquare.com/13832/october_2025_special.pdf",
+     "fetch_url": "https://files.smartsites.parentsquare.com/13832/october_2025_special.pdf",
+     "role": "minutes",
+     "external_key": "smartsites:13832/october_2025_special.pdf",
+     "meeting_date_hint": null,
+     "title": "October 2025 Special",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files.smartsites.parentsquare.com/13832/october_2025_1.pdf",
+     "fetch_url": "https://files.smartsites.parentsquare.com/13832/october_2025_1.pdf",
+     "role": "minutes",
+     "external_key": "smartsites:13832/october_2025_1.pdf",
+     "meeting_date_hint": null,
+     "title": "October 2025",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files.smartsites.parentsquare.com/13832/september_2025_special.pdf",
+     "fetch_url": "https://files.smartsites.parentsquare.com/13832/september_2025_special.pdf",
+     "role": "minutes",
+     "external_key": "smartsites:13832/september_2025_special.pdf",
+     "meeting_date_hint": null,
+     "title": "September 2025 Special",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files.smartsites.parentsquare.com/13832/august_2025_1.pdf",
+     "fetch_url": "https://files.smartsites.parentsquare.com/13832/august_2025_1.pdf",
+     "role": "minutes",
+     "external_key": "smartsites:13832/august_2025_1.pdf",
+     "meeting_date_hint": null,
+     "title": "August 2025",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files.smartsites.parentsquare.com/13832/september_2025_1.pdf",
+     "fetch_url": "https://files.smartsites.parentsquare.com/13832/september_2025_1.pdf",
+     "role": "minutes",
+     "external_key": "smartsites:13832/september_2025_1.pdf",
+     "meeting_date_hint": null,
+     "title": "September 2025",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files.smartsites.parentsquare.com/13832/july_2025_special.pdf",
+     "fetch_url": "https://files.smartsites.parentsquare.com/13832/july_2025_special.pdf",
+     "role": "minutes",
+     "external_key": "smartsites:13832/july_2025_special.pdf",
+     "meeting_date_hint": null,
+     "title": "July 2025 Special",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files.smartsites.parentsquare.com/13832/july_2025_1.pdf",
+     "fetch_url": "https://files.smartsites.parentsquare.com/13832/july_2025_1.pdf",
+     "role": "minutes",
+     "external_key": "smartsites:13832/july_2025_1.pdf",
+     "meeting_date_hint": null,
+     "title": "July 2025",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files.smartsites.parentsquare.com/13832/june_2025.pdf",
+     "fetch_url": "https://files.smartsites.parentsquare.com/13832/june_2025.pdf",
+     "role": "minutes",
+     "external_key": "smartsites:13832/june_2025.pdf",
+     "meeting_date_hint": null,
+     "title": "June 2025",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files.smartsites.parentsquare.com/13832/june_2025_special.pdf",
+     "fetch_url": "https://files.smartsites.parentsquare.com/13832/june_2025_special.pdf",
+     "role": "minutes",
+     "external_key": "smartsites:13832/june_2025_special.pdf",
+     "meeting_date_hint": null,
+     "title": "June 2025 Special",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files.smartsites.parentsquare.com/13832/may_2025.pdf",
+     "fetch_url": "https://files.smartsites.parentsquare.com/13832/may_2025.pdf",
+     "role": "minutes",
+     "external_key": "smartsites:13832/may_2025.pdf",
+     "meeting_date_hint": null,
+     "title": "May 2025",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files.smartsites.parentsquare.com/13832/april_2025.pdf",
+     "fetch_url": "https://files.smartsites.parentsquare.com/13832/april_2025.pdf",
+     "role": "minutes",
+     "external_key": "smartsites:13832/april_2025.pdf",
+     "meeting_date_hint": null,
+     "title": "April 2025",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files.smartsites.parentsquare.com/13832/april_2025_special.pdf",
+     "fetch_url": "https://files.smartsites.parentsquare.com/13832/april_2025_special.pdf",
+     "role": "minutes",
+     "external_key": "smartsites:13832/april_2025_special.pdf",
+     "meeting_date_hint": null,
+     "title": "April 2025 Special",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files.smartsites.parentsquare.com/13832/february_2025.pdf",
+     "fetch_url": "https://files.smartsites.parentsquare.com/13832/february_2025.pdf",
+     "role": "minutes",
+     "external_key": "smartsites:13832/february_2025.pdf",
+     "meeting_date_hint": null,
+     "title": "February 2025",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files.smartsites.parentsquare.com/13832/january_2025.pdf",
+     "fetch_url": "https://files.smartsites.parentsquare.com/13832/january_2025.pdf",
+     "role": "minutes",
+     "external_key": "smartsites:13832/january_2025.pdf",
+     "meeting_date_hint": null,
+     "title": "January 2025",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files.smartsites.parentsquare.com/13832/march_2025.pdf",
+     "fetch_url": "https://files.smartsites.parentsquare.com/13832/march_2025.pdf",
+     "role": "minutes",
+     "external_key": "smartsites:13832/march_2025.pdf",
+     "meeting_date_hint": null,
+     "title": "March 2025",
+     "posted_at": null,
+     "size_hint": null
+    }
+   ],
+   "found": {
+    "pages": [
+     {
+      "url": "https://www.tigers.wsc.k12.ar.us/board-minutes"
+     }
+    ]
+   }
+  },
+  {
+   "adapter": "smartsites",
+   "source": {
+    "body": "county-line-school-board",
+    "key": "board_page",
+    "url": "https://indians.wsc.k12.ar.us/109342_2",
+    "config": {},
+    "name": "County Line School District Board of Directors"
+   },
+   "refs": []
+  },
+  {
+   "adapter": "smartsites",
+   "source": {
+    "body": "spring-hill-school-board",
+    "key": "board_page",
+    "url": "https://www.shbears.org/399261_2",
+    "config": {},
+    "name": "Spring Hill School District Board of Directors"
+   },
+   "refs": [],
+   "found": {
+    "pages": []
+   }
+  },
+  {
+   "adapter": "smartsites",
+   "source": {
+    "body": "trumann-school-board",
+    "key": "board_page",
+    "url": "https://trumannwildcat.com/school-board-agendas-policies-and-m",
+    "config": {},
+    "name": "Trumann Schools Board of Directors"
+   },
+   "refs": []
+  },
+  {
+   "adapter": "smartsites",
+   "source": {
+    "body": "harrisburg-school-board",
+    "key": "board_page",
+    "url": "https://hbgsd.org/school-board-information",
+    "config": {},
+    "name": "Harrisburg School District Board of Directors"
+   },
+   "refs": [
+    {
+     "url": "https://files.smartsites.parentsquare.com/7756/updated_july_agenda.pdf",
+     "fetch_url": "https://files.smartsites.parentsquare.com/7756/updated_july_agenda.pdf",
+     "role": "agenda",
+     "external_key": "smartsites:7756/updated_july_agenda.pdf",
+     "meeting_date_hint": "2026-07-13",
+     "title": "July 13, 2026 \u2013 Agenda",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files.smartsites.parentsquare.com/7756/august_agenda.pdf",
+     "fetch_url": "https://files.smartsites.parentsquare.com/7756/august_agenda.pdf",
+     "role": "agenda",
+     "external_key": "smartsites:7756/august_agenda.pdf",
+     "meeting_date_hint": "2026-08-17",
+     "title": "August 17, 2026 \u2013 Agenda",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files.smartsites.parentsquare.com/7756/september_2026_agendas.pdf",
+     "fetch_url": "https://files.smartsites.parentsquare.com/7756/september_2026_agendas.pdf",
+     "role": "agenda",
+     "external_key": "smartsites:7756/september_2026_agendas.pdf",
+     "meeting_date_hint": "2026-09-21",
+     "title": "Working Meeting \u2013 September 21, 2026 @ 3pm",
+     "posted_at": null,
+     "size_hint": null
+    },
+    {
+     "url": "https://files.smartsites.parentsquare.com/7756/both_agendas_october_2026.pdf",
+     "fetch_url": "https://files.smartsites.parentsquare.com/7756/both_agendas_october_2026.pdf",
+     "role": "agenda",
+     "external_key": "smartsites:7756/both_agendas_october_2026.pdf",
+     "meeting_date_hint": "2026-10-26",
+     "title": "October 26, 2026 \u2013 Agenda",
+     "posted_at": null,
+     "size_hint": null
+    }
+   ]
+  },
+  {
+   "adapter": "smartsites",
+   "source": {
+    "body": "smackover-school-board",
+    "key": "board_page",
+    "url": "https://www.smackover.net/261607_2",
+    "config": {},
+    "name": "Smackover-Norphlet School District Board of Directors"
+   },
+   "refs": []
+  }
+ ]
+}
