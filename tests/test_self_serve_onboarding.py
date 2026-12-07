@@ -322,13 +322,13 @@ def test_validate_url_accepts_stategov_hosts(url):
 def test_validate_url_accepts_configured_hosts():
     s = settings(
         self_serve_onboarding_app_url="https://preview.stategov.app",
-        api_public_base_url="http://localhost:8000",
+        api_public_base_url="https://api.example.org",
     )
     assert ss.validate_url("https://preview.stategov.app/x", s)
-    assert ss.validate_url("http://localhost:8000/api/x", s)
+    assert ss.validate_url("https://api.example.org/api/x", s)
     with pytest.raises(ValueError):
         ss.validate_url(
-            "http://localhost:8000/x",
+            "https://api.example.org/x",
             settings(api_public_base_url="https://api.stategov.io"),
         )
 

@@ -958,7 +958,7 @@ async def test_local_member_photo_only_once_approved_and_copied(api):
         assert "photo" not in legacy
         d = api.get(f"/api/docket/members/{member_id}", headers=PHOTOS).json()
         assert d["photo"]["url"] == (
-            f"http://localhost:8000/api/docket/photos/{PHOTO_SHA}.jpg"
+            f"https://api.example.org/api/docket/photos/{PHOTO_SHA}.jpg"
         )
         # The source is still the roster page the person approved it from.
         roster = next(s for s in d["sources"] if s["id"] == d["photo"]["source_id"])
