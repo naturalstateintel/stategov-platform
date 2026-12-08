@@ -746,7 +746,7 @@ def test_rendered_agenda_email():
     )
     assert r.subject == "On the agenda: HB1001, House Education, Thu, Jan 21, 9:00 AM"
     assert "Thu, Jan 21, 9:00 AM. Room 151. Item 4 on the agenda." in r.text
-    assert "Open in StateGov: https://app.stategov.io/#/bill/2027R:HB1001" in r.text
+    assert "Open in StateGov: https://app.stategov.io/?go=/bill/2027R:HB1001" in r.text
     assert "Agenda: https://www.arkleg.state.ar.us/agenda.pdf" in r.text
     assert "Why you got this: Higher education: right away for you." in r.text
     assert "/api/email/unsubscribe?token=" in r.text

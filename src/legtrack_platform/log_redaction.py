@@ -31,12 +31,14 @@ _CALENDAR_PATH_RE = re.compile(r"(/calendar/)[A-Za-z0-9_-]{20,}((?:\.ics)?)")
 # The calendar OAuth callback carries a one-time authorization code and the
 # signed state in its query string; drop the whole query.
 _OAUTH_CALLBACK_RE = re.compile(r"(/calendar/oauth/[A-Za-z0-9_-]+/callback)\?[^\s'\"<>]*")
+_REPORT_PUBLIC_RE = re.compile(r"(/reports/public/)[A-Za-z0-9_-]{20,}")
 _REDACTED = "<redacted>"
 
 
 def redact_paths(text: str) -> str:
-    """Strip the calendar feed token and OAuth callback query from any path in text."""
+    """Strip calendar tokens, OAuth callback queries, and public report tokens from paths."""
     text = _OAUTH_CALLBACK_RE.sub(lambda m: m.group(1) + "?" + _REDACTED, text)
+    text = _REPORT_PUBLIC_RE.sub(lambda m: m.group(1) + _REDACTED, text)
     return _CALENDAR_PATH_RE.sub(lambda m: m.group(1) + _REDACTED + m.group(2), text)
 
 _DEFAULT_FORMAT = "%(asctime)s %(levelname)s %(name)s: %(message)s"

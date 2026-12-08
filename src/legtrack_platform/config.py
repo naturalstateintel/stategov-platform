@@ -352,6 +352,12 @@ class Settings(BaseSettings):
     review_app_url: str = "https://app.stategov.io/#/reviews"
     # How long a review link stays open.
     review_link_days: int = 30
+    # Where a public report snapshot opens: report.html?t=<token> in StateGov
+    # One. The token rides the query string, never a fragment: enterprise link
+    # rewriters (Proofpoint, SafeLinks) mangle "#", which broke report links.
+    report_page_url: str = "https://app.stategov.io/report.html"
+    # How long a public report snapshot link stays open.
+    report_link_days: int = 90
 
     # Organization mail (legtrack_platform/org_mail): amendment alerts and the
     # daily digest by watch-list routing, expert-feedback requests and nudges,

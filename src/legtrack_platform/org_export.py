@@ -72,6 +72,7 @@ EXPORTED = {
     "org_constant_contact", "org_constant_contact_drafts", "org_email_layouts",
     "org_review_desks", "org_review_bills", "org_review_entries", "org_review_annotations",
     "org_review_routing_rules", "org_mail_sends", "org_audit_events", "org_ai_settings",
+    "report_public_snapshots", "org_shares",
 }
 
 # Read for a personal workspace only (account_purge.PERSON_TABLES).
@@ -298,6 +299,17 @@ async def export_workspace(
         "SELECT id, kind, to_email, subject, status, error, attempts, items, meta, sent_at, created_at "
         "FROM org_mail_sends WHERE owner_key = :tk OR org_id = :org ORDER BY created_at",
         p,
+    )
+    # Public report links, without the token's hash: a link is never rebuilt from an export.
+    out["report_links"] = await _rows(
+        db,
+        "SELECT id, report_id, org_name, title, kind, week_label, statement, payload_json, "
+        "created_by, created_at, expires_at, revoked_at "
+        "FROM report_public_snapshots WHERE tenant_key = :tk ORDER BY created_at, id",
+        p,
+    )
+    out["shares"] = await _rows(
+        db, "SELECT * FROM org_shares WHERE tenant_key = :tk ORDER BY created_at, id", p
     )
     out["audit_log"] = await _rows(
         db,

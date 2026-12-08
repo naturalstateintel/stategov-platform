@@ -439,7 +439,7 @@ async def test_events_and_college_finds_are_one_line_each(dry):
     r = d.render()
     assert "YOUR WATCH LISTS" in r.text
     assert "Amendment PDF: https://www.arkleg.state.ar.us/" in r.text
-    assert "Change the digest time or turn it off: https://app.stategov.io/#/settings" in r.text
+    assert "Change the digest time or turn it off: https://app.stategov.io/?go=/settings" in r.text
     assert "/api/email/unsubscribe?token=" in r.text
     for s in (r.text, r.html, r.subject):
         assert chr(0x2014) not in s and chr(0x2013) not in s

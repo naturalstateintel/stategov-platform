@@ -17,6 +17,8 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 EMAIL_BODY_LIMIT_BYTES = 64 * 1024
 # Signed-in shared reports: a 4 MB Word template as base64 is about 5.4 MB.
 ORG_REPORT_BODY_LIMIT_BYTES = 6 * 1024 * 1024
+# A report sent now by email, with its bills (report_send.py).
+REPORT_SEND_BODY_LIMIT_BYTES = 1024 * 1024
 
 
 class _BodyTooLargeError(Exception):

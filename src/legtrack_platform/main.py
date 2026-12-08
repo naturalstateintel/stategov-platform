@@ -43,6 +43,7 @@ from .api import (
     org_members,
     org_reports,
     org_review,
+    org_shares,
     org_workspace,
     public_trackers,
     reviews,
@@ -52,11 +53,17 @@ from .api import (
     tenant_changes,
     tenant_watch,
 )
-from .body_limit import EMAIL_BODY_LIMIT_BYTES, ORG_REPORT_BODY_LIMIT_BYTES, BodySizeLimitMiddleware
+from .body_limit import (
+    EMAIL_BODY_LIMIT_BYTES,
+    ORG_REPORT_BODY_LIMIT_BYTES,
+    REPORT_SEND_BODY_LIMIT_BYTES,
+    BodySizeLimitMiddleware,
+)
 from .config import get_settings
 from .log_redaction import install_access_log_redaction
 from .org_audit import AuditContextMiddleware
 from .org_mail import api as org_mail_api
+from .org_mail import report_send as org_mail_reports
 from .security_headers import CSP_REPORT_MAX_BYTES, CSP_REPORT_PATH, SecurityHeadersMiddleware
 from .security_headers import router as security_router
 
@@ -103,6 +110,16 @@ def create_app() -> FastAPI:
         path_prefix="/api/org/report",
         max_bytes=ORG_REPORT_BODY_LIMIT_BYTES,
     )
+    # A report sent now carries its bills; a share or a list notice is a few lines.
+    app.add_middleware(
+        BodySizeLimitMiddleware,
+        path_prefix="/api/me/org-mail/reports",
+        max_bytes=REPORT_SEND_BODY_LIMIT_BYTES,
+    )
+    for prefix in ("/api/org/shares", "/api/org/lists"):
+        app.add_middleware(
+            BodySizeLimitMiddleware, path_prefix=prefix, max_bytes=EMAIL_BODY_LIMIT_BYTES
+        )
     # The app's CSP violation reports come from any browser, signed in or not.
     app.add_middleware(
         BodySizeLimitMiddleware,
@@ -165,6 +182,7 @@ def create_app() -> FastAPI:
     # Also before org_workspace: /org/invitations, /org/access-roster and
     # DELETE /org/members/{id} would otherwise match its /org/{collection} routes.
     app.include_router(org_members.router, prefix="/api")
+    app.include_router(org_shares.router, prefix="/api")
     app.include_router(org_reports.router, prefix="/api")
     # The org review desk: lanes by bill number, reviews, referrals to sections.
     app.include_router(org_review.router, prefix="/api")
@@ -175,6 +193,8 @@ def create_app() -> FastAPI:
     app.include_router(reviews.router, prefix="/api")
     app.include_router(security_router, prefix="/api")
     app.include_router(org_mail_api.router, prefix="/api")
+    # A report snapshot opens with no account (/reports/public/*): the token is the credential.
+    app.include_router(org_mail_reports.router, prefix="/api")
     app.include_router(semantic_search.router, prefix="/api")
     app.include_router(sessions.router, prefix="/api")
     app.include_router(social.router, prefix="/api")
