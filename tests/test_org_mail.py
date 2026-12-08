@@ -542,7 +542,7 @@ def test_rendered_amendment_email_has_text_part_and_unsubscribe():
     assert "Unsubscribe" in r.text and "/api/email/unsubscribe?token=" in r.text
     assert "&lt;b&gt;concerning" in r.html and "<b>concerning" not in r.html
     assert (
-        "Open in StateGov: https://app.stategov.io/#/amendments?list=my-a&range=30&focus=amend%3A2027R%3AHB1001%3AH1"
+        "Open in StateGov: https://app.stategov.io/?go=/amendments&list=my-a&range=30&focus=amend%3A2027R%3AHB1001%3AH1"
         in r.text
     )
     assert "StateGov on behalf of Example University System" in r.html
@@ -631,7 +631,7 @@ async def test_weekly_report_content_reads_the_record():
     assert name == "Higher education" and keys == [seed["key"]]
     assert [b.bill_id for b in moved] == [seed["measure"]] and quiet == 0
     assert moved[0].moves == [("2027-01-21", "Do pass")]
-    assert moved[0].url.endswith(f"#/bill/{seed['key']}")
+    assert moved[0].url.endswith(f"?go=/bill/{seed['key']}") and "#" not in moved[0].url
 
 
 async def _org_report(seed: dict, run: str) -> tuple[str, str]:

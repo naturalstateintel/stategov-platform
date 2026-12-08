@@ -114,6 +114,9 @@ OWNER_TABLES: tuple[tuple[str, str], ...] = (
     ("review_requests", "sender_tenant_key = :tk"),
     # Every message StateGov sent, or meant to send, for the owner.
     ("org_mail_sends", "owner_key = :tk OR org_id = :org"),
+    # Public report links (report.html?t=) and the bills members shared with teammates.
+    ("report_public_snapshots", "tenant_key = :tk"),
+    ("org_shares", "tenant_key = :tk"),
     ("org_review_routing_rules", "tenant_key = :tk"),
     # The review desk, keyed by the bare organization id.
     ("org_review_annotations", "org_id = :org"),

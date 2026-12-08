@@ -65,11 +65,24 @@ KINDS = (
     "agenda_now",
     "evening_digest",
     "member_signin_link",
+    # Sent by hand from the app: a report emailed now, a bill shared with a
+    # teammate, a bill added to a watch list. Not behind the pilot gate: a
+    # member asked for each one.
+    "report_send",
+    "teammate_share",
+    "watchlist_bill_added",
 )
 # Kinds behind the pilot gate (ORG_MAIL_NEW_KINDS_ONLY_TO) as well as every other rule.
 NEW_KINDS = ("agenda_now", "evening_digest", "member_signin_link")
 # Alert mail: sent only when the owning workspace's plan includes alerts_email.
-PLAN_KINDS = ("amend_now", "amend_digest", "agenda_now", "evening_digest", "weekly_report")
+PLAN_KINDS = (
+    "amend_now",
+    "amend_digest",
+    "agenda_now",
+    "evening_digest",
+    "weekly_report",
+    "report_send",
+)
 PLAN_NOT_ENTITLED = "plan_not_entitled"
 
 _NAME_BAD = re.compile(r'[\r\n"<>\\]')

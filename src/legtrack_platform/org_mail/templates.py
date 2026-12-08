@@ -15,6 +15,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from datetime import datetime
 from html import escape
+from urllib.parse import quote
 from zoneinfo import ZoneInfo
 
 from ..config import get_settings
@@ -96,10 +97,36 @@ def _unsub_link(f: Footer) -> str:
 
 
 def app_url(path: str = "") -> str:
+    """A link into the app, safe from enterprise link rewriters.
+
+    An app route ("#/bill/2027R:HB1001", "#/amendments?list=x") is written as
+    `?go=/bill/2027R:HB1001` and `?go=/amendments&list=x`: Proofpoint and
+    SafeLinks rewrite "#" to "*" and the reader lands on the wrong page. The
+    app's shell opens the route named in `go` before its first render, and
+    hands the other query values to that route (stategov-one app/core/shell.js).
+    """
     base = get_settings().org_mail_app_url or "https://app.stategov.io/"
     if not base.endswith("/"):
         base += "/"
+    path = path.strip()
+    if path.startswith("#"):
+        return safe_app_url(path[1:], base)
     return base + path.lstrip("/")
+
+
+def safe_app_url(route: str, base: str | None = None) -> str:
+    """`<base>?go=/<route>[&<query>]` for an app route such as "/bill/2027R:HB1001?x=1"."""
+    if base is None:
+        base = get_settings().org_mail_app_url or "https://app.stategov.io/"
+        if not base.endswith("/"):
+            base += "/"
+    route = route.strip()
+    path, _, query = route.partition("?")
+    path = "/" + path.lstrip("/")
+    if path == "/":
+        return base
+    go = quote(path, safe="/:%")
+    return f"{base}?go={go}" + (f"&{query}" if query else "")
 
 
 def _brand(org_name: str | None, what: str) -> str:
@@ -393,6 +420,93 @@ class ReportBill:
     amendments: list[tuple[str, str, str]] = field(default_factory=list)  # (name, status, pdf)
     # Triage tags by amendment name ("House amendment 1"), when text is on file.
     amendment_tags: dict[str, Tag] = field(default_factory=dict)
+    # The bill key ("2027R:HB1001"), when known.
+    key: str | None = None
+
+
+def _report_lede(moved: list[ReportBill], quiet: int) -> str:
+    n = len(moved)
+    if n:
+        return f"{n} {'bill' if n == 1 else 'bills'} moved this week." + (
+            f" {quiet} more had no new action." if quiet else ""
+        )
+    if quiet:
+        return f"No bill on this report moved this week. {quiet} bills had no new action."
+    return "No bill on this report moved this week."
+
+
+def _report_row_html(b: ReportBill) -> str:
+    acts = "".join(
+        f'<p style="{S["meta"]}">{e(_short_day(d))}: {e(t)}</p>' for d, t in b.moves[:4]
+    )
+    ams = "".join(
+        f'<p style="{S["meta"]}">{e(nm)}, {e(st)}'
+        + (f' · <a href="{e(pdf)}" style="{S["a2"]}">PDF</a>' if pdf else "")
+        + "</p>"
+        + _tag_html(b.amendment_tags.get(nm), "meta")
+        for nm, st, pdf in b.amendments[:4]
+    )
+    return (
+        f'<div style="{S["row"]}"><a href="{e(b.url)}" style="{S["no_plain"]}">{e(b.bill_id)}</a>'
+        + (f'<p style="{S["title"]}">{e(b.title)}</p>' if b.title else "")
+        + acts
+        + ams
+        + (f'<p style="{S["meta"]}">Now: {e(b.status)}</p>' if b.status else "")
+        + (
+            f'<p style="{S["meta"]}">Priority: {e(PRIORITY_LABEL[b.priority])}</p>'
+            if b.priority in PRIORITY_LABEL
+            else ""
+        )
+        + "</div>"
+    )
+
+
+def _report_row_text(b: ReportBill) -> list[str]:
+    lines = [f"{b.bill_id}" + (f": {b.title}" if b.title else "")]
+    for d, t in b.moves[:4]:
+        lines.append(f"  {_short_day(d)}: {t}")
+    for nm, st, pdf in b.amendments[:4]:
+        lines.append(f"  {nm}, {st}." + (f" PDF: {pdf}" if pdf else ""))
+        if nm in b.amendment_tags:
+            lines.append(f"    {b.amendment_tags[nm].line}")
+    if b.status:
+        lines.append(f"  Now: {b.status}")
+    if b.priority in PRIORITY_LABEL:
+        lines.append(f"  Priority: {PRIORITY_LABEL[b.priority]}")
+    lines.append(f"  {b.url}")
+    return lines
+
+
+def _report_body(
+    lede: str,
+    paras: list[str],
+    moved: list[ReportBill],
+    report_url: str,
+) -> tuple[str, list[str]]:
+    """The report part every report email shares: lede, paragraphs, moved bills, the link.
+
+    HTML (after the heading) and plain-text lines (after the subject)."""
+    html = (
+        f'<p style="{S["lede"]}">{e(lede)}</p>'
+        + "".join(f'<p style="{S["p"]}">{e(p)}</p>' for p in paras)
+        + (
+            f'<h2 style="{S["h2"]}">Moved this week</h2>'
+            + "".join(_report_row_html(b) for b in moved)
+            if moved
+            else ""
+        )
+        + f'<p style="{S["p"]};margin-top:20px"><a href="{e(report_url)}" style="{S["a"]}">Open the full report in StateGov</a></p>'
+    )
+    lines = ["", lede, ""]
+    for p in paras:
+        lines += [p, ""]
+    if moved:
+        lines.append("MOVED THIS WEEK")
+        for b in moved:
+            lines += _report_row_text(b)
+        lines.append("")
+    lines.append(f"Open the full report in StateGov: {report_url}")
+    return html, lines
 
 
 def weekly_report_email(
@@ -409,17 +523,6 @@ def weekly_report_email(
     preview: bool = False,
 ) -> Rendered:
     subject = f"Weekly report on {report_name}, week ending {week_label}"
-    n = len(moved)
-    lede = (
-        f"{n} {'bill' if n == 1 else 'bills'} moved this week."
-        + (f" {quiet} more had no new action." if quiet else "")
-        if n
-        else (
-            f"No bill on this report moved this week. {quiet} bills had no new action."
-            if quiet
-            else "No bill on this report moved this week."
-        )
-    )
     f = Footer(
         to=to,
         why=f"{org_name or 'The sender'} added you to the recipients of this weekly report.",
@@ -427,63 +530,148 @@ def weekly_report_email(
         change_note=None,
         preview=preview,
     )
-
-    def row(b: ReportBill) -> str:
-        acts = "".join(
-            f'<p style="{S["meta"]}">{e(_short_day(d))}: {e(t)}</p>' for d, t in b.moves[:4]
-        )
-        ams = "".join(
-            f'<p style="{S["meta"]}">{e(nm)}, {e(st)} · <a href="{e(pdf)}" style="{S["a2"]}">PDF</a></p>'
-            + _tag_html(b.amendment_tags.get(nm), "meta")
-            for nm, st, pdf in b.amendments[:4]
-        )
-        return (
-            f'<div style="{S["row"]}"><a href="{e(b.url)}" style="{S["no_plain"]}">{e(b.bill_id)}</a>'
-            + (f'<p style="{S["title"]}">{e(b.title)}</p>' if b.title else "")
-            + acts
-            + ams
-            + (f'<p style="{S["meta"]}">Now: {e(b.status)}</p>' if b.status else "")
-            + (
-                f'<p style="{S["meta"]}">Priority: {e(PRIORITY_LABEL[b.priority])}</p>'
-                if b.priority in PRIORITY_LABEL
-                else ""
-            )
-            + "</div>"
-        )
-
-    inner = (
-        f'<h1 style="{S["h1"]}">{e(subject)}</h1><p style="{S["lede"]}">{e(lede)}</p>'
-        + (f'<p style="{S["p"]}">{e(statement)}</p>' if statement else "")
-        + (
-            f'<h2 style="{S["h2"]}">Moved this week</h2>' + "".join(row(b) for b in moved)
-            if moved
-            else ""
-        )
-        + f'<p style="{S["p"]};margin-top:20px"><a href="{e(report_url)}" style="{S["a"]}">Open the full report in StateGov</a></p>'
+    body, lines = _report_body(
+        _report_lede(moved, quiet), [statement] if statement else [], moved, report_url
     )
-    lines = [subject, "", lede, ""]
-    if statement:
-        lines += [statement, ""]
-    if moved:
-        lines.append("MOVED THIS WEEK")
-        for b in moved:
-            lines.append(f"{b.bill_id}" + (f": {b.title}" if b.title else ""))
-            for d, t in b.moves[:4]:
-                lines.append(f"  {_short_day(d)}: {t}")
-            for nm, st, pdf in b.amendments[:4]:
-                lines.append(f"  {nm}, {st}. PDF: {pdf}")
-                if nm in b.amendment_tags:
-                    lines.append(f"    {b.amendment_tags[nm].line}")
-            if b.status:
-                lines.append(f"  Now: {b.status}")
-            if b.priority in PRIORITY_LABEL:
-                lines.append(f"  Priority: {PRIORITY_LABEL[b.priority]}")
-            lines.append(f"  {b.url}")
-        lines.append("")
-    lines.append(f"Open the full report in StateGov: {report_url}")
-    lines += _footer_text(f)
+    inner = f'<h1 style="{S["h1"]}">{e(subject)}</h1>' + body
+    lines = [subject, *lines, *_footer_text(f)]
     return Rendered(
         subject, _page(subject, _brand(org_name, "Weekly report"), inner, f), "\n".join(lines)
+    )
+
+
+# ---------------------------------------------------------------------------
+# A report sent now, by hand ("Send via email" on a report)
+# ---------------------------------------------------------------------------
+
+
+def report_send_email(
+    *,
+    to: str,
+    first_name: str | None,
+    sender_name: str,
+    org_name: str | None,
+    title: str,
+    subject: str | None,
+    note: str | None,
+    week_label: str | None,
+    statement: str | None,
+    moved: list[ReportBill],
+    quiet: int,
+    report_url: str,
+    expires_text: str | None,
+) -> Rendered:
+    subject = (subject or "").strip() or (
+        f"{title}, week ending {week_label}" if week_label else title
+    )
+    paras = [f"Hi {first_name}," if first_name else "Hello,"]
+    paras.append(f"{sender_name} sent you this report from StateGov.")
+    if note:
+        paras.append(note)
+    if statement:
+        paras.append(statement)
+    paras.append(
+        "Open the full report on the StateGov website. You do not need an account."
+        + (f" The link works until {expires_text}." if expires_text else "")
+    )
+    f = Footer(
+        to=to,
+        why=f"{sender_name} sent you this report through StateGov.",
+        change_label="To stop these, reply and tell the sender",
+    )
+    body, lines = _report_body(_report_lede(moved, quiet), paras, moved, report_url)
+    inner = f'<h1 style="{S["h1"]}">{e(subject)}</h1>' + body
+    lines = [subject, *lines, *_footer_text(f)]
+    return Rendered(
+        subject, _page(subject, _brand(org_name, "Report"), inner, f), "\n".join(lines)
+    )
+
+
+# ---------------------------------------------------------------------------
+# A bill a teammate shared, and a bill added to a watch list
+# ---------------------------------------------------------------------------
+
+
+def _bill_notice(
+    *,
+    to: str,
+    subject: str,
+    what: str,
+    org_name: str | None,
+    paras: list[str],
+    link: str,
+    link_label: str,
+    why: str,
+    change_label: str,
+) -> Rendered:
+    f = Footer(to=to, why=why, change_label=change_label)
+    inner = (
+        f'<h1 style="{S["h1"]}">{e(subject)}</h1>'
+        + "".join(f'<p style="{S["p"]}">{e(p)}</p>' for p in paras)
+        + f'<p style="{S["p"]}"><a href="{e(link)}" style="{S["a"]}">{e(link_label)}</a></p>'
+    )
+    body = "\n\n".join([*paras, f"{link_label}: {link}"]) + "\n" + "\n".join(_footer_text(f))
+    return Rendered(subject, _page(subject, _brand(org_name, what), inner, f), body)
+
+
+def teammate_share_email(
+    *,
+    to: str,
+    first_name: str | None,
+    sender_name: str,
+    org_name: str | None,
+    label: str,
+    bill_title: str | None,
+    note: str | None,
+    link: str,
+) -> Rendered:
+    subject = f"{sender_name} shared {label} with you"
+    paras = [
+        f"Hi {first_name}," if first_name else "Hello,",
+        f"{sender_name} shared {label}" + (f", {bill_title}." if bill_title else "."),
+    ]
+    if note:
+        paras.append(note)
+    return _bill_notice(
+        to=to,
+        subject=subject,
+        what="Shared with you",
+        org_name=org_name,
+        paras=paras,
+        link=link,
+        link_label="Open it in StateGov",
+        why=f"{sender_name} shared this with you through StateGov.",
+        change_label="To stop these, reply and tell the sender",
+    )
+
+
+def watchlist_added_email(
+    *,
+    to: str,
+    first_name: str | None,
+    adder_name: str,
+    org_name: str | None,
+    list_name: str,
+    bill_id: str,
+    bill_title: str | None,
+    link: str,
+) -> Rendered:
+    subject = f"New bill on {list_name}: {bill_id}"
+    paras = [
+        f"Hi {first_name}," if first_name else "Hello,",
+        f"{adder_name} added {bill_id} to {list_name}"
+        + (f": {bill_title}." if bill_title else "."),
+    ]
+    return _bill_notice(
+        to=to,
+        subject=subject,
+        what="Watch list",
+        org_name=org_name,
+        paras=paras,
+        link=link,
+        link_label="Open the bill in StateGov",
+        why=f"You follow {list_name} for {org_name or 'your organization'}.",
+        change_label="To change what you hear about this list, reply to this email",
     )
 
 

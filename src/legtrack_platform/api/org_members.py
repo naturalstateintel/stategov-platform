@@ -4,6 +4,7 @@ everyone else its alerts and review links reach.
     GET    /api/org/invitations                         pending invitations (admin)
     POST   /api/org/invitations                         invite an address (admin)
     POST   /api/org/invitations/{id}/revoke             revoke an invitation (admin)
+    POST   /api/org/invitations/{id}/resend             revoke and re-send an invitation (admin)
     PATCH  /api/org/members/{user_id}/role              change a member's role (admin)
     DELETE /api/org/members/{user_id}                   remove a member (admin)
     POST   /api/org/members/{user_id}/signin-link       a one-time sign-in link (admin)
@@ -253,6 +254,26 @@ async def create_invitation(body: InviteIn, ws: Admin, db: DbSession) -> dict:
     return inv
 
 
+INVITATION_GONE = "That invitation is already revoked or accepted."
+
+
+def _revoke_http(e: Exception) -> HTTPException:
+    """A revoke Clerk refused because the invitation is no longer pending, as the
+    app can act on it: 404 invitation_not_found or 409 already_revoked, so the
+    app drops the row instead of showing an opaque failure."""
+    if isinstance(e, ClerkError):
+        if e.status == 404:
+            return _err(404, "invitation_not_found", INVITATION_GONE)
+        if e.status in (400, 409, 422):
+            return HTTPException(
+                status_code=409,
+                detail={"code": "already_revoked", "message": INVITATION_GONE,
+                        "clerk_codes": e.codes},
+                headers=NO_STORE,
+            )
+    return _clerk_http(e)
+
+
 @router.post("/org/invitations/{invitation_id}/revoke")
 async def revoke_invitation(invitation_id: InvitationId, ws: Admin, db: DbSession) -> dict:
     try:
@@ -260,11 +281,50 @@ async def revoke_invitation(invitation_id: InvitationId, ws: Admin, db: DbSessio
             ws.org_id or "", invitation_id, ws.user_id
         )
     except (ClerkNotConfiguredError, ClerkError) as e:
-        raise _clerk_http(e) from e
+        raise _revoke_http(e) from e
     await _audit(db, ws, "invitation.revoked", "invitation", invitation_id,
                  {"email": inv.get("email"), "role": inv.get("role")})
     await db.commit()
     return {"ok": True, "id": invitation_id}
+
+
+@router.post("/org/invitations/{invitation_id}/resend")
+async def resend_invitation(invitation_id: InvitationId, ws: Admin, db: DbSession) -> dict:
+    """Revoke a pending invitation and send a new one to the same address and role.
+
+    Clerk refuses a second pending invitation for one address, so the old one
+    is revoked first; one that is already revoked is fine. If Clerk then
+    refuses the new one, the old one stays revoked and the refusal is returned.
+    """
+    org = ws.org_id or ""
+    try:
+        pending = await clerk_admin.clerk_org_invitations(org)
+    except (ClerkNotConfiguredError, ClerkError) as e:
+        raise _clerk_http(e) from e
+    old = next((i for i in pending if i.get("id") == invitation_id), None)
+    if old is None or not old.get("email"):
+        raise _err(404, "invitation_not_found", INVITATION_GONE)
+    role = old.get("role") or "viewer"
+    if role not in clerk_admin.ASSIGNABLE:
+        raise _err(422, "role_unavailable", "That invitation's role cannot be sent from here.")
+    try:
+        await clerk_admin.clerk_revoke_org_invitation(org, invitation_id, ws.user_id)
+    except ClerkError as e:
+        if e.status not in (400, 404, 409, 422):
+            raise _clerk_http(e) from e
+    except ClerkNotConfiguredError as e:
+        raise _clerk_http(e) from e
+    try:
+        inv = await clerk_admin.clerk_invite_org_member(
+            org, old["email"], role, ws.user_id,
+            get_settings().onboarding_invite_redirect_url,
+        )
+    except (ClerkNotConfiguredError, ClerkError) as e:
+        raise _invite_http(e) from e
+    await _audit(db, ws, "invitation.resent", "invitation", inv.get("id") or "",
+                 {"email": old["email"], "role": role, "previous_id": invitation_id})
+    await db.commit()
+    return inv
 
 
 # ---------------------------------------------------------------------------

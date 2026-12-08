@@ -46,7 +46,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..config import get_settings
 from ..workers.list_alerts import campus_allows
-from . import sources, templates, triage
+from . import send as _send
+from . import snapshots, sources, templates, triage
 from .send import Message, already_had, deliver
 
 logger = logging.getLogger(__name__)
@@ -368,8 +369,20 @@ async def week_of(
     owner_key: str | None = None,
 ) -> tuple[list[templates.ReportBill], int]:
     """The bills that moved, top priority first and unset last, and how many did not."""
+    moved, quiet = await week_report(db, keys, start, end, owner_key)
+    return moved, len(quiet)
+
+
+async def week_report(
+    db: AsyncSession,
+    keys: list[str],
+    start: date,
+    end: date,
+    owner_key: str | None = None,
+) -> tuple[list[templates.ReportBill], list[templates.ReportBill]]:
+    """The bills that moved and the bills that did not, each top priority first and unset last."""
     if not keys:
-        return [], 0
+        return [], []
     pri = await priorities(db, owner_key) if owner_key else {}
     rows = (
         (
@@ -429,6 +442,7 @@ async def week_of(
                 url=templates.app_url(path),
                 status=r["status"],
                 priority=pri.get(r["key"]),
+                key=r["key"],
             )
         return moved[bid]
 
@@ -449,8 +463,52 @@ async def week_of(
         tag = tags.get((r["key"], triage.designation(ch, num) or ""))
         if tag is not None:
             rb(bid).amendment_tags.setdefault(name, tag)
-    out = sorted(moved.values(), key=lambda b: (priority_rank(b.priority), b.bill_id))
-    return out, max(0, len(by_id) - len(out))
+    order = lambda b: (priority_rank(b.priority), b.bill_id)  # noqa: E731
+    out = sorted(moved.values(), key=order)
+    quiet = sorted(
+        (
+            templates.ReportBill(
+                bill_id=r["bill_id"],
+                title=r["title"],
+                url=templates.app_url(f"#/bill/{quote(r['key'], safe=':')}"),
+                status=r["status"],
+                priority=pri.get(r["key"]),
+                key=r["key"],
+            )
+            for bid, r in by_id.items()
+            if bid not in moved
+        ),
+        key=order,
+    )
+    return out, quiet
+
+
+def report_snapshot_data(
+    moved: list[templates.ReportBill], quiet: list[templates.ReportBill]
+) -> dict[str, Any]:
+    """The public snapshot of one week's report: every bill, moved or not."""
+    return snapshots.payload(
+        [snapshots.bill_out(b) for b in moved], [snapshots.bill_out(b) for b in quiet]
+    )
+
+
+def weekly_dedupe_key(owner_key: str, report_id: str, to: str, end: date) -> str:
+    return f"weekly:{owner_key}:{report_id}:{to}:{end.isoformat()}"
+
+
+async def _weekly_done(db: AsyncSession, keys: list[str]) -> bool:
+    """Every one of these weekly sends is already final, so no new link is needed."""
+    if not keys:
+        return True
+    n = (
+        await db.execute(
+            text(
+                "SELECT count(*) FROM org_mail_sends WHERE dedupe_key = ANY(:k) AND status = ANY(:f)"
+            ),
+            {"k": keys, "f": list(_send.FINAL)},
+        )
+    ).scalar()
+    return int(n or 0) >= len(keys)
 
 
 async def weekly_reports(db: AsyncSession, now: datetime) -> dict[str, int]:
@@ -463,10 +521,6 @@ async def weekly_reports(db: AsyncSession, now: datetime) -> dict[str, int]:
         o = await sources.owner(db, sch.owner_key)
         keys, list_name = await report_bills(db, sch.owner_key, sch.scope)
         end = local.date()
-        moved, quiet = await week_of(
-            db, keys, end - timedelta(days=6), end, sch.scope, sch.owner_key
-        )
-        report_url = templates.app_url(f"#/reports/{quote(sch.report_id, safe='')}")
         reply_to = sch.reply_to or o.email
         if o.hold_by_address:  # sources.Owner.hold_by_address; tried again next pass
             logger.warning(
@@ -476,18 +530,49 @@ async def weekly_reports(db: AsyncSession, now: datetime) -> dict[str, int]:
             )
             counts["weekly_report:held_roster"] += len(sch.to)
             continue
+        to_send = []
         for to in sch.to:
             if o.walled(to):  # walled off from the organization (org_restricted_users)
                 counts["weekly_report:walled"] += 1
                 continue
+            to_send.append(to)
+        # Nothing left to send this week (every pass after the first): no new link.
+        if await _weekly_done(
+            db, [weekly_dedupe_key(sch.owner_key, sch.report_id, to, end) for to in to_send]
+        ):
+            continue
+        # The plan answers before a link is made, so an outage never leaves a
+        # trail of snapshots no email carries; deliver asks again per message.
+        if await _send.workspace_feature(sch.owner_key, None, "alerts_email") is None:
+            counts["weekly_report:plan_unknown"] += len(to_send)
+            continue
+        moved, quiet_bills = await week_report(
+            db, keys, end - timedelta(days=6), end, sch.owner_key
+        )
+        week_label = f"{end.strftime('%B')} {end.day}"
+        # One public snapshot of this week's report for every recipient: the
+        # link opens with no StateGov login, and carries no "#".
+        _token, report_url, _exp = await snapshots.create(
+            db,
+            tenant_key=sch.owner_key,
+            report_id=sch.report_id,
+            title=f"Weekly report on {sch.title}",
+            data=report_snapshot_data(moved, quiet_bills),
+            org_name=o.org_name,
+            kind="weekly",
+            week_label=week_label,
+            statement=sch.statement,
+            created_by="org_mail:weekly",
+        )
+        for to in to_send:
             r = templates.weekly_report_email(
                 to=to,
                 org_name=o.org_name,
                 report_name=sch.title,
-                week_label=f"{end.strftime('%B')} {end.day}",
+                week_label=week_label,
                 statement=sch.statement,
                 moved=moved,
-                quiet=quiet,
+                quiet=len(quiet_bills),
                 report_url=report_url,
                 owner_email=reply_to,
             )
@@ -495,7 +580,7 @@ async def weekly_reports(db: AsyncSession, now: datetime) -> dict[str, int]:
                 db,
                 Message(
                     kind="weekly_report",
-                    dedupe_key=f"weekly:{sch.owner_key}:{sch.report_id}:{to}:{end.isoformat()}",
+                    dedupe_key=weekly_dedupe_key(sch.owner_key, sch.report_id, to, end),
                     to=to,
                     subject=r.subject,
                     html=r.html,
