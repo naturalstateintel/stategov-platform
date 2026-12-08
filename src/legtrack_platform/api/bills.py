@@ -50,6 +50,7 @@ from ..review_text import amendment_lines
 from ..stakeholders import DEFAULT_LIMIT, Stakeholder, bill_witnesses, match_stakeholders
 from ..subjects import SUBJECT_CATALOG, classify_bill_subjects, parse_subject_list
 from ..thresholds import VoteThresholds, committee_threshold, compute_vote_thresholds
+from ..visibility import action_visible, bill_visible
 from ..workers.amendment_text_ingester import normalize_chamber, resolve_amendment_pdf_url
 from ..workers.text_diff import diff_texts
 from ..workers.version_identity import (
@@ -424,6 +425,10 @@ async def list_bills(
         .select_from(Bill)
         .join(Session, Bill.session_id == Session.id)
     )
+    # hide_bill overlays (test bills like "TEST BILL FOR ENGROSSING") keep the
+    # row and its audit trail but drop it from every public listing.
+    base = base.where(bill_visible(Bill.id))
+    count_base = count_base.where(bill_visible(Bill.id))
 
     if session_code:
         base = base.where(Session.code == session_code)
@@ -534,7 +539,11 @@ async def _resolve_bill_row(
     except ValueError:
         bid_uuid = None
 
-    stmt = select(Bill, Session).join(Session, Bill.session_id == Session.id)
+    stmt = (
+        select(Bill, Session)
+        .join(Session, Bill.session_id == Session.id)
+        .where(bill_visible(Bill.id))
+    )
     if bid_uuid is not None:
         stmt = stmt.where(Bill.id == bid_uuid)
     else:
@@ -716,7 +725,7 @@ async def get_bill(
     actions = (
         await db.execute(
             select(BillAction)
-            .where(BillAction.bill_id == bill.id)
+            .where(BillAction.bill_id == bill.id, action_visible())
             .order_by(BillAction.action_date)
         )
     ).scalars().all()

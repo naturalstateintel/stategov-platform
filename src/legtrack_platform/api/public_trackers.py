@@ -227,7 +227,8 @@ _PUBLIC_BILLS = text("""
            ), b.filed_by) AS sponsor,
            (SELECT jsonb_agg(jsonb_build_object('at', a.action_date, 'text', a.action_description)
                              ORDER BY a.action_date, a.sequence, a.id)
-            FROM bill_actions a WHERE a.bill_id = b.id AND a.action_description IS NOT NULL) AS actions,
+            FROM bill_actions a WHERE a.bill_id = b.id AND a.action_description IS NOT NULL
+              AND a.validation_status IN ('clean', 'approved')) AS actions,
            (SELECT r.position FROM org_bill_records r
             WHERE :show_positions AND r.tenant_key = :tk
               AND r.bill_ref IN ('bill:' || s.code || ':' || b.bill_id, s.code || ':' || b.bill_id)
@@ -235,6 +236,7 @@ _PUBLIC_BILLS = text("""
     FROM bills b JOIN sessions s ON s.id = b.session_id
     WHERE b.id IN (SELECT bill_id FROM tenant_watch_subscriptions
                    WHERE tenant_key = :tk AND coalesce(watchlist_id, 'default') = :list_id AND item_type = 'bill')
+      AND NOT bill_is_hidden(b.id)
     ORDER BY s.code, b.bill_type, b.bill_number, b.id
 """)
 

@@ -3,6 +3,17 @@
 This detects disappearance of previously observed occurrences, not records the
 source has never supplied. Neither a stable newest timestamp nor a stable row
 count is a completeness certificate.
+
+BLR-09 separates two kinds of disappearance:
+
+- Mass truncation (more than 25 rows, or more than 2% of the retained rows in
+  the represented sessions) always holds the whole snapshot for review.
+- A targeted clerk correction (1 to 5 rows across at most 3 bills, or rows the
+  BLR validator had already quarantined or flagged) passes through. The diff
+  is recorded as a structured anomaly and any quarantined rows that vanished
+  are marked reconciled.
+
+Anything in between is still held, as before.
 """
 from __future__ import annotations
 
@@ -28,6 +39,11 @@ ACTION_IDENTITY_FIELDS = (
 )
 _EXAMPLE_LIMIT = 25
 REJECTION_RULE = "source_snapshot_rejected"
+CORRECTION_RULE = "source_targeted_correction"
+MASS_MISSING_ROWS = 25
+MASS_MISSING_SHARE = 0.02
+TARGETED_MAX_ROWS = 5
+TARGETED_MAX_BILLS = 3
 
 
 def _key(row: Mapping[str, Any]) -> tuple[Any, ...]:
@@ -58,16 +74,81 @@ def missing_occurrences(
     return missing
 
 
+def classify_disappearance(
+    missing: list[Mapping[str, Any]], prior_count: int, quarantined_ids: set[Any],
+) -> str:
+    """Return "none", "mass", "targeted" or "hold" for a set of vanished rows."""
+    if not missing:
+        return "none"
+    if len(missing) > MASS_MISSING_ROWS or len(missing) > MASS_MISSING_SHARE * prior_count:
+        return "mass"
+    if all(row.get("id") in quarantined_ids for row in missing):
+        return "targeted"
+    bills = {row.get("bill_id") for row in missing}
+    if len(missing) <= TARGETED_MAX_ROWS and len(bills) <= TARGETED_MAX_BILLS:
+        return "targeted"
+    return "hold"
+
+
+async def _quarantined_ids(db: AsyncSession, rows: list[Mapping[str, Any]]) -> set[Any]:
+    from .blr_validator import open_quarantined_ids
+
+    withheld = {row.get("id") for row in rows if row.get("validation_status") in ("quarantined", "suppressed")}
+    ids = [row.get("id") for row in rows if row.get("id") is not None]
+    return withheld | await open_quarantined_ids(db, ids)
+
+
+async def _record_correction(
+    db: AsyncSession, missing: list[Mapping[str, Any]], added: list[Mapping[str, Any]],
+    quarantined_ids: set[Any], session_ids: list[Any],
+) -> None:
+    from datetime import UTC, datetime
+
+    from .blr_validator import RECONCILED, resolve
+
+    fields = (*ACTION_IDENTITY_FIELDS, "id", "validation_status")
+    def examples(rows):
+        return json.loads(_json([{field: row.get(field) for field in fields}
+                                 for row in rows[:_EXAMPLE_LIMIT]]))
+    reconciled = [row["id"] for row in missing if row.get("id") in quarantined_ids]
+    logger.warning(
+        "bill_actions: BLR-09 targeted correction missing=%d added=%d bills=%d reconciled=%d; snapshot accepted",
+        len(missing), len(added), len({row.get("bill_id") for row in missing}), len(reconciled),
+    )
+    await db.execute(pg_insert(Anomaly.__table__).values(
+        jurisdiction="AR", rule=CORRECTION_RULE,
+        payload={
+            "blr_rule": "BLR-09",
+            "source": "ArkLeg FTPS /Session Information/ChamberActions.txt",
+            "session_ids": sorted(map(str, session_ids)),
+            "missing_count": len(missing), "added_count": len(added),
+            "missing_bill_ids": sorted({str(row.get("bill_id")) for row in missing}),
+            "missing_examples": examples(missing), "added_examples": examples(added),
+            "reconciled_quarantine_action_ids": sorted(map(str, reconciled)),
+        },
+    ))
+    if reconciled:
+        await resolve(db, reconciled, RECONCILED, "source removed the quarantined row", now=datetime.now(UTC))
+
+
 async def hold_destructive_snapshot(
     db: AsyncSession, source_text: str,
     incoming: list[Mapping[str, Any]], prior: list[Mapping[str, Any]],
     session_ids: list[Any],
 ) -> bool:
-    """Return True and record evidence before a snapshot could remove facts."""
+    """Return True and record evidence before a snapshot could remove facts.
+
+    A targeted correction (BLR-09) returns False after recording the diff.
+    """
     missing = missing_occurrences(prior, incoming)
     if not missing:
         return False
     added = missing_occurrences(incoming, prior)
+    quarantined_ids = await _quarantined_ids(db, missing)
+    verdict = classify_disappearance(missing, len(prior), quarantined_ids)
+    if verdict == "targeted":
+        await _record_correction(db, missing, added, quarantined_ids, session_ids)
+        return False
     source_bytes = source_text.encode("utf-8")
     source_hash = hashlib.sha256(source_bytes).hexdigest()
     prior_hash = snapshot_fingerprint(prior)
@@ -103,6 +184,7 @@ async def hold_destructive_snapshot(
         payload={
             "source": "ArkLeg FTPS /Session Information/ChamberActions.txt",
             "reason": "previously_observed_occurrences_missing",
+            "blr09_verdict": verdict,
             "status_at_observation": "held_for_review",
             "evidence_key": evidence_key,
             "session_ids": sorted(map(str, session_ids)),

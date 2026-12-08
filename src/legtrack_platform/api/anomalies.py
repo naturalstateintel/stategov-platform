@@ -63,6 +63,21 @@ def _explainer(rule: str, payload: dict[str, Any]) -> str:
             "actions were retained; new actions in that update were not published. "
             "This records a past rejection, not the current health of the feed."
         )
+    if rule == "blr_action_quarantine":
+        held = payload.get("mode") == "live"
+        return (
+            f"{'Action withheld' if held else 'Action flagged'} for source review "
+            f"({payload.get('blr_rule', 'BLR')}): {payload.get('detail', 'breaks a legislative sequence rule')}."
+            + ("" if held else " It is still published.")
+        )
+    if rule == "blr_metadata_guard":
+        kept = ", ".join(payload.get("kept_fields") or []) or "fields"
+        return f"Kept the prior {kept}: the source update emptied, cut or changed it."
+    if rule == "source_targeted_correction":
+        return (
+            f"Source corrected {payload.get('missing_count', '?')} previously published "
+            "actions. The correction was accepted and the diff recorded."
+        )
     if rule == "sponsor_surge":
         cnt = payload.get("count", "?")
         win = payload.get("window_days", "?")

@@ -63,6 +63,7 @@ _PARTS: dict[str, str] = {
             concat_ws('|', b.bill_id, a.action_date, a.sequence, a.action_description, a.arkleg_rcs),
             ',' ORDER BY s.code, b.bill_id, a.action_date, a.sequence), ''))
         {_SCOPE.replace("FROM bills b", "FROM bill_actions a JOIN bills b ON b.id = a.bill_id")}
+          AND a.validation_status IN ('clean', 'approved')
     """,
     "amendments": f"""
         SELECT count(m.*), md5(coalesce(string_agg(

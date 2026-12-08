@@ -92,6 +92,11 @@ async def test_ingest_reuses_identity_and_scopes_lookup(monkeypatch):
     monkeypatch.setattr(worker, "_wipe_bill_actions", wipe)
     monkeypatch.setattr(worker, "_refresh_bill_status", status)
     monkeypatch.setattr(worker, "_refresh_bill_disposition", disposition)
+
+    async def validated(_db, rows, _sids):  # BLR replay has its own tests
+        return [{**row, "validation_status": "clean"} for row in rows]
+
+    monkeypatch.setattr(worker.blr_validator, "validate_incoming", validated)
     await worker._ingest_bill_actions(db, source,
                                      {"_session_codes": {"2026R": sid}, (sid, "HB1"): bid})
     lookup_sql = db.execute.await_args_list[0].args[0].compile(dialect=postgresql.dialect())

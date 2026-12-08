@@ -593,7 +593,7 @@ SB615_AMENDMENTS = [("S", "1", "2025-04-03"), ("S", "2", "2025-04-09")]
 # engrossed emails, "SB615: amendment_filed" as a headline, Amendment 1 set to
 # adopted on Apr 3 by the committee report, and vote emails without "failed".
 SB615_REPLAY = [
-    ("amendment_filed", "{n}: Amendment 1 filed"),
+    ("amendment_filed", "{n}: Amendment 1 filed (pending adoption)"),
     ("amendment_status_changed", "{n}: Amendment status changed"),
     ("amendment_status_changed", "{n}: Amendment status changed"),
     ("important_action", "{n}: Senate Amendment 1 adopted"),
@@ -601,7 +601,7 @@ SB615_REPLAY = [
     ("important_action", "{n}: Failed in the Senate"),
     ("vote_recorded", "{n}: Senate vote failed 12-17"),
     ("important_action", "{n}: Failed vote expunged, so the bill can be voted on again"),
-    ("amendment_filed", "{n}: Amendment 2 filed"),
+    ("amendment_filed", "{n}: Amendment 2 filed (pending adoption)"),
     ("important_action", "{n}: Rules suspended in the Senate"),
     ("amendment_status_changed", "{n}: Amendment status changed"),
     ("important_action", "{n}: Senate Amendment 2 adopted"),

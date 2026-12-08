@@ -66,6 +66,10 @@ WORKSPACE_TABLES = (
     "org_moves",
     # Each reader's evening digest setting (org_mail).
     "org_digest_prefs",
+    # Reviewer reminders (workers/review_reminders.py): the workspace's
+    # opt-out and the log of reminders claimed for it.
+    "org_review_reminder_prefs",
+    "review_reminder_sends",
 )
 
 

@@ -71,6 +71,11 @@ KINDS = (
     "report_send",
     "teammate_share",
     "watchlist_bill_added",
+    # Reviewer reminders (workers/review_reminders.py, REVIEW_REMINDERS_ENABLED):
+    # a note to an expert the day their answer is due, and the overdue summary
+    # to the workspace's admins and the request's sender.
+    "review_reminder",
+    "review_overdue_digest",
 )
 # Kinds behind the pilot gate (ORG_MAIL_NEW_KINDS_ONLY_TO) as well as every other rule.
 NEW_KINDS = ("agenda_now", "evening_digest", "member_signin_link")

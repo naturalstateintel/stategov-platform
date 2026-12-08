@@ -47,6 +47,12 @@ _H1_DATE_RE = re.compile(
     re.IGNORECASE,
 )
 
+# <title> reads e.g. "HB1156 House Vote - Arkansas State Legislature".
+_TITLE_RE = re.compile(r"^\s*(?P<bill>[A-Z]{2,4}\d+)\s+(?P<chamber>House|Senate)\s+Vote\b", re.IGNORECASE)
+
+# BLR-03: seats per chamber. A tally above this is not a real roll call.
+CHAMBER_SEATS = {"House": 100, "Senate": 35}
+
 # Position labels in our schema. Map ArkLeg's section text → schema code.
 _POSITION_FROM_SECTION = {
     "yeas": "Y",
@@ -66,6 +72,9 @@ class VoteMember:
 @dataclass
 class ParsedVote:
     chamber: str | None = None  # "House" / "Senate"
+    # Bill named in the page <title>, e.g. "HB1156". BLR-03 cross-checks it
+    # (and the chamber) against the action that pointed us here.
+    bill_id: str | None = None
     vote_date: datetime | None = None
     # ArkLeg's vote page doesn't surface a separate motion string — the
     # bold header is just the bill title we already know. Reserved for
@@ -135,6 +144,8 @@ class _VoteHTMLParser(HTMLParser):
         # Anchor text (the member's display name) can also be used; we
         # prefer the query-param form because it's the join key.
         self._pending_member: str | None = None
+        self._in_title = False
+        self._title_buffer: list[str] = []
 
     # ----- tag handlers ----------------------------------------------------
 
@@ -145,6 +156,9 @@ class _VoteHTMLParser(HTMLParser):
         elif tag == "h1":
             self._h1_depth += 1
             self._h1_buffer = []
+        elif tag == "title":
+            self._in_title = True
+            self._title_buffer = []
         elif tag == "a":
             href = next((v for k, v in attrs if k == "href" and v), None)
             if href and "/Legislators/Detail" in href and "member=" in href:
@@ -164,6 +178,11 @@ class _VoteHTMLParser(HTMLParser):
             text = " ".join("".join(self._h1_buffer).split()).strip()
             self._h1_buffer = []
             self._handle_h1_text(text)
+        elif tag == "title" and self._in_title:
+            self._in_title = False
+            m = _TITLE_RE.match(" ".join("".join(self._title_buffer).split()))
+            if m:
+                self.result.bill_id = m.group("bill").upper()
         elif tag == "a":
             if self._pending_member and self._current_section:
                 code = _POSITION_FROM_SECTION.get(self._current_section.lower())
@@ -178,6 +197,8 @@ class _VoteHTMLParser(HTMLParser):
             self._b_buffer.append(data)
         if self._h1_depth > 0:
             self._h1_buffer.append(data)
+        if self._in_title:
+            self._title_buffer.append(data)
 
     # ----- text dispatchers ------------------------------------------------
 
@@ -215,6 +236,24 @@ class _VoteHTMLParser(HTMLParser):
             self.result.vote_date = dt.replace(tzinfo=_AR_TZ)
         except ValueError:
             logger.warning("vote_date parse failed: %r", m.group("rest"))
+
+
+def vote_page_mismatch(parsed: ParsedVote, *, bill_id: str, chamber: str) -> str | None:
+    """BLR-03: why this page does not belong to the action, or None.
+
+    The page header must name the same chamber and bill as the action row, and
+    the tally cannot exceed the chamber's seats (Senate 35, House 100).
+    """
+    long_chamber = {"H": "House", "S": "Senate"}.get(chamber, chamber)
+    if parsed.chamber is not None and parsed.chamber != long_chamber:
+        return f"page chamber {parsed.chamber} differs from action chamber {long_chamber}"
+    if parsed.bill_id is not None and parsed.bill_id != bill_id.upper():
+        return f"page bill {parsed.bill_id} differs from action bill {bill_id}"
+    total = parsed.yeas + parsed.nays + parsed.present + parsed.non_voting + parsed.excused
+    seats = CHAMBER_SEATS.get(long_chamber)
+    if seats is not None and total > seats:
+        return f"tally {total} exceeds the {seats}-seat {long_chamber}"
+    return None
 
 
 def parse_vote_html(html: str, *, source_url: str | None = None) -> ParsedVote:

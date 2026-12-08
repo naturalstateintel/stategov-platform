@@ -131,6 +131,8 @@ async def _discover_pending(
         WHERE ba.arkleg_rcs IS NOT NULL
           AND ba.arkleg_rcs <> ''
           AND (ba.chamber IN ('H', 'S') OR ba.chamber IS NULL)
+          -- A BLR-withheld row may carry another bill's RCS.
+          AND ba.validation_status IN ('clean', 'approved')
           AND lower(coalesce(ba.action_description, '')) NOT LIKE '%sounding of the ballot%'
           AND NOT EXISTS (
               SELECT 1 FROM roll_call_votes rcv
@@ -309,6 +311,14 @@ async def _fetch_pending_vote(item: dict[str, Any], *, client: httpx.AsyncClient
         )
         if (parsed is not None and parsed.chamber == {"H": "House", "S": "Senate"}[chamber]
                 and parsed.vote_date == item["action_date"]):
+            # BLR-03: header bill and chamber must match the action, and the
+            # tally must fit the chamber.
+            mismatch = arkleg_votes.vote_page_mismatch(
+                parsed, bill_id=item["bill_number"], chamber=chamber,
+            )
+            if mismatch:
+                logger.warning("rcs %s/%s: BLR-03 %s; not recorded", chamber, item["rcs"], mismatch)
+                continue
             matches.append((dict(item, chamber=chamber), parsed))
     if len(matches) == 1:
         return matches[0]

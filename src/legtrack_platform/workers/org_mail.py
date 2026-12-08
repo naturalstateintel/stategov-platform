@@ -13,6 +13,16 @@ sends the self-serve onboarding emails that are due
 (onboarding/self_serve.py). That outbox has its own switch,
 SELF_SERVE_ONBOARDING_EMAILS_ENABLED, and its own row claims, so it runs
 outside the org mail lock and a failure in either never stops the other.
+
+Each pass also sends the twice-daily feedback digest when a slot is due
+(workers/feedback_digest.py, FEEDBACK_DIGEST_ENABLED). It has its own lock and
+its own slot claims, and a failure there never stops the other two.
+
+Each pass also sends the reviewer reminders that are due
+(workers/review_reminders.py, REVIEW_REMINDERS_ENABLED): a note to each expert
+whose feedback request is due within a day, and the overdue summary to admins.
+It has its own lock and its own claims, and a failure there never stops the
+others.
 """
 
 from __future__ import annotations
@@ -28,6 +38,7 @@ from ..db import sessionmaker
 from ..onboarding.self_serve import dispatch_self_serve_onboarding_outbox
 from ..org_mail import jobs
 from ..org_mail.send import mode
+from . import feedback_digest, review_reminders
 
 logger = logging.getLogger("org_mail")
 LOCK_ID = 0x0A6E_3A11
@@ -64,6 +75,36 @@ async def self_serve_onboarding_pass() -> dict[str, int]:
         return {}
 
 
+async def feedback_digest_pass() -> dict:
+    """Send the feedback digest when a slot is due. Never raises."""
+    try:
+        settings = get_settings()
+        if not settings.feedback_digest_enabled:
+            return {}
+        out = await feedback_digest.run_pass(settings)
+        if out:
+            logger.info("feedback digest pass: %s", out)
+        return out
+    except Exception:
+        logger.exception("feedback digest pass failed")
+        return {}
+
+
+async def review_reminders_pass(*, force: bool = False) -> dict:
+    """Send the reviewer reminders that are due. Never raises."""
+    try:
+        settings = get_settings()
+        if not settings.review_reminders_enabled:
+            return {}
+        out = await review_reminders.run_pass(settings, force=force)
+        if out:
+            logger.info("review reminders pass: %s", out)
+        return out
+    except Exception:
+        logger.exception("review reminders pass failed")
+        return {}
+
+
 async def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--loop", action="store_true")
@@ -71,8 +112,12 @@ async def main() -> None:
     a = ap.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
     if not a.loop:
-        await one_pass()
-        await self_serve_onboarding_pass()
+        try:
+            await one_pass()
+        finally:
+            await self_serve_onboarding_pass()
+            await feedback_digest_pass()
+            await review_reminders_pass(force=True)
         return
     settings = get_settings()
     every = max(60, settings.org_mail_interval_seconds)
@@ -87,6 +132,8 @@ async def main() -> None:
             except Exception:
                 logger.exception("org mail pass failed")
         await self_serve_onboarding_pass()
+        await feedback_digest_pass()
+        await review_reminders_pass()
         await asyncio.sleep(tick)
 
 

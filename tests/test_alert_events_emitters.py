@@ -295,6 +295,7 @@ async def test_emit_amendment_filed(db):
         import json as _json
         payload = _json.loads(payload)
     assert payload["amendment_number"] == "1"
+    assert payload["amendment_status"] == "filed"
 
 
 @pytest.mark.asyncio
@@ -1218,6 +1219,7 @@ async def test_agenda_amendment_fires_for_bill_watcher(db):
         import json as _json
         payload = _json.loads(payload)
     assert payload["amendment_number"] == "1"
+    assert payload["amendment_status"] == "filed"
     assert payload["committee_name"].startswith("House Public Health")
 
 

@@ -31,6 +31,11 @@ class Settings(BaseSettings):
     editorial_operator_states: dict[str, str] | None = None
     editorial_operator_name: str = "Local desk"
 
+    # BLR deterministic action validation (workers/blr_validator.py). Off is
+    # shadow mode: suspect actions are recorded as anomalies but still
+    # published. On withholds them from rollups, timelines and alerts.
+    blr_quarantine_enabled: bool = False
+
     arkleg_ftp_host: str = "secureftp.arkleg.state.ar.us"
     arkleg_ftp_port: int = 990
     arkleg_ftp_user: str = "arklegview"
@@ -390,6 +395,29 @@ class Settings(BaseSettings):
     org_mail_postal_address: str = ""
     # How often the worker loop runs, in seconds.
     org_mail_interval_seconds: int = 600
+
+    # Feedback digest (workers/feedback_digest.py): a twice-daily email, at
+    # 08:00 and 16:30 in FEEDBACK_DIGEST_TZ, listing the in-app feedback filed
+    # as GitHub issues labeled from-app since the previous slot. Sent by the
+    # org mail worker; off until FEEDBACK_DIGEST_ENABLED=1. FEEDBACK_DIGEST_TO
+    # is one address or a comma-separated list; empty sends nothing.
+    # GITHUB_FEEDBACK_TOKEN reads issues on FEEDBACK_DIGEST_REPO. An empty slot
+    # is recorded and not mailed unless FEEDBACK_DIGEST_SEND_EMPTY=1.
+    feedback_digest_enabled: bool = False
+    feedback_digest_to: str = ""
+    feedback_digest_repo: str = "tswic-highdesert/stategov-one"
+    feedback_digest_tz: str = "America/Chicago"
+    feedback_digest_send_empty: bool = False
+    github_feedback_token: str = ""
+    # Reviewer reminders (workers/review_reminders.py), sent by the org mail
+    # worker: one note to each expert who has not answered in the 24 hours
+    # before their feedback request is due, and a summary of reviewers more
+    # than a day past due to the workspace's admins and the request's sender,
+    # at most once every 48 hours. Off until REVIEW_REMINDERS_ENABLED=1. Every
+    # message goes through org_mail/send.py, so ORG_MAIL_MODE, ORG_MAIL_KILL and
+    # ORG_MAIL_ONLY_TO apply, and a workspace can turn reminders off
+    # (org_review_reminder_prefs).
+    review_reminders_enabled: bool = False
 
     # Email dispatch policy (see workers/notifier.py). Only events newer than
     # this window are ever emailed — this is the floor that stops the notifier

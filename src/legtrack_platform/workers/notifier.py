@@ -134,6 +134,16 @@ def _amendment_label(payload: dict) -> str:
     return f"Amendment {number}" if number else "An amendment"
 
 
+def _amendment_stage(payload: dict) -> str:
+    """Where an amendment stands, in plain words: 'adopted' only when the chamber
+    adopted it, else 'filed (pending adoption)' (a committee recommending it is
+    not adoption). Rejected and withdrawn say so."""
+    status = _pstr(payload.get("amendment_status")).lower()
+    if status in ("adopted", "rejected", "withdrawn"):
+        return status
+    return "filed (pending adoption)"
+
+
 def _amendment_pdf_link(row: Any) -> str:
     """The ArkLeg PDF of the amendment an event is about, or ""."""
     if getattr(row, "event_type", None) not in ("amendment_filed", "agenda_amendment"):
@@ -550,8 +560,9 @@ def _bill_event_parts(
         return f"{bill_number} {chamber} · {label}", headline, headline
     if event_type == "amendment_filed":
         amd_label = f"{_triage_tag(triage)}{_amendment_label(payload)}"
-        headline = f"{bill_number}: {amd_label} filed"
-        return f"{bill_number} {chamber} · {amd_label} filed", headline, headline
+        stage = _amendment_stage(payload)
+        headline = f"{bill_number}: {amd_label} {stage}"
+        return f"{bill_number} {chamber} · {amd_label} {stage}", headline, headline
     if event_type == "topic_match":
         terms_str = _terms_str(_matched_terms(payload))
         headline = f"{bill_number}: new filing matching {terms_str}"
@@ -563,10 +574,11 @@ def _bill_event_parts(
     if event_type == "agenda_amendment":
         when = _meeting_when(payload, "an upcoming hearing")
         amd_label = f"{_triage_tag(triage)}{_amendment_label(payload)}"
+        stage = _amendment_stage(payload)
         return (
             f"{bill_number} {chamber} · {amd_label} before hearing {when}",
-            f"{bill_number}: {amd_label} filed ahead of hearing {when}",
-            f"{bill_number}: {amd_label} filed ahead of the hearing",
+            f"{bill_number}: {amd_label} {stage} ahead of hearing {when}",
+            f"{bill_number}: {amd_label} {stage} ahead of the hearing",
         )
     if event_type == "agenda_changed":
         verb = {"added": "Added to agenda", "removed": "Removed from agenda"}.get(
@@ -836,6 +848,27 @@ _NOT_SUPPRESSED_SQL = (
     "NOT EXISTS ("
     "  SELECT 1 FROM email_suppressions es "
     "  WHERE lower(es.email) = lower({col})"
+    ")"
+)
+
+# Hot Bills (P1 B-12, Track 1): an amendment on a bill the account pinned as a
+# Hot Bill is mailed right away even when the account takes amendments as a
+# daily or weekly digest. Pinning is the account holder saying "this one now".
+# A cadence of `off` still sends nothing, `immediate` is unchanged, and every
+# other bill keeps the account's cadence. The notification router applies the
+# same rule per channel (notification_router.HOT_BILL_IMMEDIATE_TYPES).
+HOT_BILL_IMMEDIATE_TYPES = ("amendment_filed", "agenda_amendment")
+
+# The account pinned the event's bill as a Hot Bill in its personal workspace
+# (user_hot_bills.tenant_key NULL; an alert on `e.user_id` is personal). The pin
+# key is compared without a `bill:` prefix or case, like
+# notification_router.hot_bill_key.
+_HOT_BILL_SQL = (
+    "EXISTS ("
+    "  SELECT 1 FROM user_hot_bills h"
+    "  WHERE h.user_id = e.user_id AND h.tenant_key IS NULL"
+    "    AND upper(regexp_replace(btrim(h.bill_ref), '^bill:', '', 'i'))"
+    "        = upper(s.code || ':' || b.bill_id)"
     ")"
 )
 
@@ -3092,6 +3125,11 @@ async def dispatch_immediate_digests(db: AsyncSession) -> tuple[int, int, int, i
              (u.email_enabled AND u.email IS NOT NULL
               AND {_USER_CADENCE} = 'immediate'
               AND {_NOT_SUPPRESSED_SQL.format(col="u.email")})
+             OR (u.email_enabled AND u.email IS NOT NULL
+                 AND e.event_type = ANY(:hot_types)
+                 AND {_USER_CADENCE} IN ('daily', 'weekly')
+                 AND {_NOT_SUPPRESSED_SQL.format(col="u.email")}
+                 AND {_HOT_BILL_SQL})
              OR (tws.notify_cadence = 'immediate')
              OR (sub.confirmed_at IS NOT NULL AND {_SUBSCRIBER_CADENCE} = 'immediate'
                  AND {_NOT_SUPPRESSED_SQL.format(col="sub.email")})
@@ -3104,6 +3142,7 @@ async def dispatch_immediate_digests(db: AsyncSession) -> tuple[int, int, int, i
                 "floor_hours": settings.alert_dispatch_floor_hours,
                 "types": list(SUBSCRIBABLE_EVENT_TYPES),
                 "live_types": list(LIVE_ONLY_EVENT_TYPES),
+                "hot_types": list(HOT_BILL_IMMEDIATE_TYPES),
             },
         )
     ).all()

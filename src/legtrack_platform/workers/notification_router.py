@@ -110,6 +110,7 @@ from ..entitlements import workspace_feature, workspace_parties
 from .list_alerts import ListAlertGate
 from .notifier import (
     _RESEND_MIN_INTERVAL_S,
+    HOT_BILL_IMMEDIATE_TYPES,
     LIVE_ONLY_EVENT_TYPES,
     SUBSCRIBABLE_EVENT_TYPES,
     _bill_app_url,
@@ -256,6 +257,12 @@ class _PolicyCache:
             self._hot_only[user_id] = True if value is None else bool(value)
         if not self._hot_only[user_id]:
             return True
+        return await self.is_hot(db, user_id, tenant_key, bill_key)
+
+    async def is_hot(
+        self, db: AsyncSession, user_id: uuid.UUID, tenant_key: str | None, bill_key: str | None
+    ) -> bool:
+        """The account pinned this bill as a Hot Bill in this workspace."""
         key = (user_id, tenant_key)
         if key not in self._hot:
             refs = (
@@ -543,6 +550,22 @@ async def route_pending_events(db: AsyncSession, now: datetime | None = None) ->
                 cell = recipient.policy.cell(category, channel)
                 if cell.cadence == OFF:
                     continue
+                cadence = cell.cadence
+                # Hot Bills: an amendment on a pinned bill goes out right away
+                # even when this channel takes amendments as a digest. A cell an
+                # organization or an admin locked keeps its cadence, and off
+                # stays off (above).
+                if (
+                    cadence == DIGEST
+                    and not cell.locked
+                    and event.event_type in HOT_BILL_IMMEDIATE_TYPES
+                    and event.bill_id is not None
+                    and recipient.user_id is not None
+                    and await cache.is_hot(
+                        db, recipient.user_id, recipient.workspace, event.bill_key
+                    )
+                ):
+                    cadence = IMMEDIATE
                 # The Hot Bills gate: a bill alert is texted only for a pinned
                 # bill unless the account texts every bill. Like cadence off,
                 # a gated text writes no row.
@@ -577,7 +600,7 @@ async def route_pending_events(db: AsyncSession, now: datetime | None = None) ->
                     written += ok
                     continue
                 when, tag = scheduled_for(
-                    cell.cadence, channel, recipient.policy.digest_schedule, now
+                    cadence, channel, recipient.policy.digest_schedule, now
                 )
                 if tag == "burst":
                     found = await _open_burst(db, recipient.key, channel, now)
@@ -592,7 +615,7 @@ async def route_pending_events(db: AsyncSession, now: datetime | None = None) ->
                     event=event,
                     recipient=recipient,
                     channel=channel,
-                    cadence=cell.cadence,
+                    cadence=cadence,
                     status="pending",
                     when=when,
                     batch_key=batch,
@@ -1520,6 +1543,7 @@ async def run_notification_router(
 
 __all__ = [
     "EXTERNAL_EVENT_TYPES",
+    "HOT_BILL_IMMEDIATE_TYPES",
     "ROUTED_CHANNELS",
     "SIGNAL_RANK",
     "AlertLine",

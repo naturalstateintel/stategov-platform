@@ -47,6 +47,7 @@ from ..db import get_session
 from ..models import Bill, Session
 from ..semsearch.client import EmbedUnavailableError, embed_query, http_client
 from ..semsearch.spec import agenda_content, to_vector_literal
+from ..visibility import bill_visible
 from ._jurisdiction import resolve_jurisdiction
 from .embeddings_sync import _AGENDA_SOURCES
 from .semantic_search import widen_vector_scan
@@ -158,6 +159,7 @@ def _excerpt_sql(col: str) -> str:
 # ── Bills ──────────────────────────────────────────────────────────────────
 
 _BILL_FILTERS = """
+      AND NOT bill_is_hidden(b.id)
       AND (CAST(:jurisdiction AS text) IS NULL OR s.jurisdiction = :jurisdiction)
       AND (CAST(:session_code AS text) IS NULL OR s.code = :session_code)
       AND (CAST(:d_from AS date) IS NULL
@@ -199,6 +201,7 @@ async def _exact_bills(db, measures: list[str], base: dict) -> list[dict]:
                 SELECT {_BILL_COLS}
                 FROM bills b JOIN sessions s ON s.id = b.session_id
                 WHERE b.bill_id = ANY(CAST(:measures AS text[]))
+                  AND NOT bill_is_hidden(b.id)
                   AND (CAST(:jurisdiction AS text) IS NULL OR s.jurisdiction = :jurisdiction)
                   AND (CAST(:session_code AS text) IS NULL OR s.code = :session_code)
                 ORDER BY array_position(CAST(:measures AS text[]), b.bill_id::text),
@@ -222,7 +225,8 @@ async def _code_bills(db, location: CodeLocation, base: dict, limit: int) -> lis
         select(Bill.id, Bill.bill_id, Bill.title, Bill.introduced_date, Bill.last_action_date,
                Session.code.label("session_code"), Session.jurisdiction)
         .join(Session, Session.id == Bill.session_id)
-        .where(Bill.id.in_(matching_bill_ids(location)), Session.jurisdiction == "AR")
+        .where(Bill.id.in_(matching_bill_ids(location)), Session.jurisdiction == "AR",
+               bill_visible(Bill.id))
         .order_by(Bill.last_action_date.desc().nullslast(), Bill.bill_id, Bill.id)
         .limit(limit)
     )
