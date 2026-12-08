@@ -32,6 +32,7 @@ queries near zero.
 
 from __future__ import annotations
 
+import argparse
 import asyncio
 import base64
 import logging
@@ -656,7 +657,10 @@ async def _poll_body(key: str, jurisdiction: str) -> None:
     logger.info("legiscan ingester: poll_once complete (queries=%d)", queries_used)
 
 
-async def main() -> None:
+async def main(argv: list[str] | None = None) -> None:
+    ap = argparse.ArgumentParser(description="LegiScan bill versions ingester")
+    ap.add_argument("--once", action="store_true", help="run one poll pass and exit (for Railway cron)")
+    args = ap.parse_args([] if argv is None else argv)
     # LegiScan carries the API key as a `?key=` query param, so it rides inside
     # every request URL — and httpx embeds that URL in HTTPStatusError messages.
     # Redact secrets at the log boundary (covers exception tracebacks, which the
@@ -682,6 +686,12 @@ async def main() -> None:
     # version_followups process runs them too. Text normally runs as the
     # poll's post-pass; without a LegiScan key there is no poll, so it gets its
     # own loop here instead.
+    if args.once:
+        try:
+            await poll_once()
+        except asyncio.CancelledError:
+            logger.info("legiscan ingester: SIGTERM — shut down cleanly")
+        return
     followups = (
         version_followups.start(text=not settings.legiscan_api_key)
         if settings.version_followups_enabled
@@ -702,4 +712,6 @@ async def main() -> None:
 
 
 if __name__ == "__main__":
-    asyncio.run(main())
+    import sys
+
+    asyncio.run(main(sys.argv[1:]))

@@ -2815,6 +2815,7 @@ async def main() -> None:
     ap.add_argument("--no-summaries", action="store_true")
     ap.add_argument("--summary-limit", type=int)
     ap.add_argument("--loop", action="store_true")
+    ap.add_argument("--cron", action="store_true", help="single scheduled run that records next_due_at for /api/docket/health")
     ap.add_argument(
         "--reparse-outcomes",
         action="store_true",
@@ -2888,7 +2889,7 @@ async def main() -> None:
                 finished_at=finished,
                 status="partial" if stats.get("steps_failed") else "ok",
                 stats=stats,
-                next_due_at=finished + timedelta(seconds=interval) if args.loop else None,
+                next_due_at=finished + timedelta(seconds=interval) if (args.loop or args.cron) else None,
             )
         if not args.loop:
             break
