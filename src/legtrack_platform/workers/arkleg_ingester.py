@@ -19,6 +19,7 @@ Schema reference: /Session Information/ReadMeTextFileFields.txt on FTP.
 
 from __future__ import annotations
 
+import argparse
 import asyncio
 import hashlib
 import logging
@@ -2267,11 +2268,18 @@ async def poll_once(*, full: bool = True) -> None:
     logger.info("arkleg ingester: poll_once complete (%s)", "full" if full else "fast")
 
 
-async def main() -> None:
+async def main(argv: list[str] | None = None) -> None:
+    ap = argparse.ArgumentParser(description="ArkLeg FTP ingester")
+    ap.add_argument("--once", action="store_true", help="run one poll pass and exit (for Railway cron)")
+    ap.add_argument("--fast", action="store_true", help="with --once, run fast poll instead of full poll")
+    args = ap.parse_args([] if argv is None else argv)
     logging.basicConfig(
         level=logging.INFO,
         format="%(asctime)s %(levelname)s %(name)s: %(message)s",
     )
+    if args.once:
+        await poll_once(full=not args.fast)
+        return
     logger.info(
         "arkleg ingester starting; full poll every %ss, listing every %ss by day and %ss at night",
         POLL_INTERVAL_SECONDS, LISTING_DAY_SECONDS, LISTING_NIGHT_SECONDS,
@@ -2311,4 +2319,6 @@ async def step(*, last_full_at: float) -> str:
 
 
 if __name__ == "__main__":
-    asyncio.run(main())
+    import sys
+
+    asyncio.run(main(sys.argv[1:]))

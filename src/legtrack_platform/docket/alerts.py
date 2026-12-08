@@ -657,6 +657,7 @@ async def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--loop", action="store_true")
+    ap.add_argument("--cron", action="store_true", help="single scheduled run that records next_due_at for /api/docket/health")
     args = ap.parse_args()
     interval = float(os.environ.get("DOCKET_ALERTS_INTERVAL_MINUTES", "15")) * 60
     while True:
@@ -672,7 +673,7 @@ async def main() -> None:
                     status="failed",
                     note="The alerts run stopped on an error.",
                     next_due_at=datetime.now(UTC) + timedelta(seconds=interval)
-                    if args.loop
+                    if (args.loop or args.cron)
                     else None,
                 )
             if not args.loop:
@@ -687,7 +688,7 @@ async def main() -> None:
                     finished_at=finished,
                     status="ok",
                     stats=stats,
-                    next_due_at=finished + timedelta(seconds=interval) if args.loop else None,
+                    next_due_at=finished + timedelta(seconds=interval) if (args.loop or args.cron) else None,
                 )
         if not args.loop:
             break

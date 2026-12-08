@@ -21,8 +21,11 @@ because they carry an RCS but no per-member breakdown.
 
 from __future__ import annotations
 
+import argparse
 import asyncio
+import hashlib
 import logging
+import time
 from collections import defaultdict
 from typing import Any
 
@@ -48,6 +51,15 @@ logger = logging.getLogger(__name__)
 # skipped, so each pass fetches only new or still-empty pages.
 POLL_DAY_SECONDS = cadence.env_seconds("ARKLEG_VOTES_DAY_SECONDS", 5 * 60)
 POLL_NIGHT_SECONDS = cadence.env_seconds("ARKLEG_VOTES_NIGHT_SECONDS", 15 * 60)
+# Re-check incomplete roll calls newer than this on every pass. Older partial
+# roll calls (e.g. departed members unresolved against the active roster) wait
+# for a roster change or the periodic repair window instead of re-scraping on
+# every 5-minute cycle.
+INCOMPLETE_RETRY_DAYS = max(0, int(cadence.env_seconds("ARKLEG_VOTES_RETRY_DAYS", 14)))
+REPAIR_INTERVAL_SECONDS = cadence.env_seconds("ARKLEG_VOTES_REPAIR_INTERVAL_SECONDS", 24 * 60 * 60)
+
+_last_roster_fingerprint: str | None = None
+_last_repair_monotonic: float = -float("inf")
 
 # Page-fetch concurrency. ArkLeg is a single shared origin — keep this
 # small to be a good citizen.
@@ -63,9 +75,46 @@ _VOICE_MARKERS = ("sounding of the ballot",)
 # ---------------------------------------------------------------------------
 
 
-async def _discover_pending(db: AsyncSession) -> list[dict[str, Any]]:
+async def _roster_fingerprint(db: AsyncSession) -> str:
+    """Stable digest of AR legislator name keys so roster updates trigger repair."""
+    rows = (
+        await db.execute(
+            select(Legislator.id, Legislator.chamber, Legislator.sponsor_name, Legislator.last_name)
+            .where(Legislator.jurisdiction == "AR")
+            .order_by(Legislator.id)
+        )
+    ).all()
+    h = hashlib.sha256()
+    for lid, chamber, sn, ln in rows:
+        h.update(f"{lid}|{chamber or ''}|{sn or ''}|{ln or ''}\n".encode())
+    return h.hexdigest()[:16]
+
+
+def _should_repair_stale_incomplete(
+    fingerprint: str, *, now_monotonic: float | None = None, repair_interval: float = REPAIR_INTERVAL_SECONDS
+) -> bool:
+    """Return True once per repair_interval or whenever the AR legislator roster changes."""
+    now = time.monotonic() if now_monotonic is None else now_monotonic
+    if _last_roster_fingerprint is None:
+        return False
+    if fingerprint != _last_roster_fingerprint:
+        return True
+    return (now - _last_repair_monotonic) >= repair_interval
+
+
+async def _discover_pending(
+    db: AsyncSession,
+    *,
+    include_stale_incomplete: bool = True,
+    recent_days: int = INCOMPLETE_RETRY_DAYS,
+) -> list[dict[str, Any]]:
     """Return (bill_id, bill_number, chamber, rcs, session_code) tuples
     for actions with an RCS that we haven't yet ingested.
+
+    When ``include_stale_incomplete`` is False, already-ingested roll calls with
+    at least one ``legislator_votes`` row and ``action_date`` older than
+    ``recent_days`` are skipped so historical votes with permanently departed
+    unresolved members are not re-scraped on every 5-minute poll.
     """
     sql = text(
         """
@@ -89,15 +138,27 @@ async def _discover_pending(db: AsyncSession) -> list[dict[str, Any]]:
                 AND (rcv.chamber = ba.chamber OR
                      (ba.chamber IS NULL AND rcv.vote_date = ba.action_date))
                 AND rcv.arkleg_rcs = ba.arkleg_rcs
-                AND (SELECT count(*) FROM legislator_votes lv WHERE lv.vote_id = rcv.id)
-                    >= coalesce(rcv.yeas, 0) + coalesce(rcv.nays, 0)
-                     + coalesce(rcv.present, 0) + coalesce(rcv.non_voting, 0)
-                     + coalesce(rcv.excused, 0)
+                AND (
+                    (SELECT count(*) FROM legislator_votes lv WHERE lv.vote_id = rcv.id)
+                        >= coalesce(rcv.yeas, 0) + coalesce(rcv.nays, 0)
+                         + coalesce(rcv.present, 0) + coalesce(rcv.non_voting, 0)
+                         + coalesce(rcv.excused, 0)
+                    OR (
+                        NOT :include_stale_incomplete
+                        AND (ba.action_date IS NULL OR ba.action_date < CURRENT_DATE - make_interval(days => :recent_days))
+                        AND EXISTS (SELECT 1 FROM legislator_votes lv WHERE lv.vote_id = rcv.id)
+                    )
+                )
           )
         ORDER BY ba.action_date DESC
         """
     )
-    rows = (await db.execute(sql)).mappings().all()
+    rows = (
+        await db.execute(
+            sql,
+            {"include_stale_incomplete": include_stale_incomplete, "recent_days": recent_days},
+        )
+    ).mappings().all()
     return [dict(r) for r in rows]
 
 
@@ -255,9 +316,22 @@ async def _fetch_pending_vote(item: dict[str, Any], *, client: httpx.AsyncClient
     return item, None
 
 
-async def poll_once() -> None:
+async def poll_once(*, include_stale_incomplete: bool | None = None) -> None:
+    global _last_roster_fingerprint, _last_repair_monotonic
+    now_mono = time.monotonic()
     async with session_scope() as db:
-        pending = await _discover_pending(db)
+        fp = await _roster_fingerprint(db)
+        if include_stale_incomplete is None:
+            repair = _should_repair_stale_incomplete(fp, now_monotonic=now_mono)
+        else:
+            repair = include_stale_incomplete
+        if _last_roster_fingerprint is None:
+            _last_roster_fingerprint = fp
+            _last_repair_monotonic = now_mono
+        elif repair:
+            _last_roster_fingerprint = fp
+            _last_repair_monotonic = now_mono
+        pending = await _discover_pending(db, include_stale_incomplete=repair)
         if not pending:
             logger.info("vote ingester: nothing to fetch")
             return
@@ -334,22 +408,34 @@ async def poll_once() -> None:
     )
 
 
-async def main() -> None:
+async def main(argv: list[str] | None = None) -> None:
+    ap = argparse.ArgumentParser(description="ArkLeg roll-call vote ingester")
+    ap.add_argument("--once", action="store_true", help="run one poll pass and exit (for Railway cron)")
+    ap.add_argument("--repair-incomplete", action="store_true", help="re-check historical partial roll calls")
+    args = ap.parse_args([] if argv is None else argv)
     logging.basicConfig(
         level=logging.INFO,
         format="%(asctime)s %(levelname)s %(name)s: %(message)s",
     )
+    if args.once:
+        await poll_once(include_stale_incomplete=True if args.repair_incomplete else False)
+        return
     logger.info(
         "arkleg vote ingester starting; poll every %ss by day and %ss at night",
         POLL_DAY_SECONDS, POLL_NIGHT_SECONDS,
     )
     while True:
         try:
-            await poll_once()
+            if args.repair_incomplete:
+                await poll_once(include_stale_incomplete=True)
+            else:
+                await poll_once()
         except Exception:
             logger.exception("arkleg vote ingester poll failed")
         await asyncio.sleep(cadence.interval(POLL_DAY_SECONDS, POLL_NIGHT_SECONDS))
 
 
 if __name__ == "__main__":
-    asyncio.run(main())
+    import sys
+
+    asyncio.run(main(sys.argv[1:]))

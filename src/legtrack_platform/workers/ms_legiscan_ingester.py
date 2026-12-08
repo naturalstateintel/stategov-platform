@@ -42,6 +42,7 @@ watermark in `legiscan_bill_sync` so the two stay in lockstep.
 
 from __future__ import annotations
 
+import argparse
 import asyncio
 import io
 import logging
@@ -1041,7 +1042,10 @@ async def _ingest_dataset_zip(
     return counters
 
 
-async def main() -> None:
+async def main(argv: list[str] | None = None) -> None:
+    ap = argparse.ArgumentParser(description="Mississippi LegiScan ingester")
+    ap.add_argument("--once", action="store_true", help="run one poll pass and exit (for Railway cron)")
+    args = ap.parse_args([] if argv is None else argv)
     # LegiScan carries the API key as a `?key=` query param, so it rides inside
     # every request URL — and httpx embeds that URL in HTTPStatusError messages.
     # Redact secrets at the log boundary (covers exception tracebacks, which the
@@ -1064,6 +1068,9 @@ async def main() -> None:
     assert task is not None
     asyncio.get_running_loop().add_signal_handler(signal.SIGTERM, task.cancel)
     try:
+        if args.once:
+            await poll_once()
+            return
         while True:
             try:
                 await poll_once()
@@ -1075,4 +1082,6 @@ async def main() -> None:
 
 
 if __name__ == "__main__":
-    asyncio.run(main())
+    import sys
+
+    asyncio.run(main(sys.argv[1:]))
