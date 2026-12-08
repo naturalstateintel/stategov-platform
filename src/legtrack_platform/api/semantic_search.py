@@ -94,6 +94,9 @@ async def widen_vector_scan(db: AsyncSession) -> None:
     (pgvector 0.8+) resumes the index until enough rows pass the filter;
     strict_order keeps exact distance order. Transaction-local (SET LOCAL).
     """
+    # Keep the NVMe-backed planner on the HNSW index instead of flipping to a
+    # Parallel Seq Scan + full TOAST vector decompression at default rpc=4.0.
+    await db.execute(text("SET LOCAL random_page_cost = 1.1"))
     await db.execute(text("SET LOCAL hnsw.ef_search = 200"))
     await db.execute(text("SET LOCAL hnsw.iterative_scan = strict_order"))
 
