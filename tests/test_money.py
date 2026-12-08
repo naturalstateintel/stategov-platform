@@ -595,3 +595,47 @@ async def test_status_reports_freshness(endpoint_client, upstream):
     assert body["datasetAsOf"] == "2026-07-13"
     assert body["lastRefreshedAt"]
     assert body["legislatorsTotal"] >= 1
+
+
+@pytest.mark.asyncio
+async def test_fetch_upstream_treats_railway_fallback_and_collection_404_as_unavailable(
+    monkeypatch,
+):
+    import httpx
+
+    def fake_client(response: httpx.Response):
+        class _Client:
+            def __init__(self, *args, **kwargs):
+                pass
+
+            async def __aenter__(self):
+                return self
+
+            async def __aexit__(self, *args):
+                return False
+
+            async def get(self, url, headers=None):
+                return response
+
+        return _Client
+
+    # Railway edge fallback 404 on a single filer must NOT cache as 404.
+    fallback = httpx.Response(
+        404,
+        headers={"x-railway-fallback": "true"},
+        json={"status": "error", "code": 404, "message": "Application not found"},
+    )
+    monkeypatch.setattr(watch.httpx, "AsyncClient", fake_client(fallback))
+    with pytest.raises(watch.WatchUnavailableError, match="fallback 404"):
+        await watch.fetch_upstream("/api/filers/123?limit=500")
+
+    # Plain 404 on a collection search path is also an upstream outage (empty search is 200 []).
+    plain_404 = httpx.Response(404, json={"detail": "Not Found"})
+    monkeypatch.setattr(watch.httpx, "AsyncClient", fake_client(plain_404))
+    with pytest.raises(watch.WatchUnavailableError, match="collection endpoint"):
+        await watch.fetch_upstream("/api/filers?search=huck&limit=50")
+    with pytest.raises(watch.WatchUnavailableError, match="collection endpoint"):
+        await watch.fetch_upstream("/api/entity-groups?search=acme&limit=25")
+
+    # Genuine single-record 404 without Railway fallback stays a cacheable (404, {}).
+    assert await watch.fetch_upstream("/api/filers/999999?limit=500") == (404, {})

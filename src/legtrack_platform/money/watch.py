@@ -140,6 +140,26 @@ class Cached:
         }
 
 
+def is_collection_path(path: str) -> bool:
+    """Collection/search endpoints return `200 []` on zero matches, never 404."""
+    return path.startswith("/api/filers?") or path.startswith("/api/entity-groups?")
+
+
+def _is_railway_fallback_404(r: httpx.Response) -> bool:
+    if r.headers.get("x-railway-fallback", "").lower() == "true":
+        return True
+    try:
+        body = r.json()
+    except ValueError:
+        return False
+    return (
+        isinstance(body, dict)
+        and body.get("status") == "error"
+        and body.get("code") == 404
+        and "application not found" in str(body.get("message", "")).lower()
+    )
+
+
 async def fetch_upstream(path: str) -> tuple[int, Any]:
     url = f"{watch_base()}{path}"
     try:
@@ -151,6 +171,10 @@ async def fetch_upstream(path: str) -> tuple[int, Any]:
     except httpx.HTTPError as e:
         raise WatchUnavailableError(f"{path}: {type(e).__name__}") from e
     if r.status_code == 404:
+        if _is_railway_fallback_404(r):
+            raise WatchUnavailableError(f"{path}: upstream fallback 404 (service not found)")
+        if is_collection_path(path):
+            raise WatchUnavailableError(f"{path}: upstream 404 on collection endpoint")
         return 404, {}
     if r.status_code != 200:
         raise WatchUnavailableError(f"{path}: HTTP {r.status_code}")
@@ -187,7 +211,11 @@ async def read_through(
         await db.execute(select(MoneyWatchCache).where(MoneyWatchCache.path == path))
     ).scalar_one_or_none()
 
-    if row is not None and now - row.fetched_at < max_age:
+    if (
+        row is not None
+        and now - row.fetched_at < max_age
+        and not (row.status == 404 and is_collection_path(path))
+    ):
         if touch and now - row.requested_at > _TOUCH_EVERY:
             row.requested_at = now
             await db.commit()

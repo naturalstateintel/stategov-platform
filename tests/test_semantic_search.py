@@ -586,3 +586,17 @@ def test_chunk_text_overlap_and_caps():
 def test_to_vector_literal_shape():
     lit = spec.to_vector_literal([0.5, -1.25, 3.0])
     assert lit == "[0.5,-1.25,3]"
+
+
+@pytest.mark.asyncio
+async def test_widen_vector_scan_sets_ssd_random_page_cost():
+    seen: list[str] = []
+
+    class _FakeSession:
+        async def execute(self, stmt):
+            seen.append(str(stmt))
+
+    await semantic_search.widen_vector_scan(_FakeSession())
+    assert "SET LOCAL random_page_cost = 1.1" in seen
+    assert "SET LOCAL hnsw.ef_search = 200" in seen
+    assert "SET LOCAL hnsw.iterative_scan = strict_order" in seen
