@@ -19,8 +19,24 @@ from . import auth
 from .admin_auth import require_admin
 from .config import get_settings
 
-Target = Literal["bill", "meeting", "agenda_item"]
-Kind = Literal["status_override", "manual_event", "field_override", "editorial_note"]
+Target = Literal["bill", "meeting", "agenda_item", "bill_action"]
+Kind = Literal[
+    "status_override",
+    "manual_event",
+    "field_override",
+    "editorial_note",
+    "suppress_action",
+    "approve_quarantined",
+    "hide_bill",
+]
+# Platform moderation, not desk presentation: these act on every reader,
+# rollup and alert, so only a platform admin may create or revoke them.
+MODERATION_KINDS = frozenset({"suppress_action", "approve_quarantined", "hide_bill"})
+MODERATION_TARGETS = {
+    "suppress_action": "bill_action",
+    "approve_quarantined": "bill_action",
+    "hide_bill": "bill",
+}
 Status = Literal["active", "revoked", "reconciled", "expired"]
 PRIVATE = {"Cache-Control": "private, no-store"}
 
@@ -96,6 +112,8 @@ class EditorialView(BaseModel):
 
 
 def field_value(kind: Kind, payload: dict) -> tuple[str, Any]:
+    if kind in MODERATION_KINDS:
+        return kind, payload.get("reason")
     if kind == "manual_event":
         return "manual_event", payload
     if kind == "editorial_note":
@@ -138,7 +156,16 @@ def canonical_event_key(kind: Kind, payload: dict, on_date: date) -> str | None:
 def checked_payload(target: Target, kind: Kind, data: dict) -> dict:
     """Validate and normalize before computing the slot/key or projecting any value."""
     p = dict(data)
-    if kind == "editorial_note":
+    if target == "bill_action" and kind not in MODERATION_KINDS:
+        raise HTTPException(422, f"{kind} does not apply to a bill_action")
+    if kind in MODERATION_KINDS:
+        if target != MODERATION_TARGETS[kind]:
+            raise HTTPException(422, f"{kind} applies to a {MODERATION_TARGETS[kind]}")
+        if not p.keys() - {"reason"} and (
+            "reason" not in p or (isinstance(p["reason"], str) and p["reason"].strip())
+        ):
+            return {"reason": p["reason"].strip()} if "reason" in p else {}
+    elif kind == "editorial_note":
         if set(p) == {"note"} and isinstance(p["note"], str) and p["note"].strip():
             return p
     elif kind == "field_override":
@@ -246,6 +273,7 @@ async def load_active(db: AsyncSession, desk: Desk | None, ids: list[UUID]) -> d
         SELECT * FROM editorial_overlays WHERE operator_id = :operator
           AND (CAST(:state AS text) IS NULL OR jurisdiction = :state)
           AND target_id = ANY(CAST(:ids AS uuid[])) AND status = 'active'
+          AND overlay_kind NOT IN ('suppress_action','approve_quarantined','hide_bill')
           AND (expires_at IS NULL OR expires_at > now())
         ORDER BY updated_at, id
     """),

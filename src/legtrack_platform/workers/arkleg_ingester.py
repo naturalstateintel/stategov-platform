@@ -57,8 +57,15 @@ from ..models import (
     Session,
 )
 from ..scripts.seed_committee_aliases import seed_feed_aliases
-from . import arkleg_bill_pdf, arkleg_fiscal_impacts, arkleg_ftp, arkleg_html_calendar, cadence
-from .action_completeness import hold_destructive_snapshot
+from . import (
+    arkleg_bill_pdf,
+    arkleg_fiscal_impacts,
+    arkleg_ftp,
+    arkleg_html_calendar,
+    blr_validator,
+    cadence,
+)
+from .action_completeness import hold_destructive_snapshot, missing_occurrences
 from .agenda_pdf_extractor import (
     clean_agenda_text,
     extract_bills_from_text,
@@ -424,6 +431,9 @@ async def _ingest_bills(db: AsyncSession, text: str) -> dict[str, Any]:
                 **{k: v for k, v in r.items() if k != "_session_code"},
             }
         )
+    # BLR-08: an emptied or gutted title or a changed chamber/bill type is a
+    # feed defect. Keep the prior clean value and record the anomaly.
+    bill_rows = await blr_validator.guard_bill_metadata(db, bill_rows)
     await _upsert(
         db,
         Bill.__table__,
@@ -655,6 +665,9 @@ async def _ingest_bill_actions(
     # or rollup. Corrections require review, not an inference from absence.
     if await hold_destructive_snapshot(db, text, rows, existing, session_ids):
         return
+    # A targeted correction the guard let through removed these rows. They do
+    # not count as the newest accepted history in the regression check below.
+    corrected = {id(row) for row in missing_occurrences(existing, rows)}
     # A cumulative snapshot whose newest action goes backwards can be a
     # stale retry or truncation. Preserve accepted history until reviewed.
     # The occurrence guard above also protects older rows and records the
@@ -665,6 +678,8 @@ async def _ingest_bill_actions(
     newest_after: dict[Any, datetime] = {}
     for collection, maxima in ((existing, newest_before), (rows, newest_after)):
         for row in collection:
+            if id(row) in corrected:
+                continue
             sid = session_by_bill.get(row["bill_id"])
             stamp = row["action_date"]
             if sid is not None and stamp is not None:
@@ -676,6 +691,10 @@ async def _ingest_bill_actions(
         logger.warning("bill_actions: refused regressive cumulative snapshot; retaining history for review")
         return
     rows = _reuse_action_identity(rows, existing)
+    # Replay every bill through the BLR state machine before the rows land,
+    # before the rollups below and before emit_alert_events(). Always records
+    # findings; withholds rows only when BLR_QUARANTINE_ENABLED.
+    rows = await blr_validator.validate_incoming(db, rows, session_ids)
     # The FTP feed rolls over to a current session: absence of an entire
     # historical session is NOT deletion evidence. Reconcile only sessions
     # explicitly represented in this wholly validated, nonempty snapshot.
@@ -689,8 +708,11 @@ async def _ingest_bill_actions(
     # whose final action was removed. Clear only bills that actually lost all
     # their actions in this validated reconciliation, not untouched bills with
     # no action history or historical sessions absent from the export.
-    removed_bill_ids = {row["bill_id"] for row in existing} - {
+    # A bill whose remaining actions are all withheld (quarantined or
+    # suppressed) is cleared the same way.
+    removed_bill_ids = {row["bill_id"] for row in (*existing, *rows)} - {
         row["bill_id"] for row in rows
+        if row.get("validation_status", "clean") in blr_validator.VISIBLE_STATUSES
     }
     if removed_bill_ids:
         await db.execute(
@@ -784,6 +806,7 @@ async def _refresh_bill_status(
                 SELECT DISTINCT ON (bill_id)
                     bill_id, action_date, action_description
                 FROM bill_actions
+                WHERE validation_status IN ('clean','approved')
                 ORDER BY bill_id, action_date DESC, sequence DESC
             ) la, sessions s
             WHERE b.id = la.bill_id

@@ -20,7 +20,7 @@ Actions, by area:
                 workspace.import
     lists       list.set list.delete list.alerts.set list.settings.set
                 list.promote
-    reviews     review.send review.revoke
+    reviews     review.send review.revoke review_reminders.set
     reports     report.create report.edit report.approve report.reopen
                 report.export report_template.set report_template.delete
                 constant_contact.connect constant_contact.disconnect

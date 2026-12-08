@@ -46,6 +46,7 @@ from .api import (
     org_shares,
     org_workspace,
     public_trackers,
+    review_reminder_prefs,
     reviews,
     semantic_search,
     sessions,
@@ -191,6 +192,7 @@ def create_app() -> FastAPI:
     # Send a bill for comment. The /reviews/public/* routes need no account:
     # the token in the link is the whole credential.
     app.include_router(reviews.router, prefix="/api")
+    app.include_router(review_reminder_prefs.router, prefix="/api")
     app.include_router(security_router, prefix="/api")
     app.include_router(org_mail_api.router, prefix="/api")
     # A report snapshot opens with no account (/reports/public/*): the token is the credential.

@@ -632,6 +632,9 @@ async def test_org_purge_removes_every_workspace_table_and_only_that_org(as_memb
     # The evening digest setting is written by org_mail, not this API.
     await _digest_pref(tk_a, f"user_{run}a")
     await _digest_pref(tk_b, f"user_{run}b")
+    # Reviewer reminders: the opt-out and the worker's send log.
+    await _reminder_send(tk_a, run)
+    await _reminder_send(tk_b, run)
     for t in account_purge.WORKSPACE_TABLES:
         if t == "org_profiles":
             continue
@@ -643,6 +646,25 @@ async def test_org_purge_removes_every_workspace_table_and_only_that_org(as_memb
     assert await _count("SELECT count(*) FROM org_bill_records WHERE tenant_key = $1", tk_b) == 1
     assert await _count("SELECT count(*) FROM org_saved_reports WHERE tenant_key = $1", tk_b) == 1
     assert await _count("SELECT count(*) FROM org_digest_prefs WHERE tenant_key = $1", tk_b) == 1
+
+
+async def _reminder_send(tk: str, run: str) -> None:
+    conn = await asyncpg.connect(TEST_DB_DSN)
+    try:
+        await conn.execute(
+            "INSERT INTO review_reminder_sends (id, tenant_key, recipient_email, reminder_kind, "
+            "window_key, dedupe_key, status) VALUES (gen_random_uuid(), $1, 'admin@example.org', "
+            "'overdue_admin_digest', 'b1', $2, 'dry_run')",
+            tk,
+            f"overdue_admin_digest:{tk}:admin@example.org:b1:{run}",
+        )
+        await conn.execute(
+            "INSERT INTO org_review_reminder_prefs (tenant_key, review_reminders_enabled) "
+            "VALUES ($1, false)",
+            tk,
+        )
+    finally:
+        await conn.close()
 
 
 async def _digest_pref(tk: str, uid: str) -> None:

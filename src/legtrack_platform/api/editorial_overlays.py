@@ -8,12 +8,14 @@ import json
 from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, HTTPException, Response
+from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import AliasChoices, AwareDatetime, BaseModel, ConfigDict, Field
 from sqlalchemy import text
 
+from ..admin_auth import require_admin
 from ..auth import DbSession
 from ..editorial_overlays import (
+    MODERATION_KINDS,
     Desk,
     Editor,
     Kind,
@@ -24,6 +26,7 @@ from ..editorial_overlays import (
     event_date,
     field_value,
 )
+from ..workers.blr_validator import apply_moderation
 from ..workers.editorial_events import emit_editorial_alert, lock_event_publication
 
 router = APIRouter(tags=["editorial overlays"])
@@ -168,7 +171,18 @@ _TARGETS = {
     "meeting": "SELECT jurisdiction FROM scheduled_meetings WHERE id=:id",
     "agenda_item": """SELECT s.jurisdiction FROM committee_agendas a JOIN committees c ON c.id=a.committee_id
                       JOIN sessions s ON s.id=c.session_id WHERE a.id=:id""",
+    "bill_action": """SELECT s.jurisdiction FROM bill_actions a JOIN bills b ON b.id=a.bill_id
+                      JOIN sessions s ON s.id=b.session_id WHERE a.id=:id""",
 }
+
+
+async def require_moderator(request: Request, kind: str) -> str | None:
+    """Moderation overlays act on every reader, so a desk role is not enough."""
+    if kind not in MODERATION_KINDS:
+        return None
+    return await require_admin(
+        request.headers.get("authorization"), request.headers.get("x-admin-token")
+    )
 
 
 async def validate_target(db, target_type, target_id, state, payload):
@@ -200,7 +214,8 @@ async def validate_target(db, target_type, target_id, state, payload):
 
 
 @router.post("")
-async def create(body: Create, db: DbSession, desk: Editor):
+async def create(body: Create, request: Request, db: DbSession, desk: Editor):
+    await require_moderator(request, body.overlay_kind)
     params = scope(desk, body.jurisdiction)
     payload = checked_payload(body.target_type, body.overlay_kind, body.payload)
     await validate_target(db, body.target_type, body.target_id, body.jurisdiction, payload)
@@ -275,11 +290,12 @@ async def create(body: Create, db: DbSession, desk: Editor):
         .one()
     )
     await emit_editorial_alert(db, row)
+    await apply_moderation(db, row["overlay_kind"], row["target_type"], row["target_id"])
     await db.commit()
     return dict(row)
 
 
-async def change(overlay_id, body, db, desk):
+async def change(overlay_id, body, db, desk, request=None):
     await lock_event_publication(db, desk_write=True)
     params = {**scope(desk), "id": overlay_id, "actor": desk.actor}
     row = (
@@ -296,6 +312,10 @@ async def change(overlay_id, body, db, desk):
     )
     if not row:
         raise HTTPException(404, "Overlay not found")
+    if row["overlay_kind"] in MODERATION_KINDS:
+        if request is None:
+            raise HTTPException(403, "Platform admin required")
+        await require_moderator(request, row["overlay_kind"])
     if row["effective_status"] == "revoked" and body.status == "revoked":
         return record(row)
     if row["effective_status"] != "active":
@@ -352,15 +372,16 @@ async def change(overlay_id, body, db, desk):
     )
     if changed["canonical_event_key"] != row["canonical_event_key"]:
         await emit_editorial_alert(db, changed)
+    await apply_moderation(db, changed["overlay_kind"], changed["target_type"], changed["target_id"])
     await db.commit()
     return dict(changed)
 
 
 @router.patch("/{overlay_id}")
-async def patch(overlay_id: UUID, body: Patch, db: DbSession, desk: Editor):
-    return await change(overlay_id, body, db, desk)
+async def patch(overlay_id: UUID, body: Patch, request: Request, db: DbSession, desk: Editor):
+    return await change(overlay_id, body, db, desk, request)
 
 
 @router.delete("/{overlay_id}")
-async def revoke(overlay_id: UUID, db: DbSession, desk: Editor):
-    return await change(overlay_id, Patch(status="revoked"), db, desk)
+async def revoke(overlay_id: UUID, request: Request, db: DbSession, desk: Editor):
+    return await change(overlay_id, Patch(status="revoked"), db, desk, request)

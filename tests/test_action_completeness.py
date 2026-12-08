@@ -43,15 +43,28 @@ async def action_db(monkeypatch):
         async with engine.begin() as conn:
             await conn.exec_driver_sql(f'CREATE SCHEMA "{schema}"')
             for ddl in [
-                "CREATE TABLE sessions(id uuid PRIMARY KEY,jurisdiction text NOT NULL)",
+                "CREATE TABLE sessions(id uuid PRIMARY KEY,jurisdiction text NOT NULL,code text)",
                 "CREATE TABLE bills(id uuid PRIMARY KEY,session_id uuid REFERENCES sessions,"
-                "status text,disposition text,last_action_date timestamptz)",
+                "status text,disposition text,last_action_date timestamptz,bill_id text,"
+                "chamber varchar(8),bill_type varchar(8),introduced_date date)",
                 "CREATE TABLE bill_actions(id uuid PRIMARY KEY,bill_id uuid REFERENCES bills,"
                 "action_date timestamptz NOT NULL,chamber varchar(8),action_code varchar(32),"
                 "action_description text,sequence integer NOT NULL,arkleg_rcs varchar(32),"
+                "validation_status varchar(16) NOT NULL DEFAULT 'clean',"
                 "created_at timestamptz NOT NULL DEFAULT now(),UNIQUE(bill_id,action_date,sequence))",
-                "CREATE TABLE anomalies(id uuid PRIMARY KEY,jurisdiction text,rule varchar(64),"
-                "surfaced_at timestamptz DEFAULT now(),payload jsonb)",
+                "CREATE TABLE anomalies(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),jurisdiction text,"
+                "rule varchar(64),surfaced_at timestamptz DEFAULT now(),payload jsonb)",
+                # BLR validation reads these (workers/blr_validator.py).
+                "CREATE TABLE amendments(bill_id uuid,chamber varchar(8),amendment_number varchar(32))",
+                "CREATE TABLE roll_call_votes(bill_id uuid,chamber varchar(8),arkleg_rcs varchar(32),"
+                "yeas int,nays int,present int,non_voting int,excused int)",
+                "CREATE TABLE editorial_overlays(target_id uuid,target_type text,overlay_kind text,"
+                "status text,expires_at timestamptz)",
+                "CREATE TABLE bill_action_quarantine(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),"
+                "action_id uuid NOT NULL,bill_id uuid NOT NULL,rule varchar(8) NOT NULL,detail text,"
+                "status varchar(16) NOT NULL,polls_seen int NOT NULL DEFAULT 1,suspect_row jsonb NOT NULL,"
+                "prior_state jsonb,candidate_bills jsonb,anomaly_id uuid,first_seen_at timestamptz,"
+                "last_seen_at timestamptz,resolved_at timestamptz,resolution text)",
             ]:
                 await conn.exec_driver_sql(ddl)
         async with AsyncSession(engine) as db:
@@ -69,7 +82,8 @@ async def seed(db, code="2025R", names=("HB1",)):
     index = {"_session_codes": {code: sid}}
     for name in names:
         bid = uuid4()
-        await db.execute(text("INSERT INTO bills(id,session_id) VALUES(:id,:sid)"), {"id": bid, "sid": sid})
+        await db.execute(text("INSERT INTO bills(id,session_id,bill_id,chamber) VALUES(:id,:sid,:name,:ch)"),
+                         {"id": bid, "sid": sid, "name": name, "ch": name[:1]})
         index[(sid, name)] = bid
     return index
 
@@ -188,7 +202,8 @@ async def test_rejection_examples_bounded_without_weakening_counts(action_db):
     assert len(await state(db)) == 31
 
 
-async def test_recorded_23316_archive_rejects_complete_row_omission(action_db):
+async def test_recorded_23316_archive_accepts_one_row_targeted_correction(action_db):
+    """BLR-09: one vanished row out of 23316 is a clerk correction, not truncation."""
     root = os.environ.get("ACTION_ARCHIVE_DIR")
     if not root:
         pytest.skip("ACTION_ARCHIVE_DIR not set; reuses recorded source files only")
@@ -203,6 +218,8 @@ async def test_recorded_23316_archive_rejects_complete_row_omission(action_db):
     await worker._ingest_bill_actions(db, "\n".join("|".join(r) for r in rows[1:]), index)
     after = await state(db)
     events = await receipts(db)
+    corrections = [e for e in events if e.get("blr_rule") == "BLR-09"]
+    rejections = [e for e in events if "evidence_key" in e and "prior_fingerprint" in e]
     evidence_path = os.environ.get("ACTION_COMPLETENESS_RESULT_PATH")
     if evidence_path:
         Path(evidence_path).write_text(json.dumps({
@@ -210,16 +227,18 @@ async def test_recorded_23316_archive_rejects_complete_row_omission(action_db):
             "scenario": "Recorded 2025R archive after accepting all rows, then rows[1:] retaining newest timestamp",
             "accepted_before": len(before), "incoming_count": len(rows) - 1,
             "retained_after": len(after), "lost": len(before) - len(after),
-            "prior_identifiers_preserved": {r.id for r in before} == {r.id for r in after},
-            "rejection_records": len(events),
-            "missing_count": events[0]["missing_count"] if events else None,
+            "surviving_identifiers_preserved": {r.id for r in after} < {r.id for r in before},
+            "rejection_records": len(rejections),
+            "targeted_correction_records": len(corrections),
+            "missing_count": corrections[0]["missing_count"] if corrections else None,
             "source_sha256": hashlib.sha256((path / "ChamberActions.txt").read_bytes()).hexdigest(),
             "network_requests": 0, "production_writes": 0,
             "limit": "Observed-row deletion guard only. Never-observed omissions remain unknown.",
         }, indent=2) + "\n")
-    assert len(before) == 23316 and after == before
-    event = events[0]
-    assert event["incoming_count"] == 23315 and event["missing_count"] == 1
+    assert len(before) == 23316 and len(after) == 23315
+    assert {r.id for r in after} < {r.id for r in before}
+    assert rejections == [] and len(corrections) == 1
+    assert corrections[0]["missing_count"] == 1 and corrections[0]["added_count"] == 0
 
 
 def test_snapshot_fingerprint_ignores_order_not_multiplicity():

@@ -177,13 +177,18 @@ async def amendment_alerts(
     want_keys = {k.split("|")[0] for k in found}
     titles = await _titles(db, want_keys & {b for wl in lists for b in wl.bills})
     owners: dict[str, sources.Owner] = {}
+    # Each owner's top priority bills (org_bill_records.priority = 'top'): their
+    # Hot Bills, whose amendments go out right away to digest readers too.
+    hot: dict[str, set[str]] = {}
 
     # (owner, email, kind) -> {"person": Person, "groups": {list_id: AmendGroup}}
     batches: dict[tuple[str, str, str], dict[str, Any]] = {}
     for wl in lists:
         if wl.owner_key not in owners:
             owners[wl.owner_key] = await sources.owner(db, wl.owner_key)
+            hot[wl.owner_key] = hot_bills(await priorities(db, wl.owner_key))
         o = owners[wl.owner_key]
+        top = hot[wl.owner_key]
         bills = set(wl.bills)
         hits: list[tuple[str, datetime]] = []
         for aid, t in found.items():
@@ -198,9 +203,13 @@ async def amendment_alerts(
             continue
         for p in sources.people_of(wl, o):
             for kind in ("now", "digest"):
-                if p.level != kind:
+                if kind == "now" and p.level == "digest":
+                    # A Hot Bill's amendment goes out right away to a digest
+                    # reader as well; their digest still carries every other bill.
+                    pick = [aid for aid, t in hits if t >= fresh_from and aid.split("|")[0] in top]
+                elif p.level != kind:
                     continue
-                if kind == "now":
+                elif kind == "now":
                     pick = [aid for aid, t in hits if t >= fresh_from]
                 else:
                     pick = [aid for aid, t in hits if digest_day and _central_day(t) == digest_day]
@@ -250,6 +259,18 @@ async def amendment_alerts(
             groups = [g for g in groups if g.items]
             if not groups:
                 continue
+        else:
+            # A Hot Bill amendment this reader already got right away is not
+            # repeated in their digest.
+            top = hot.get(owner_key, set())
+            hot_ids = [it.id for g in groups for it in g.items if it.bill_key in top]
+            if hot_ids:
+                had = await already_had(db, email, "amend_now", hot_ids, own_key=owner_key)
+                for g in groups:
+                    g.items = [it for it in g.items if it.id not in had]
+                groups = [g for g in groups if g.items]
+                if not groups:
+                    continue
         ids = sorted({it.id for g in groups for it in g.items})
         first_list = groups[0].list_id
         if p.me:
@@ -338,6 +359,11 @@ async def priorities(db: AsyncSession, owner_key: str) -> dict[str, str]:
         ref = str(ref)
         out[ref[5:] if ref.startswith("bill:") else ref] = p
     return out
+
+
+def hot_bills(pri: dict[str, str]) -> set[str]:
+    """The bill keys given top priority: the owner's Hot Bills."""
+    return {k for k, p in pri.items() if p == "top"}
 
 
 def priority_rank(p: str | None) -> int:

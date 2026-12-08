@@ -235,6 +235,11 @@ class BillAction(Base):
     # discover work. Voice votes ("Sounding of the Ballot") may still
     # carry an RCS — the vote ingester filters those by description.
     arkleg_rcs: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    # clean | quarantined | suppressed | approved (workers/blr_validator.py).
+    # Only clean and approved rows feed rollups, timelines and alerts.
+    validation_status: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="clean", server_default="clean"
+    )
     created_at: Mapped[datetime] = _created_at()
 
     bill: Mapped[Bill] = relationship(back_populates="actions")

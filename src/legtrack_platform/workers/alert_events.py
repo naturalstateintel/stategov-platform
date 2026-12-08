@@ -464,6 +464,8 @@ async def emit_action_added_events(db: AsyncSession) -> int:
                 -- not replay its action history (per-user rows unchanged).
                 WHERE (tb.user_id IS NOT NULL
                        OR ba.action_date >= tb.watcher_since::date)
+                  -- BLR quarantined or suppressed rows never alert.
+                  AND ba.validation_status IN ('clean','approved')
                   AND NOT EXISTS (
                     SELECT 1 FROM bill_action_import_baselines baseline
                     WHERE baseline.action_id = ba.id
@@ -566,6 +568,7 @@ async def emit_important_action_events(
                 JOIN sessions s ON s.id = b.session_id
                 JOIN bill_watchers tb ON tb.bill_id = ba.bill_id
                 WHERE s.jurisdiction = 'AR'
+                  AND ba.validation_status IN ('clean','approved')
                   AND ba.action_date >= :since
                   AND ba.action_date <= :now
                   AND NOT editorial_reported(tb.user_id,tb.subscription_item_id,ba.bill_id,'bill_action:' || ba.id)
@@ -640,8 +643,9 @@ async def emit_amendment_filed_events(db: AsyncSession) -> int:
     two events. Re-running never duplicates.
 
     Column note: amendments has no sponsor_name column. The payload carries
-    amendment_number, chamber, filed_date, and the bill's session code so the
-    email can link the amendment PDF.
+    amendment_number, chamber, amendment_status (filed, adopted, ...),
+    filed_date, and the bill's session code so the email can link the
+    amendment PDF and say whether it is adopted yet.
     """
     result = await db.execute(
         text("""
@@ -654,6 +658,7 @@ async def emit_amendment_filed_events(db: AsyncSession) -> int:
                     a.id          AS amendment_uuid,
                     a.amendment_number,
                     a.chamber,
+                    a.status AS amendment_status,
                     a.filed_date
                 FROM amendments a
                 JOIN bill_watchers tb ON tb.bill_id = a.bill_id
@@ -687,6 +692,7 @@ async def emit_amendment_filed_events(db: AsyncSession) -> int:
                     'amendment_number', amendment_number,
                     'chamber',          chamber,
                     'canonical_event_key', 'amendment_filed:' || chamber || amendment_number,
+                    'amendment_status', amendment_status,
                     'filed_date',       filed_date
                 ),
                 now()
@@ -1606,6 +1612,7 @@ async def emit_vote_recorded_events(db: AsyncSession) -> int:
                     FROM bill_actions ba
                     WHERE ba.bill_id = rcv.bill_id
                       AND ba.arkleg_rcs = rcv.arkleg_rcs
+                      AND ba.validation_status IN ('clean','approved')
                     ORDER BY (ba.chamber IS NOT DISTINCT FROM rcv.chamber) DESC,
                              ba.action_date DESC
                     LIMIT 1
@@ -1618,6 +1625,12 @@ async def emit_vote_recorded_events(db: AsyncSession) -> int:
                        OR rcv.vote_date >= tb.watcher_since)
                   AND NOT EXISTS (SELECT 1 FROM bill_action_import_baselines baseline
                                   WHERE baseline.action_id = res.action_id)
+                  -- A roll call whose action row is withheld by BLR validation
+                  -- may belong to another bill; never announce it.
+                  AND NOT EXISTS (SELECT 1 FROM bill_actions withheld
+                                  WHERE withheld.bill_id = rcv.bill_id
+                                    AND withheld.arkleg_rcs = rcv.arkleg_rcs
+                                    AND withheld.validation_status IN ('quarantined','suppressed'))
                   AND (res.result IS NOT NULL OR
                        (rcv.yeas >= 0 AND rcv.nays >= 0 AND (rcv.yeas > 0 OR rcv.nays > 0)))
                   AND NOT editorial_reported(tb.user_id,tb.subscription_item_id,rcv.bill_id,

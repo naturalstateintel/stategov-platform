@@ -115,7 +115,7 @@ def test_amendment_email_carries_tag_and_summary(level, tag):
     item, subject, html, body = _render(_row(), triage)
 
     assert item["triage_level"] == level
-    assert item["headline"] == f"HB1001: {tag} Amendment 1 filed"
+    assert item["headline"] == f"HB1001: {tag} Amendment 1 filed (pending adoption)"
     assert subject.startswith(f"HB1001: {tag} Amendment 1 filed")
     # Plain text: the tagged headline, then the summary directly under it.
     lines = body.splitlines()
@@ -147,7 +147,9 @@ def test_agenda_amendment_and_adopted_action_are_tagged():
         ),
         triage,
     )
-    assert subject.startswith("HB1001: [Technical] Amendment 1 filed ahead of the hearing")
+    assert subject.startswith(
+        "HB1001: [Technical] Amendment 1 filed (pending adoption) ahead of the hearing"
+    )
     assert triage.summary_line in body
 
     adopted = _row(
@@ -234,7 +236,7 @@ def test_sms_tag_survives_clipping():
 def test_missing_triage_renders_the_normal_alert():
     item, subject, html, body = _render(_row(), None)
     assert item["triage_level"] is None
-    assert item["headline"] == "HB1001: Amendment 1 filed"
+    assert item["headline"] == "HB1001: Amendment 1 filed (pending adoption)"
     for tag in TAGS:
         assert tag not in subject and tag not in html and tag not in body
     assert "Substantive:" not in body and "Cosmetic only" not in body
