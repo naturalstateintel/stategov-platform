@@ -12,9 +12,13 @@ the response never carry them. Neither the secret key nor a sign-in token is
 ever logged.
 
 Roles. The app's roles map onto Clerk role keys (see org_roles.py for the
-reverse): admin is `org:admin`, editor is Clerk's built-in `org:member`, and
-viewer is the custom role `org:viewer`. Owner is not assigned from the app: it
-is kept for billing and contract steps.
+reverse): admin is `org:admin` and editor is Clerk's built-in `org:member`.
+Viewer is also `org:member`, marked with membership public_metadata
+`{"sg_role": "viewer"}`: Clerk's custom roles (`org:viewer`) need a paid
+add-on and production refuses them with 402, while membership and invitation
+metadata are free on every plan. An invitation sent as viewer carries the same
+metadata, and Clerk copies it onto the membership when it is accepted. Owner
+is not assigned from the app: it is kept for billing and contract steps.
 """
 
 from __future__ import annotations
@@ -27,7 +31,7 @@ from typing import Any
 import httpx
 
 from .config import get_settings
-from .org_roles import map_clerk_role
+from .org_roles import SG_ROLE_KEY, effective_role
 
 logger = logging.getLogger(__name__)
 
@@ -37,7 +41,7 @@ APP_TO_CLERK = {
     "admin": "org:admin",
     "editor": "org:member",
     "member": "org:member",
-    "viewer": "org:viewer",
+    "viewer": "org:member",
 }
 ASSIGNABLE = ("admin", "editor", "member", "viewer")
 SIGN_IN_TOKEN_TTL_S = 3600
@@ -65,8 +69,14 @@ def clerk_role_for(role: str) -> str:
     return APP_TO_CLERK[key]
 
 
-def app_role(clerk_role: str | None) -> str:
-    return map_clerk_role(clerk_role) or "viewer"
+def app_role(clerk_role: str | None, public_metadata: Any = None) -> str:
+    return effective_role(clerk_role, public_metadata) or "viewer"
+
+
+def role_metadata(role: str) -> dict[str, Any]:
+    """The public_metadata that marks an app role on a Clerk membership or
+    invitation. A null value removes the key (Clerk merges metadata)."""
+    return {SG_ROLE_KEY: "viewer" if (role or "").strip().lower() == "viewer" else None}
 
 
 def _iso_ms(v: Any) -> str | None:
@@ -124,7 +134,7 @@ def invitation_out(inv: dict) -> dict:
     return {
         "id": inv.get("id"),
         "email": inv.get("email_address"),
-        "role": app_role(inv.get("role")),
+        "role": app_role(inv.get("role"), inv.get("public_metadata")),
         "clerk_role": inv.get("role"),
         "status": inv.get("status"),
         "created_at": _iso_ms(inv.get("created_at")),
@@ -139,7 +149,7 @@ def membership_out(m: dict) -> dict:
         "user_id": u.get("user_id"),
         "name": name,
         "email": u.get("identifier"),
-        "role": app_role(m.get("role")),
+        "role": app_role(m.get("role"), m.get("public_metadata")),
     }
 
 
@@ -172,6 +182,8 @@ async def clerk_invite_org_member(
         "role": clerk_role_for(role),
         "inviter_user_id": inviter_user_id,
     }
+    if role == "viewer":
+        body["public_metadata"] = {SG_ROLE_KEY: "viewer"}
     if redirect_url:
         body["redirect_url"] = redirect_url
     inv = await _call("POST", f"/organizations/{org_id}/invitations", "create invitation", body=body)
@@ -190,15 +202,40 @@ async def clerk_revoke_org_invitation(
     return invitation_out(inv)
 
 
-async def clerk_update_org_member_role(org_id: str, user_id: str, role: str) -> dict:
+async def clerk_set_member_metadata(org_id: str, user_id: str, public_metadata: dict) -> dict:
+    """Merge public_metadata into one membership (a null value removes a key)."""
+    return await _call(
+        "PATCH",
+        f"/organizations/{org_id}/memberships/{user_id}/metadata",
+        "update membership metadata",
+        body={"public_metadata": public_metadata},
+    )
+
+
+async def clerk_update_org_member_role(
+    org_id: str, user_id: str, role: str, *, was_viewer: bool = False
+) -> dict:
+    """Set one member's role. To viewer, the metadata is set before the role
+    drops to `org:member`, so the member never reads as editor in between. Away
+    from viewer (`was_viewer`), the role is set first and the marker cleared
+    after it, so a failure in between leaves them a viewer, never an editor by
+    accident."""
+    key = clerk_role_for(role)
+    viewer = role == "viewer"
+    if viewer:
+        await clerk_set_member_metadata(org_id, user_id, role_metadata(role))
     m = await _call(
         "PATCH",
         f"/organizations/{org_id}/memberships/{user_id}",
         "update membership",
-        body={"role": clerk_role_for(role)},
+        body={"role": key},
     )
+    if was_viewer and not viewer:
+        m = await clerk_set_member_metadata(org_id, user_id, role_metadata(role)) or m
     out = membership_out(m)
     out["user_id"] = out["user_id"] or user_id
+    if out["role"] == "editor" and viewer:
+        out["role"] = "viewer"
     return out
 
 

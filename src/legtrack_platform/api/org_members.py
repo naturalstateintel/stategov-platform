@@ -26,6 +26,12 @@ Guards:
   The token is returned once and never logged, stored or written to the audit
   log. Emailing it goes through org_mail's send path with every gate on it.
 
+Viewer. Clerk's custom roles need a paid add-on (production answers 402), so
+a viewer is invited and stored in Clerk as the built-in `org:member` with
+public_metadata `{"sg_role": "viewer"}`, and every role change made here is
+also kept in org_member_roles. The roster reads a member as viewer when either
+says so (org_roles.effective_role).
+
 Every change writes one audit event in the same transaction as the local
 cleanup, after Clerk accepted it. Clerk's webhook later logs the same change
 with actor `clerk`.
@@ -73,8 +79,11 @@ from ..org_roles import (
     clerk_org_members,
     clerk_org_name,
     forget_member,
+    overlay_app_roles,
+    read_app_role,
     workspace_for,
 )
+from ..watch_list_scope import allows, visible_lists
 
 logger = logging.getLogger(__name__)
 
@@ -127,6 +136,14 @@ def _clerk_http(e: Exception) -> HTTPException:
         return _err(503, "clerk_not_configured", "Member management is not configured.")
     if e.status == 404:
         return _err(404, "not_found", "Clerk has no such record in this organization.")
+    if e.status == 402:
+        return HTTPException(
+            status_code=422,
+            detail={"code": "role_unavailable",
+                    "message": "That role needs a Clerk feature this organization does not have.",
+                    "clerk_codes": e.codes},
+            headers=NO_STORE,
+        )
     if e.status in (400, 409, 422):
         return HTTPException(
             status_code=422 if e.status != 409 else 409,
@@ -149,14 +166,15 @@ _INVITE_REFUSALS: tuple[tuple[frozenset[str], int, str, str], ...] = (
     (frozenset({"organization_domain_blocked", "organization_domain_mismatch",
                 "organization_domain_restricted"}),
      422, "domain_blocked", "Clerk blocked that email domain for this organization."),
-    (frozenset({"role_not_found", "organization_role_not_found", "form_param_value_invalid"}),
+    (frozenset({"role_not_found", "organization_role_not_found", "form_param_value_invalid",
+                "unsupported_features", "feature_not_enabled"}),
      422, "role_unavailable", "That role is not enabled in Clerk for this organization."),
 )
 
 
 def _invite_http(e: Exception) -> HTTPException:
     """An invitation Clerk refused, with a message the admin can act on."""
-    if isinstance(e, ClerkError) and e.status in (400, 403, 409, 422):
+    if isinstance(e, ClerkError) and e.status in (400, 402, 403, 409, 422):
         codes = set(e.codes)
         for known, code, key, message in _INVITE_REFUSALS:
             if codes & known:
@@ -168,14 +186,35 @@ def _invite_http(e: Exception) -> HTTPException:
     return _clerk_http(e)
 
 
-async def _members(ws: Workspace) -> list[dict]:
+async def _members(ws: Workspace, db: AsyncSession) -> list[dict]:
     """Clerk's whole member list, or 503: a guard cannot count a partial list."""
     if not get_settings().clerk_secret_key:
         raise _clerk_http(ClerkNotConfiguredError())
     members, known = await clerk_org_members(ws.org_id or "")
     if not known:
         raise _err(503, "clerk_unavailable", "Clerk did not return the whole member list.")
-    return members
+    return await overlay_app_roles(db, ws.org_id or "", members)
+
+
+async def save_app_role(
+    db: AsyncSession, org_id: str, user_id: str, email: str | None, role: str, by: str
+) -> None:
+    """Keep the app-level role (org_member_roles). Owner is never stored."""
+    if role not in ("viewer", "editor", "admin"):
+        return
+    await db.execute(
+        text(
+            """
+            INSERT INTO org_member_roles (org_id, user_id, email, role, updated_by, updated_at)
+            VALUES (:o, :u, :e, :r, :by, now())
+            ON CONFLICT (org_id, user_id) DO UPDATE
+               SET role = EXCLUDED.role, email = coalesce(EXCLUDED.email, org_member_roles.email),
+                   updated_by = EXCLUDED.updated_by, updated_at = now()
+            """
+        ),
+        {"o": org_id, "u": user_id, "e": normalize_email(email) if email else None,
+         "r": role, "by": by},
+    )
 
 
 def _find(members: list[dict], user_id: str) -> dict:
@@ -341,19 +380,33 @@ async def change_role(
     user_id: UserId, body: RoleIn, ws: Admin, db: DbSession
 ) -> dict | JSONResponse:
     new = "editor" if body.role == "member" else body.role
-    members = await _members(ws)
+    members = await _members(ws, db)
     target = _find(members, user_id)
     _not_outranked(ws, target)
     old = target["role"]
     if old == new:
+        # Clerk already holds the role. A change whose Clerk write landed but
+        # whose database commit failed leaves org_member_roles behind (an
+        # editor row for someone Clerk marks viewer, read as editor), so the
+        # retry still brings the stored role into step.
+        stored = await read_app_role(db, ws.org_id or "", user_id)
+        if new in ("viewer", "editor", "admin") and stored != new:
+            await save_app_role(db, ws.org_id or "", user_id, target.get("email"), new, ws.user_id)
+            forget_member(ws.org_id or "", user_id)
+            await _audit(db, ws, "member.role_changed", "member", user_id,
+                         {"from": stored, "to": new, "reconciled": True})
+            await db.commit()
         return target
     admins = sum(1 for m in members if _is_admin(m["role"]))
     if _is_admin(old) and not _is_admin(new) and admins <= 1:
         return _last_admin()
     try:
-        updated = await clerk_admin.clerk_update_org_member_role(ws.org_id or "", user_id, new)
+        updated = await clerk_admin.clerk_update_org_member_role(
+            ws.org_id or "", user_id, new, was_viewer=old == "viewer"
+        )
     except (ClerkNotConfiguredError, ClerkError) as e:
         raise _clerk_http(e) from e
+    await save_app_role(db, ws.org_id or "", user_id, target.get("email"), new, ws.user_id)
     forget_member(ws.org_id or "", user_id)
     await _audit(db, ws, "member.role_changed", "member", user_id, {"from": old, "to": new})
     await db.commit()
@@ -362,7 +415,7 @@ async def change_role(
 
 @router.delete("/org/members/{user_id}", response_model=None)
 async def remove_member(user_id: UserId, ws: Admin, db: DbSession) -> dict | JSONResponse:
-    members = await _members(ws)
+    members = await _members(ws, db)
     target = _find(members, user_id)
     _not_outranked(ws, target)
     admins = sum(1 for m in members if _is_admin(m["role"]))
@@ -394,7 +447,7 @@ async def signin_link(
     user_id: UserId, ws: Admin, db: DbSession, body: SigninLinkIn | None = None
 ) -> dict:
     body = body or SigninLinkIn()
-    members = await _members(ws)
+    members = await _members(ws, db)
     target = _find(members, user_id)
     _not_outranked(ws, target)
     try:
@@ -533,8 +586,15 @@ async def _channels(
 
 
 async def _alert_recipients(
-    db: AsyncSession, ws: Workspace, settings: dict | None, member_emails: set[str]
+    db: AsyncSession,
+    ws: Workspace,
+    settings: dict | None,
+    member_emails: set[str],
+    visible: frozenset[str] | None = None,
 ) -> list[dict]:
+    """People outside the organization who get its alerts. For a viewer an
+    admin scoped, only those on the viewer's lists (and the workspace-wide
+    addresses), so another list's name and its outside people never show."""
     labels = {
         r["watchlist_id"]: r["watchlist_label"]
         for r in await _rows(
@@ -576,6 +636,8 @@ async def _alert_recipients(
         "ORDER BY list_id",
         {"tk": ws.tenant_key},
     ):
+        if not allows(visible, r["list_id"]):
+            continue
         for p in _jlist(r["added"]):
             if not isinstance(p, dict):
                 continue
@@ -628,6 +690,7 @@ async def _guest_reviewers(db: AsyncSession, ws: Workspace, member_emails: set[s
 async def access_roster(ws: Member, db: DbSession) -> dict:
     is_admin = ws.can("admin")
     members, known = await clerk_org_members(ws.org_id or "")
+    members = await overlay_app_roles(db, ws.org_id or "", members)
     settings = (
         await db.execute(
             text(
@@ -639,6 +702,12 @@ async def access_roster(ws: Member, db: DbSession) -> dict:
     ).mappings().first()
     settings = dict(settings) if settings else None
     channels = await _channels(db, ws, members, settings)
+    visible = await visible_lists(db, ws)
+    if visible is not None and ws.user_id in channels:
+        mine = channels[ws.user_id]
+        mine["list_levels"] = {
+            k: v for k, v in mine["list_levels"].items() if allows(visible, k)
+        }
     active = await clerk_admin.clerk_users_last_active([m["user_id"] for m in members])
     member_emails = {normalize_email(m["email"]) for m in members if m.get("email")}
     out_members = [
@@ -664,6 +733,6 @@ async def access_roster(ws: Member, db: DbSession) -> dict:
         "members_known": known,
         "invitations": invitations,
         "invitations_known": invitations_known,
-        "alert_recipients": await _alert_recipients(db, ws, settings, member_emails),
+        "alert_recipients": await _alert_recipients(db, ws, settings, member_emails, visible),
         "guest_reviewers": await _guest_reviewers(db, ws, member_emails),
     }

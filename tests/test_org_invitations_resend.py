@@ -51,7 +51,9 @@ async def test_resend_revokes_the_old_invitation_and_sends_a_new_one(as_caller, 
     ]
     assert clerk.calls[2][2] == {
         "email_address": old["email"],
-        "role": "org:viewer",
+        # Viewer at $0: Clerk's built-in member role, marked viewer.
+        "role": "org:member",
+        "public_metadata": {"sg_role": "viewer"},
         "inviter_user_id": firm["admin"],
         "redirect_url": get_settings().onboarding_invite_redirect_url,
     }

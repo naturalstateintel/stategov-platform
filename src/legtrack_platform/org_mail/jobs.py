@@ -45,6 +45,7 @@ from sqlalchemy.exc import ProgrammingError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..config import get_settings
+from ..watch_list_scope import caller_visible_lists, list_not_found
 from ..workers.list_alerts import campus_allows
 from . import send as _send
 from . import snapshots, sources, templates, triage
@@ -375,11 +376,27 @@ def priority_rank(p: str | None) -> int:
 # ---------------------------------------------------------------------------
 
 
+_CALLER: Any = object()
+
+
 async def report_bills(
-    db: AsyncSession, owner_key: str, scope: str
+    db: AsyncSession, owner_key: str, scope: str, visible: frozenset[str] | None = _CALLER
 ) -> tuple[list[str], str | None]:
-    """The bill keys a report covers, and its list name when it is one list."""
+    """The bill keys a report covers, and its list name when it is one list.
+
+    `visible` is the list ids the reader may see (None for every list). Left
+    out, it is the person behind the current request's (a scoped viewer
+    previewing a report), and every list outside a request (the weekly send,
+    which editors set up). A report on one list the reader was not given
+    answers 404 as a missing list does; a report on every list covers only
+    the reader's lists."""
+    if visible is _CALLER:
+        visible = await caller_visible_lists(db, owner_key)
     lists = [wl for wl in await sources.watch_lists(db) if wl.owner_key == owner_key]
+    if visible is not None:
+        if any(wl.list_id == scope for wl in lists) and scope not in visible:
+            raise list_not_found()
+        lists = [wl for wl in lists if wl.list_id in visible]
     one = next((wl for wl in lists if wl.list_id == scope), None)
     if one:
         return sorted(set(one.bills)), one.name

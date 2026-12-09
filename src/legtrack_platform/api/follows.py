@@ -58,7 +58,8 @@ from ..models import (
     TenantWatchSubscription,
 )
 from ..org_ai_settings import connector_denial
-from ..org_roles import require_org_role
+from ..org_roles import require_org_role, workspace_for
+from ..watch_list_scope import allows, visible_lists
 from ..workers.list_alerts import STAGES, clean_names
 from ..workers.notifier import SUBSCRIBABLE_EVENT_TYPES
 from ._jurisdiction import resolve_jurisdiction
@@ -608,7 +609,13 @@ async def _read_follows(db: AsyncSession, owner: str) -> FollowsOut:
 async def get_follows(
     claims: Claims, db: DbSession, scope: Scope = "user"
 ) -> FollowsOut:
-    return await _read_follows(db, owner_for(claims, scope))
+    out = await _read_follows(db, owner_for(claims, scope))
+    if scope == "org":
+        # A viewer an admin scoped reads only the lists granted to them.
+        visible = await visible_lists(db, await workspace_for(claims))
+        if visible is not None:
+            out.groups = [g for g in out.groups if allows(visible, g.id)]
+    return out
 
 
 MAX_LABEL_IDS = 200
@@ -854,6 +861,13 @@ async def delete_group(
         text("DELETE FROM tenant_watch_groups WHERE tenant_key = :tk AND watchlist_id = :g"),
         {"tk": owner, "g": group_id},
     )
+    if owner.startswith("org:"):
+        # Viewers given this list lose it with the list, so a later list that
+        # reuses the id is never readable by them on an old grant.
+        await db.execute(
+            text("DELETE FROM watch_list_viewer_grants WHERE org_id = :o AND list_id = :g"),
+            {"o": owner[4:], "g": group_id},
+        )
     await org_audit.record(
         db, owner, claims["sub"], "list.delete", role=ws.role if scope == "org" else None,
         object_type="list", object_id=group_id, detail={"follows": removed},

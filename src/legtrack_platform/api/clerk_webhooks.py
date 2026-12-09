@@ -8,6 +8,15 @@ Subscribe the endpoint to: user.created, user.deleted, organization.deleted,
 organizationMembership.created / updated / deleted, and
 organizationInvitation.created / accepted / revoked.
 
+Every membership created or updated is written to org_member_roles with the
+role the app reads (viewer for Clerk `org:member` with public_metadata.sg_role
+= "viewer", as an accepted viewer invitation lands; editor or admin
+otherwise), so a member's role is read from Postgres without asking Clerk on
+each request. A webhook older than the stored row is ignored, so a late
+delivery never undoes a change made in the app. The same holds for a
+membership deleted: a deletion older than the stored row (the person was
+removed and added back, and the removal arrived late) removes nothing.
+
 Clerk signs webhooks with svix. The endpoint verifies the signature with
 CLERK_WEBHOOK_SECRET (secrets manager: project `stateleg-v2`) and refuses
 anything older than five minutes. Unset secret means 503, so a missing
@@ -25,6 +34,7 @@ import time
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import org_audit
@@ -32,6 +42,7 @@ from ..account_purge import purge_clerk_org, purge_clerk_user, remove_org_member
 from ..config import get_settings
 from ..db import get_session
 from ..onboarding import self_serve
+from ..org_roles import effective_role, forget_member
 
 logger = logging.getLogger(__name__)
 
@@ -103,6 +114,68 @@ async def _user_created(db: AsyncSession, data: dict) -> dict:
     return {"ok": True, "onboarding": "enrolled" if enrollment else "skipped"}
 
 
+async def sync_app_role(db: AsyncSession, org: str, uid: str, data: dict) -> None:
+    """Keep org_member_roles in step with a membership Clerk reports: every
+    member gets a row with their role (owner is stored as admin), unless the
+    stored row is newer than the event."""
+    role = effective_role(data.get("role"), data.get("public_metadata"))
+    if role == "owner":
+        role = "admin"
+    if role not in ("viewer", "editor", "admin"):
+        return
+    at = _event_at(data)
+    sql = """
+        INSERT INTO org_member_roles (org_id, user_id, email, role, updated_by, updated_at)
+        VALUES (:o, :u, :e, :r, :by, to_timestamp(:at))
+        ON CONFLICT (org_id, user_id) DO UPDATE
+           SET role = EXCLUDED.role, updated_by = EXCLUDED.updated_by,
+               updated_at = EXCLUDED.updated_at,
+               email = coalesce(EXCLUDED.email, org_member_roles.email)
+         WHERE org_member_roles.updated_at < EXCLUDED.updated_at
+    """
+    email = (data.get("public_user_data") or {}).get("identifier")
+    await db.execute(
+        text(sql),
+        {"o": org, "u": uid, "e": email.lower() if isinstance(email, str) else None,
+         "r": role, "by": CLERK_ACTOR, "at": at},
+    )
+    forget_member(org, uid)
+
+
+def _ms(stamp: object) -> float | None:
+    if isinstance(stamp, (int, float)) and not isinstance(stamp, bool) and stamp > 0:
+        return stamp / 1000
+    return None
+
+
+def _event_at(data: dict) -> float:
+    """When Clerk last changed the membership, in epoch seconds (now when not given)."""
+    return _ms(data.get("updated_at")) or time.time()
+
+
+async def stale_removal(db: AsyncSession, org: str, uid: str, event: dict) -> bool:
+    """True when org_member_roles holds a row newer than this deletion: the
+    member was added back (or changed in the app) after Clerk removed them,
+    and this delivery arrived late.
+
+    The deletion's time is the event's `timestamp`, never the membership's
+    updated_at (the last change before the removal, which a role change made
+    in the app would outdate). An event with no timestamp is never stale."""
+    at = _ms(event.get("timestamp"))
+    if at is None:
+        return False
+    newer = (
+        await db.execute(
+            text(
+                "SELECT 1 FROM org_member_roles WHERE org_id = :o AND user_id = :u "
+                "AND updated_at > to_timestamp(:at)"
+            ),
+            {"o": org, "u": uid, "at": at},
+        )
+    ).first()
+    return newer is not None
+
+
 def verify_svix(secret: str, msg_id: str, timestamp: str, signatures: str, body: bytes) -> bool:
     try:
         ts = int(timestamp)
@@ -172,7 +245,13 @@ async def clerk_webhook(
         if not (isinstance(org, str) and isinstance(uid, str)):
             return {"ok": True, "ignored": kind}
         if kind == "organizationMembership.deleted":
+            if await stale_removal(db, org, uid, event):
+                logger.info("clerk webhook: membership removal older than the stored role; ignored")
+                return {"ok": True, "ignored": "stale"}
             await remove_org_member(db, org, uid)
+            forget_member(org, uid)
+        else:
+            await sync_app_role(db, org, uid, data)
         await org_audit.record(
             db, f"org:{org}", CLERK_ACTOR, MEMBERSHIP_EVENTS[kind], object_type="member",
             object_id=uid, detail={"role": data.get("role")},

@@ -57,7 +57,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from .. import entitlements, org_ai_settings, org_audit
 from ..auth import get_clerk_claims, get_member_claims
 from ..db import get_session
-from ..org_roles import Workspace, clerk_org_members, clerk_org_name, workspace_for
+from ..org_roles import (
+    Workspace,
+    clerk_org_members,
+    clerk_org_name,
+    overlay_app_roles,
+    workspace_for,
+)
+from ..watch_list_scope import allows, require_list_visible, scope_allowed, visible_lists
 
 logger = logging.getLogger(__name__)
 
@@ -267,14 +274,14 @@ async def record_own_moment_view(moment_id: str, ws: WS, db: DbSession) -> Respo
 
 
 @router.get("/org/members")
-async def org_members(ws: WS) -> dict:
+async def org_members(ws: WS, db: DbSession) -> dict:
     """The organization's members as Clerk lists them: id, name, email, role.
 
     Empty for a personal workspace, or when Clerk cannot be asked."""
     if not ws.is_org:
         return {"members": [], "known": True}
     members, known = await clerk_org_members(ws.org_id)
-    return {"members": members, "known": known}
+    return {"members": await overlay_app_roles(db, ws.org_id, members), "known": known}
 
 
 # ---------------------------------------------------------------------------
@@ -692,7 +699,11 @@ def _coll_select(c: Collection) -> str:
     return f"SELECT {c.key}, doc, revision, created_by, updated_by, updated_at FROM {c.table} WHERE tenant_key = :tk"
 
 
-async def _list_coll(db: AsyncSession, ws: Workspace, c: Collection) -> list[dict]:
+async def _list_coll(
+    db: AsyncSession, ws: Workspace, c: Collection, visible: frozenset[str] | None = None
+) -> list[dict]:
+    """A collection's rows. Saved reports on a list a scoped viewer was not
+    given (doc.scope, see watch_list_scope.scope_allowed) are left out."""
     rows = (
         (
             await db.execute(
@@ -703,7 +714,15 @@ async def _list_coll(db: AsyncSession, ws: Workspace, c: Collection) -> list[dic
         .mappings()
         .all()
     )
-    return [_row_out(c, dict(r)) for r in rows]
+    out = [_row_out(c, dict(r)) for r in rows]
+    if c.table == "org_saved_reports" and visible is not None:
+        out = [r for r in out if scope_allowed(visible, _doc_scope(r["doc"]))]
+    return out
+
+
+def _doc_scope(doc: Any) -> str | None:
+    scope = doc.get("scope") if isinstance(doc, dict) else None
+    return scope if isinstance(scope, str) else None
 
 
 async def _write_coll(
@@ -897,6 +916,9 @@ async def put_level(list_id: str, who: str, body: LevelIn, ws: WS, db: DbSession
         raise HTTPException(status_code=400, detail={"code": "bad_id", "message": "invalid person"})
     if who != own_person_key(ws):
         ws.require("editor")
+    # A viewer an admin scoped sets levels on their own lists only; another
+    # list answers 404, the same as one that does not exist.
+    await require_list_visible(db, ws, list_id)
     await _write_level(db, ws, list_id, who, body.level)
     await _audit(db, ws, "alert_level.set", "list", list_id, {"person": who, "level": body.level})
     await db.commit()
@@ -921,7 +943,11 @@ async def _allowed_features(ws: Workspace) -> frozenset[str]:
 
 
 async def read_workspace(db: AsyncSession, ws: Workspace) -> dict:
+    """Everything in the workspace the caller reads. For a viewer an admin
+    scoped to some lists, nothing tied to another list: its alert routing and
+    levels, notes and saved reports scoped to it."""
     allowed = await _allowed_features(ws)
+    visible = await visible_lists(db, ws)
     notes = (
         (
             await db.execute(
@@ -938,7 +964,7 @@ async def read_workspace(db: AsyncSession, ws: Workspace) -> dict:
     out: dict[str, Any] = {
         "workspace": ws.tenant_key,
         "role": ws.role,
-        "notes": [_note_out(dict(r)) for r in notes],
+        "notes": [_note_out(dict(r)) for r in notes if scope_allowed(visible, r["scope"])],
     }
     if "bills" in allowed:
         bills = (
@@ -969,12 +995,16 @@ async def read_workspace(db: AsyncSession, ws: Workspace) -> dict:
     if "alerts" in allowed:
         routing = (await db.execute(text(_ROUTING_SQL), {"tk": ws.tenant_key})).mappings().all()
         levels = await _levels(db, ws)
-        out["alert_routing"] = [_routing_out(dict(r), levels.get(r["list_id"], {})) for r in routing]
-        out["alert_levels"] = levels
+        out["alert_routing"] = [
+            _routing_out(dict(r), levels.get(r["list_id"], {}))
+            for r in routing
+            if allows(visible, r["list_id"])
+        ]
+        out["alert_levels"] = {k: v for k, v in levels.items() if allows(visible, k)}
     for name, c in COLLECTIONS.items():
         if c.feature not in allowed:
             continue
-        out[name.replace("-", "_")] = await _list_coll(db, ws, c)
+        out[name.replace("-", "_")] = await _list_coll(db, ws, c, visible)
     return out
 
 
@@ -1153,7 +1183,7 @@ def _collection_routes(name: str, c: Collection) -> None:
     event = (c.path or name).removesuffix("s").replace("-", "_")
 
     async def list_items(ws: WS, db: DbSession) -> dict:
-        return {"items": await _list_coll(db, ws, c)}
+        return {"items": await _list_coll(db, ws, c, await visible_lists(db, ws))}
 
     async def put_item(item_id: str, body: DocIn, ws: WS, db: DbSession) -> dict:
         ws.require("editor")

@@ -23,6 +23,12 @@ Each pass also sends the reviewer reminders that are due
 whose feedback request is due within a day, and the overdue summary to admins.
 It has its own lock and its own claims, and a failure there never stops the
 others.
+
+Each pass also nags the operator about BLR actions held in quarantine
+(workers/blr_quarantine_nag.py, BLR_QUARANTINE_NAG_ENABLED): one email listing
+every held action as soon as one is held, repeated every
+BLR_QUARANTINE_NAG_INTERVAL_MINUTES until none is held. It has its own lock,
+and a failure there never stops the others.
 """
 
 from __future__ import annotations
@@ -38,7 +44,7 @@ from ..db import sessionmaker
 from ..onboarding.self_serve import dispatch_self_serve_onboarding_outbox
 from ..org_mail import jobs
 from ..org_mail.send import mode
-from . import feedback_digest, review_reminders
+from . import blr_quarantine_nag, feedback_digest, review_reminders
 
 logger = logging.getLogger("org_mail")
 LOCK_ID = 0x0A6E_3A11
@@ -105,6 +111,21 @@ async def review_reminders_pass(*, force: bool = False) -> dict:
         return {}
 
 
+async def blr_quarantine_nag_pass() -> dict:
+    """Email the operator about held BLR actions when due. Never raises."""
+    try:
+        settings = get_settings()
+        if not settings.blr_quarantine_nag_enabled:
+            return {}
+        out = await blr_quarantine_nag.run_pass(settings)
+        if out:
+            logger.info("blr quarantine nag pass: %s", out)
+        return out
+    except Exception:
+        logger.exception("blr quarantine nag pass failed")
+        return {}
+
+
 async def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--loop", action="store_true")
@@ -118,6 +139,7 @@ async def main() -> None:
             await self_serve_onboarding_pass()
             await feedback_digest_pass()
             await review_reminders_pass(force=True)
+            await blr_quarantine_nag_pass()
         return
     settings = get_settings()
     every = max(60, settings.org_mail_interval_seconds)
@@ -134,6 +156,7 @@ async def main() -> None:
         await self_serve_onboarding_pass()
         await feedback_digest_pass()
         await review_reminders_pass()
+        await blr_quarantine_nag_pass()
         await asyncio.sleep(tick)
 
 

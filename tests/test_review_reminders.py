@@ -884,7 +884,8 @@ def test_migration_round_trip():
             "review_reminder_sends",
         ]
         (ver,) = run(q(dsn, "SELECT version_num FROM alembic_version"))
-        assert ver[0] == "20261208_review_reminder_sends"
+        # Later waves chain more revisions on top.
+        assert ver[0] >= "20261208_review_reminder_sends"
         # The kind check and the claim key hold.
         run(
             q(
