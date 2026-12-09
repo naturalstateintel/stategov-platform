@@ -39,6 +39,7 @@ from .models import (
     ScheduledMeeting,
     Session,
 )
+from .visibility import bill_number_visible
 
 AR_TZ = ZoneInfo("America/Chicago")
 MAX_ACTIONS_PER_HEARING = 60
@@ -262,7 +263,10 @@ async def committee_actions_for_hearing(
     rows = (
         await db.execute(
             select(CommitteeAction)
-            .where(CommitteeAction.hearing_id == hearing_id)
+            .where(
+                CommitteeAction.hearing_id == hearing_id,
+                bill_number_visible(CommitteeAction.session_code, CommitteeAction.bill_id),
+            )
             .order_by(CommitteeAction.start_ms.nullslast(), CommitteeAction.created_at)
         )
     ).scalars().all()

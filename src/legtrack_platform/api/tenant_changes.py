@@ -173,7 +173,8 @@ async def list_tenant_changes(
             await db.execute(
                 text(
                     "SELECT item_type, count(*) AS n FROM tenant_watch_subscriptions "
-                    "WHERE tenant_key = :tk GROUP BY item_type"
+                    "WHERE tenant_key = :tk AND (bill_id IS NULL OR NOT bill_is_hidden(bill_id)) "
+                    "GROUP BY item_type"
                 ),
                 {"tk": tenant_key},
             )
@@ -222,7 +223,7 @@ async def list_tenant_changes(
                 LEFT JOIN committees c  ON c.id = e.committee_id
                 LEFT JOIN tenant_watch_subscriptions tws
                        ON tws.id = e.subscription_item_id
-                WHERE {" AND ".join(where_parts)}
+                WHERE {" AND ".join([*where_parts, "(e.bill_id IS NULL OR NOT bill_is_hidden(e.bill_id))"])}
                 ORDER BY e.seq DESC
                 LIMIT :lim
                 """

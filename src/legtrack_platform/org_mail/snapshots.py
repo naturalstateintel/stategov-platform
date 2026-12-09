@@ -142,6 +142,31 @@ def payload_size(p: dict[str, Any]) -> int:
     return len(json.dumps(p, default=str).encode())
 
 
+def _ref(item: dict[str, Any]) -> str | None:
+    bill, session = item.get("bill_id"), item.get("session")
+    if not isinstance(bill, str) or not bill.strip():
+        return None
+    return f"{session}:{bill}" if isinstance(session, str) and session.strip() else None
+
+
+async def drop_hidden(db: AsyncSession, data: dict[str, Any]) -> dict[str, Any]:
+    """The snapshot payload with every operator-hidden bill (`hide_bill`) cut.
+
+    Run when a snapshot is frozen and again on every public read, so a bill
+    hidden after the mail went out leaves the open link too."""
+    from ..visibility import hidden_refs
+
+    lists = {k: [x for x in data.get(k) or [] if isinstance(x, dict)] for k in ("moved", "quiet")}
+    refs = {r for items in lists.values() for x in items if (r := _ref(x))}
+    hidden = await hidden_refs(db, refs)
+    if not hidden:
+        return data
+    return {
+        **data,
+        **{k: [x for x in items if _ref(x) not in hidden] for k, items in lists.items()},
+    }
+
+
 async def create(
     db: AsyncSession,
     *,
@@ -161,6 +186,7 @@ async def create(
     token = new_token()
     now = now or datetime.now(UTC)
     expires = now + timedelta(days=days or ttl_days())
+    data = await drop_hidden(db, data)
     await db.execute(
         text(
             """
@@ -215,6 +241,7 @@ async def read_public(db: AsyncSession, token: str) -> dict[str, Any] | None:
     if row is None:
         return None
     data = row["payload_json"] if isinstance(row["payload_json"], dict) else {}
+    data = await drop_hidden(db, data)
     moved = [x for x in data.get("moved") or [] if isinstance(x, dict)]
     quiet = [x for x in data.get("quiet") or [] if isinstance(x, dict)]
     return {

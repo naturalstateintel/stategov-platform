@@ -17,13 +17,14 @@ Distilled from v1 `stateleg-api/arkleg_discover_hearings.py` (lines
 from __future__ import annotations
 
 import asyncio
+import html as html_lib
 import json
 import logging
 import re
 import uuid
 from dataclasses import dataclass
 from datetime import date
-from urllib.parse import unquote
+from urllib.parse import parse_qs, unquote, unquote_plus, urljoin, urlsplit, urlunsplit
 
 import httpx
 from bs4 import BeautifulSoup, Tag
@@ -68,6 +69,10 @@ class AgendaDiscovery:
     # exhibits are often posted before the agenda, or without one.
     agenda_pdf_url: str | None
     documents: tuple[DocumentDiscovery, ...] = ()
+    # The row's "DOCS" page (/Calendars/Attachments?id=...). Since late 2026
+    # ArkLeg loads the attachments list from this page instead of embedding
+    # the modal in the calendar, so `documents` comes from fetching it.
+    attachments_url: str | None = None
 
 
 def _normalize_meeting_id(raw_id: str, committee_code: str | None) -> str:
@@ -83,10 +88,125 @@ def _normalize_meeting_id(raw_id: str, committee_code: str | None) -> str:
     return raw_id
 
 
+_OPEN_MODAL_ATTACHMENTS_RE = re.compile(
+    r"openModal\(\s*['\"]attachments['\"]\s*,\s*(\d+)\s*\)", re.IGNORECASE
+)
+_KNOWN_FILE_TYPES = frozenset(
+    {
+        "PDF",
+        "DOC",
+        "DOCX",
+        "XLS",
+        "XLSX",
+        "PPT",
+        "PPTX",
+        "CSV",
+        "TXT",
+        "RTF",
+        "ZIP",
+        "MP3",
+        "MP4",
+        "WAV",
+        "PNG",
+        "JPG",
+        "JPEG",
+    }
+)
+_ARKLEG_HOSTS = frozenset({"www.arkleg.state.ar.us", "arkleg.state.ar.us"})
+
+
+def _unescape_text(value: str) -> str:
+    """Decode HTML entities defensively (handles double-encoded entities)."""
+    prev = value
+    for _ in range(2):
+        nxt = html_lib.unescape(prev)
+        if nxt == prev:
+            break
+        prev = nxt
+    return prev
+
+
+def _collapse_ws(value: str) -> str:
+    return re.sub(r"\s+", " ", value.replace("\xa0", " ")).strip()
+
+
+def _resolve_arkleg_url(href: str) -> str | None:
+    """Normalize a relative or absolute ArkLeg href to a clean https:// URL."""
+    raw = _unescape_text(href).strip()
+    if not raw or raw.startswith("#"):
+        return None
+    parts = urlsplit(raw)
+    if parts.scheme and parts.scheme.lower() not in ("http", "https"):
+        return None
+    resolved = urljoin(f"{_BASE_URL}/", raw)
+    final = urlsplit(resolved)
+    if final.scheme.lower() not in ("http", "https") or not final.netloc:
+        return None
+    if final.scheme.lower() == "http" and (final.hostname or "").lower() in _ARKLEG_HOSTS:
+        resolved = urlunsplit(("https", final.netloc, final.path, final.query, final.fragment))
+        final = urlsplit(resolved)
+    if final.scheme.lower() != "https":
+        return None
+    return resolved
+
+
+def _decoded_document_path(url: str) -> str:
+    """Extract and decode the target file path from an FTPDocument or direct URL."""
+    parts = urlsplit(url)
+    qs = parse_qs(parts.query)
+    raw = qs.get("path", [None])[0] or parts.path
+    decoded = raw
+    for _ in range(2):
+        nxt = unquote_plus(decoded)
+        if nxt == decoded:
+            break
+        decoded = nxt
+    return decoded.replace("\\", "/")
+
+
 def _filename_from_url(url: str) -> str:
     """Last path segment of an FTPDocument url, decoded, extension dropped."""
-    tail = unquote(unquote(url)).replace("\\", "/").rstrip("/").rsplit("/", 1)[-1]
-    return tail.rsplit(".", 1)[0].strip() or url
+    tail = _decoded_document_path(url).rstrip("/").rsplit("/", 1)[-1]
+    stem = tail.rsplit(".", 1)[0] if "." in tail else tail
+    return _collapse_ws(_unescape_text(stem)) or url
+
+
+def normalize_document_label(raw: str | None, fallback_url: str | None = None) -> str:
+    """Clean exhibit label: decode HTML entities and collapse repeated spaces."""
+    cleaned = _collapse_ws(_unescape_text(raw or ""))
+    if cleaned:
+        return cleaned
+    if fallback_url:
+        return _filename_from_url(fallback_url)
+    return "Document"
+
+
+def _doc_url_key(url: str) -> str:
+    """Canonical comparison key for FTPDocument links ('+' / '%20' / case aside)."""
+    return unquote(unquote(_unescape_text(url)).replace("+", " ")).strip().lower()
+
+
+def _extract_file_type(container: Tag, anchor: Tag, url: str) -> str | None:
+    """Detect exhibit file type (PDF, DOCX, XLSX, etc.) from trailing text, icon, or URL."""
+    tail = " ".join(s.strip() for s in anchor.find_next_siblings(string=True) if s.strip())
+    if not tail:
+        tail = "".join(container.find_all(string=True, recursive=False)).strip()
+    if tail:
+        token = re.sub(r"^[^A-Za-z0-9]+|[^A-Za-z0-9]+$", "", tail.split()[-1]).upper()
+        if token in _KNOWN_FILE_TYPES:
+            return token
+    img = container.find("img", alt=True)
+    if isinstance(img, Tag):
+        alt = re.sub(r"^[^A-Za-z0-9]+|[^A-Za-z0-9]+$", "", str(img.get("alt", ""))).upper()
+        if alt in _KNOWN_FILE_TYPES:
+            return alt
+    path = _decoded_document_path(url).rstrip("/")
+    filename = path.rsplit("/", 1)[-1]
+    if "." in filename:
+        ext = re.sub(r"[^A-Za-z0-9]", "", filename.rsplit(".", 1)[-1]).upper()
+        if 1 <= len(ext) <= 5:
+            return ext
+    return None
 
 
 def _parse_attachments_modal(row: Tag, agenda_url: str | None) -> tuple[DocumentDiscovery, ...]:
@@ -102,28 +222,23 @@ def _parse_attachments_modal(row: Tag, agenda_url: str | None) -> tuple[Document
     if modal is None:
         return ()
     docs: list[DocumentDiscovery] = []
-    seen_urls: set[str] = set()
+    seen_keys: set[str] = set()
     for li in modal.select("div.attachmentsModalList li"):
         a = li.find("a", href=True)
         if not isinstance(a, Tag):
             continue
         href = str(a.get("href", "")).strip()
-        if not href or "FTPDocument" not in href:
+        if not href or "ftpdocument" not in href.lower():
             continue
-        url = f"{_BASE_URL}{href}" if href.startswith("/") else href
-        if url in seen_urls or (agenda_url is not None and url == agenda_url):
+        url = _resolve_arkleg_url(href)
+        if url is None:
             continue
-        seen_urls.add(url)
-        label = a.get_text(strip=True) or _filename_from_url(url)
-        # File type is the trailing text after the anchor ("PDF"); fall
-        # back to the URL extension.
-        tail = " ".join(s.strip() for s in a.find_next_siblings(string=True) if s.strip())
-        if not tail:
-            tail = "".join(li.find_all(string=True, recursive=False)).strip()
-        file_type = tail.split()[-1].upper() if tail else None
-        if file_type is None:
-            ext = unquote(url).rsplit(".", 1)
-            file_type = ext[-1].upper() if len(ext) == 2 and len(ext[-1]) <= 5 else None
+        key = _doc_url_key(url)
+        if key in seen_keys or (agenda_url is not None and _same_document(url, agenda_url)):
+            continue
+        seen_keys.add(key)
+        label = normalize_document_label(a.get_text(" ", strip=True), url)
+        file_type = _extract_file_type(li, a, url)
         docs.append(
             DocumentDiscovery(
                 label=label,
@@ -133,6 +248,76 @@ def _parse_attachments_modal(row: Tag, agenda_url: str | None) -> tuple[Document
             )
         )
     return tuple(docs)
+
+
+_ATTACHMENTS_HREF_RE = re.compile(r"(?:^|/)Calendars/Attachments\?id=(\d+)", re.IGNORECASE)
+
+
+def _attachments_link(row: Tag) -> str | None:
+    """The row's committee exhibits page ("DOCS"), absolute, or None."""
+    for a in row.find_all("a", href=True):
+        href = str(a.get("href", "")).strip()
+        if _ATTACHMENTS_HREF_RE.search(href):
+            return _resolve_arkleg_url(href)
+    for tag in row.find_all(["a", "button"], onclick=True):
+        m = _OPEN_MODAL_ATTACHMENTS_RE.search(str(tag.get("onclick", "")))
+        if m:
+            return f"{_BASE_URL}/Calendars/Attachments?id={m.group(1)}"
+    return None
+
+
+def _parse_attachments_page(html: str, agenda_url: str | None) -> tuple[DocumentDiscovery, ...]:
+    """The committee exhibits on a /Calendars/Attachments?id=... page.
+
+    The page wraps the site's chrome (menus with site-wide PDFs such as the
+    veto book) around `#meetingBodyWrapper`, which holds the meeting's
+    "Agenda Attachments" list: `<ul><li><a href="/Home/FTPDocument?...">LABEL</a>
+    <img alt="pdf"/> PDF</li>`. Only that wrapper is read. The agenda PDF itself
+    is deduped out, as in the modal."""
+    soup = BeautifulSoup(html, "html.parser")
+    body = soup.select_one("#meetingBodyWrapper")
+    if body is None:
+        return ()
+    docs: list[DocumentDiscovery] = []
+    seen_keys: set[str] = set()
+
+    def _add_anchor(container: Tag, a: Tag) -> None:
+        href = str(a.get("href", "")).strip()
+        if not href or "ftpdocument" not in href.lower():
+            return
+        url = _resolve_arkleg_url(href)
+        if url is None:
+            return
+        key = _doc_url_key(url)
+        if key in seen_keys or (agenda_url is not None and _same_document(url, agenda_url)):
+            return
+        seen_keys.add(key)
+        label = normalize_document_label(a.get_text(" ", strip=True), url)
+        file_type = _extract_file_type(container, a, url)
+        docs.append(
+            DocumentDiscovery(
+                label=label,
+                url=url,
+                file_type=file_type,
+                item_order=len(docs) + 1,
+            )
+        )
+
+    for li in body.select("li"):
+        a = li.find("a", href=True)
+        if isinstance(a, Tag):
+            _add_anchor(li, a)
+    # Fallback for attachments rendered outside <li> inside #meetingBodyWrapper.
+    for a in body.find_all("a", href=True):
+        if isinstance(a, Tag):
+            parent = a.parent if isinstance(a.parent, Tag) else body
+            _add_anchor(parent, a)
+    return tuple(docs)
+
+
+def _same_document(a: str, b: str) -> bool:
+    """Two FTPDocument links to one file ('+' and '%20' and case aside)."""
+    return _doc_url_key(a) == _doc_url_key(b)
 
 
 # Agenda button on a calendar row. ArkLeg has shipped two shapes:
@@ -180,7 +365,8 @@ def _parse_calendar_html(html: str) -> list[AgendaDiscovery]:
         # A row is interesting if it has an Agenda link OR an attachments
         # modal — exhibits are often posted before (or without) an agenda.
         has_modal = row.select_one("div.attachmentsModal") is not None
-        if not href and not has_modal:
+        attachments_url = _attachments_link(row)
+        if not href and not has_modal and attachments_url is None:
             continue
 
         # Committee code (3-digit, used to strip the meeting_id suffix).
@@ -220,6 +406,12 @@ def _parse_calendar_html(html: str) -> list[AgendaDiscovery]:
                 raw_meeting_id = m.group(1)
                 break
         if raw_meeting_id is None:
+            for tag in row.find_all(["a", "button"], onclick=True):
+                m = _OPEN_MODAL_ATTACHMENTS_RE.search(str(tag.get("onclick", "")))
+                if m:
+                    raw_meeting_id = m.group(1)
+                    break
+        if raw_meeting_id is None:
             for inp in row.find_all("input", id=True):
                 m = _VIDEO_URL_ID_RE.match(str(inp.get("id", "")))
                 if m:
@@ -232,14 +424,13 @@ def _parse_calendar_html(html: str) -> list[AgendaDiscovery]:
         if meeting_id in seen:
             continue
         seen.add(meeting_id)
-        url: str | None = None
-        if href:
-            url = f"{_BASE_URL}{href}" if href.startswith("/") else href
+        url: str | None = _resolve_arkleg_url(href) if href else None
         out.append(
             AgendaDiscovery(
                 arkleg_meeting_id=meeting_id,
                 agenda_pdf_url=url,
                 documents=_parse_attachments_modal(row, url),
+                attachments_url=attachments_url,
             )
         )
     return out
@@ -486,7 +677,49 @@ async def discover_agendas(
         timeout=timeout,
         attempts=attempts,
     )
-    return _parse_calendar_html(resp.text)
+    found = _parse_calendar_html(resp.text)
+    return await fill_attachments(found, timeout=timeout)
+
+
+# At most this many DOCS pages fetched at once, and per discovery.
+_ATTACHMENT_FETCHES = 4
+_ATTACHMENT_PAGES_MAX = 80
+
+
+async def fill_attachments(
+    found: list[AgendaDiscovery], *, timeout: float = 30.0
+) -> list[AgendaDiscovery]:
+    """Committee exhibits for rows whose calendar entry carries only a DOCS
+    link: fetch each /Calendars/Attachments page and read its list. A page that
+    fails leaves that row's documents empty (the next poll tries again); it
+    never drops the row or its agenda."""
+    need = [i for i, d in enumerate(found) if not d.documents and d.attachments_url][
+        :_ATTACHMENT_PAGES_MAX
+    ]
+    if not need:
+        return found
+    gate = asyncio.Semaphore(_ATTACHMENT_FETCHES)
+    out = list(found)
+
+    async def one(i: int) -> None:
+        d = found[i]
+        async with gate:
+            try:
+                resp = await _get_with_retry(d.attachments_url or "", timeout=timeout, attempts=2)
+            except Exception as exc:  # network, 4xx/5xx: keep the row as it is
+                logger.info("arkleg DOCS page %s: %s", d.attachments_url, type(exc).__name__)
+                return
+        docs = _parse_attachments_page(resp.text, d.agenda_pdf_url)
+        if docs:
+            out[i] = AgendaDiscovery(
+                arkleg_meeting_id=d.arkleg_meeting_id,
+                agenda_pdf_url=d.agenda_pdf_url,
+                documents=docs,
+                attachments_url=d.attachments_url,
+            )
+
+    await asyncio.gather(*(one(i) for i in need))
+    return out
 
 
 async def download_pdf(

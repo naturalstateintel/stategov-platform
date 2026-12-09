@@ -1344,6 +1344,28 @@ class User(Base):
     tenant: Mapped[Tenant | None] = relationship(back_populates="users")
 
 
+class LegislatorLink(Base):
+    """Admin-verified binding between a Clerk user and a legislator row.
+
+    Strictly separate from self-declared `users.legislator_id` (/me/preferences):
+    only rows here are returned as verified by `GET /api/service/legislator-link/{id}`.
+    """
+
+    __tablename__ = "legislator_links"
+
+    clerk_user_id: Mapped[str] = mapped_column(Text, primary_key=True)
+    legislator_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("legislators.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    verified_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    verified_by: Mapped[str] = mapped_column(Text, nullable=False)
+    note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = _created_at()
+    updated_at: Mapped[datetime] = _updated_at()
+
+
 class EmailSuppression(Base):
     """One row per address that has asked us to stop emailing it.
 

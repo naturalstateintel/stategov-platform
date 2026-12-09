@@ -57,6 +57,15 @@ S = {
 }
 
 
+# The one line that tells a teammate how sign-in works (passwordless, a code by email).
+SIGNIN_CODE_LINE = "Sign in anytime with your email code at app.stategov.io."
+
+
+def callout_html(text: str) -> str:
+    """A quoted aside (a sender's note or question), set off with a brass rule."""
+    return f'<p style="{S["p"]};border-left:3px solid {BRASS};padding-left:12px">{e(text)}</p>'
+
+
 def e(v: object) -> str:
     return escape(str(v if v is not None else ""), quote=True)
 
@@ -67,6 +76,31 @@ def _tag_html(tag: Tag | None, style: str = "tag") -> str:
         return ""
     summary = f" {e(tag.summary)}" if tag.summary else ""
     return f'<p style="{S[style]}"><strong>{e(tag.marker)}</strong>{summary}</p>'
+
+
+def greeting(first_name: str | None) -> str:
+    """"Hi Ann," or, with no real name (none, or only an email address), "Hi,"."""
+    name = (first_name or "").strip()
+    if not name or "@" in name:
+        return "Hi,"
+    return f"Hi {name},"
+
+
+def sentence(text: str | None) -> str:
+    """`text` ending in exactly one period: "CREDENTIALING ACT." never "ACT..".
+
+    A title that already ends in ?, ! or a closing quote after a period keeps
+    its own mark."""
+    t = (text or "").rstrip()
+    while t.endswith(".."):
+        t = t[:-1]
+    if not t:
+        return ""
+    if t[-1] in ".?!":
+        return t
+    if len(t) > 1 and t[-1] in "\"')\u201d" and t[-2] in ".?!":
+        return t
+    return t + "."
 
 
 @dataclass
@@ -288,7 +322,7 @@ def amendment_email(
     for g in groups:
         lines.append(g.list_name.upper())
         for it in g.items:
-            lines.append(f"{it.bill_id}, {it.name}. {_state(it)}.")
+            lines.append(f"{it.bill_id}, {sentence(it.name)} {sentence(_state(it))}")
             if it.title:
                 lines.append(f"  {it.title}")
             if it.triage:
@@ -319,9 +353,11 @@ def feedback_email(
     due_text: str | None,
     link: str,
     expires_text: str | None,
+    pdf_url: str | None = None,
 ) -> Rendered:
-    """kind 'request' (the first message) or 'nudge' (the reminder)."""
-    hi = f"Hi {first_name}," if first_name else "Hello,"
+    """kind 'request' (the first message) or 'nudge' (the reminder). `pdf_url`
+    is ArkLeg's official FTPDocument PDF, shown under the answer link."""
+    hi = greeting(first_name)
     if kind == "nudge":
         subject = f"Reminder: how does {bill_id} affect us?"
         paras = [
@@ -336,7 +372,7 @@ def feedback_email(
         paras = [
             hi,
             f"{sender_name} asked for your view on {bill_id}"
-            + (f", {bill_title}." if bill_title else "."),
+            + (f", {sentence(bill_title)}" if bill_title and bill_title.strip() else "."),
         ]
         if question:
             paras.append(question)
@@ -350,19 +386,97 @@ def feedback_email(
     f = Footer(
         to=to,
         why=f"{sender_name} asked you about {bill_id} through StateGov.",
-        change_label="To stop these requests, reply and tell the sender",
+        change_label=f"To stop these requests, tell {sender_name}",
     )
+    safe_pdf = _safe_https(pdf_url)
     inner = (
         f'<h1 style="{S["h1"]}">{e(subject)}</h1>'
         + "".join(f'<p style="{S["p"]}">{e(p)}</p>' for p in paras)
         + f'<p style="{S["p"]}"><a href="{e(link)}" style="{S["a"]}">Open the bill and answer</a></p>'
+        + _official_pdf_html(safe_pdf)
     )
-    body = (
-        "\n\n".join([*paras, f"Open the bill and answer: {link}"])
-        + "\n"
-        + "\n".join(_footer_text(f))
-    )
+    links = [f"Open the bill and answer: {link}"]
+    if safe_pdf:
+        links.append(f"Official PDF: {safe_pdf}")
+    body = "\n\n".join([*paras, *links]) + "\n" + "\n".join(_footer_text(f))
     return Rendered(subject, _page(subject, _brand(org_name, what), inner, f), body)
+
+
+def _safe_https(url: str | None) -> str | None:
+    return url if isinstance(url, str) and url.startswith("https://") else None
+
+
+def _official_pdf_html(pdf_url: str | None) -> str:
+    safe_pdf = _safe_https(pdf_url)
+    if not safe_pdf:
+        return ""
+    return (
+        f'<p style="{S["meta"]}"><a href="{e(safe_pdf)}" style="{S["a2"]}">'
+        "Official PDF on arkleg.state.ar.us</a></p>"
+    )
+
+
+def review_invitation_email(
+    *,
+    to: str,
+    first_name: str | None,
+    sender_name: str,
+    org_name: str | None,
+    bill_id: str,
+    bill_title: str | None,
+    question: str | None,
+    note: str | None,
+    link: str,
+    expires_text: str | None,
+    pdf_url: str | None = None,
+) -> Rendered:
+    """A bill review request (POST /api/reviews): who asked, the bill as a card,
+    the sender's question and note set apart, and one button."""
+    subject = f"{sender_name} asked for your comments on {bill_id}"
+    who = f"{sender_name} at {org_name}" if org_name else sender_name
+    paras = [greeting(first_name), f"{who} asked for your comments on this bill."]
+    card = (
+        f'<div style="{S["row"]};border-top:1px solid {RULE};margin:0 0 14px">'
+        f'<p style="{S["no_plain"]};margin:0">{e(bill_id)}</p>'
+        + (f'<p style="{S["title"]}">{e(sentence(bill_title))}</p>' if bill_title else "")
+        + "</div>"
+    )
+    asks = [x for x in (question, note) if x and x.strip()]
+    callout = "".join(callout_html(x) for x in asks)
+    closing = "Read it and comment on the StateGov website. You do not need an account." + (
+        f" The link works until {expires_text}." if expires_text else ""
+    )
+    button = (
+        f'<p style="margin:20px 0"><a href="{e(link)}" style="display:inline-block;background:{INK};'
+        f"color:{PAPER};font-weight:600;font-size:15px;text-decoration:none;padding:12px 20px;"
+        f'border-radius:6px">Open the bill</a></p>'
+    )
+    safe_pdf = _safe_https(pdf_url)
+    pdf_html = (
+        f'<p style="{S["meta"]}"><a href="{e(safe_pdf)}" style="{S["a2"]}">Official PDF on arkleg.state.ar.us</a></p>'
+        if safe_pdf
+        else ""
+    )
+    f = Footer(
+        to=to,
+        why=f"{sender_name} asked you about {bill_id} through StateGov.",
+        change_label=f"To stop these requests, tell {sender_name}",
+    )
+    inner = (
+        f'<h1 style="{S["h1"]}">{e(subject)}</h1>'
+        + "".join(f'<p style="{S["p"]}">{e(p)}</p>' for p in paras)
+        + card
+        + callout
+        + f'<p style="{S["p"]}">{e(closing)}</p>'
+        + button
+        + pdf_html
+    )
+    lines = [*paras, bill_id + (f": {sentence(bill_title)}" if bill_title else ""), *asks, closing]
+    lines.append(f"Open the bill: {link}")
+    if safe_pdf:
+        lines.append(f"Official PDF: {safe_pdf}")
+    body = "\n\n".join(lines) + "\n" + "\n".join(_footer_text(f))
+    return Rendered(subject, _page(subject, _brand(org_name, "Comments requested"), inner, f), body)
 
 
 # ---------------------------------------------------------------------------
@@ -383,11 +497,11 @@ def signin_link_email(
     subject = "Your StateGov sign-in link"
     who = admin_name or "An admin of your organization"
     paras = [
-        f"Hi {first_name}," if first_name else "Hello,",
+        greeting(first_name),
         f"{who} sent you a link to sign in to StateGov"
         + (f" for {org_name}." if org_name else "."),
-        f"It works once and expires in {minutes} minutes. Once you are in, you can set a new"
-        " password from your account settings.",
+        f"It works once and expires in {minutes} minutes.",
+        SIGNIN_CODE_LINE,
         "If you did not ask for this, you can ignore it.",
     ]
     f = Footer(
@@ -402,6 +516,41 @@ def signin_link_email(
     )
     body = "\n\n".join([*paras, f"Sign in to StateGov: {link}"]) + "\n" + "\n".join(_footer_text(f))
     return Rendered(subject, _page(subject, _brand(org_name, "Sign-in link"), inner, f), body)
+
+
+def member_invite_email(
+    *,
+    to: str,
+    admin_name: str | None,
+    org_name: str | None,
+    role_label: str,
+    link: str,
+) -> Rendered:
+    """An admin invited this address to the organization. `link` is Clerk's
+    invitation link (it carries a ticket; never logged or stored). One line
+    says how sign-in works after that."""
+    where = org_name or "their organization"
+    who = admin_name or "An admin"
+    subject = f"Join {where} on StateGov"
+    paras = [
+        "Hi,",
+        f"{who} invited you to {where} on StateGov as {role_label}.",
+        SIGNIN_CODE_LINE,
+    ]
+    f = Footer(
+        to=to,
+        why=f"An admin of {where} invited this address.",
+        change_label="Invitations are sent only when an admin asks",
+    )
+    inner = (
+        f'<h1 style="{S["h1"]}">{e(subject)}</h1>'
+        + "".join(f'<p style="{S["p"]}">{e(p)}</p>' for p in paras)
+        + f'<p style="{S["p"]}"><a href="{e(link)}" style="{S["a"]}">Accept the invitation</a></p>'
+    )
+    body = (
+        "\n\n".join([*paras, f"Accept the invitation: {link}"]) + "\n" + "\n".join(_footer_text(f))
+    )
+    return Rendered(subject, _page(subject, _brand(org_name, "Invitation"), inner, f), body)
 
 
 # ---------------------------------------------------------------------------
@@ -466,7 +615,7 @@ def _report_row_text(b: ReportBill) -> list[str]:
     for d, t in b.moves[:4]:
         lines.append(f"  {_short_day(d)}: {t}")
     for nm, st, pdf in b.amendments[:4]:
-        lines.append(f"  {nm}, {st}." + (f" PDF: {pdf}" if pdf else ""))
+        lines.append(f"  {nm}, {sentence(st)}" + (f" PDF: {pdf}" if pdf else ""))
         if nm in b.amendment_tags:
             lines.append(f"    {b.amendment_tags[nm].line}")
     if b.status:
@@ -526,7 +675,11 @@ def weekly_report_email(
     f = Footer(
         to=to,
         why=f"{org_name or 'The sender'} added you to the recipients of this weekly report.",
-        change_label="To change who gets it, reply to this email",
+        change_label=(
+            f"To change who gets it, write to {owner_email}"
+            if owner_email
+            else "To change who gets it, ask the person who set up this report"
+        ),
         change_note=None,
         preview=preview,
     )
@@ -564,7 +717,7 @@ def report_send_email(
     subject = (subject or "").strip() or (
         f"{title}, week ending {week_label}" if week_label else title
     )
-    paras = [f"Hi {first_name}," if first_name else "Hello,"]
+    paras = [greeting(first_name)]
     paras.append(f"{sender_name} sent you this report from StateGov.")
     if note:
         paras.append(note)
@@ -577,7 +730,7 @@ def report_send_email(
     f = Footer(
         to=to,
         why=f"{sender_name} sent you this report through StateGov.",
-        change_label="To stop these, reply and tell the sender",
+        change_label=f"To stop these, tell {sender_name}",
     )
     body, lines = _report_body(_report_lede(moved, quiet), paras, moved, report_url)
     inner = f'<h1 style="{S["h1"]}">{e(subject)}</h1>' + body
@@ -603,14 +756,34 @@ def _bill_notice(
     link_label: str,
     why: str,
     change_label: str,
+    change_url: str | None = None,
+    pdf_url: str | None = None,
+    note: str | None = None,
+    note_by: str | None = None,
 ) -> Rendered:
-    f = Footer(to=to, why=why, change_label=change_label)
+    f = Footer(to=to, why=why, change_label=change_label, change_url=change_url)
+    safe_pdf = _safe_https(pdf_url)
+    pdf_html = (
+        f'<p style="{S["p"]}"><a href="{e(safe_pdf)}" style="{S["a2"]}">Official PDF on arkleg.state.ar.us</a></p>'
+        if safe_pdf
+        else ""
+    )
+    note_label = f"Note from {note_by}:" if note_by else "Note:"
+    note_html = (
+        f'<p style="{S["meta"]};margin:0 0 4px">{e(note_label)}</p>' + callout_html(note) if note else ""
+    )
     inner = (
         f'<h1 style="{S["h1"]}">{e(subject)}</h1>'
         + "".join(f'<p style="{S["p"]}">{e(p)}</p>' for p in paras)
+        + note_html
         + f'<p style="{S["p"]}"><a href="{e(link)}" style="{S["a"]}">{e(link_label)}</a></p>'
+        + pdf_html
     )
-    body = "\n\n".join([*paras, f"{link_label}: {link}"]) + "\n" + "\n".join(_footer_text(f))
+    links = [f"{link_label}: {link}"]
+    if safe_pdf:
+        links.append(f"Official PDF: {safe_pdf}")
+    noted = [f"{note_label}\n{note}"] if note else []
+    body = "\n\n".join([*paras, *noted, *links]) + "\n" + "\n".join(_footer_text(f))
     return Rendered(subject, _page(subject, _brand(org_name, what), inner, f), body)
 
 
@@ -627,8 +800,8 @@ def teammate_share_email(
 ) -> Rendered:
     subject = f"{sender_name} shared {label} with you"
     paras = [
-        f"Hi {first_name}," if first_name else "Hello,",
-        f"{sender_name} shared {label}" + (f", {bill_title}." if bill_title else "."),
+        greeting(first_name),
+        f"{sender_name} shared {label}" + (f", {sentence(bill_title)}" if bill_title and bill_title.strip() else "."),
     ]
     if note:
         paras.append(note)
@@ -641,7 +814,7 @@ def teammate_share_email(
         link=link,
         link_label="Open it in StateGov",
         why=f"{sender_name} shared this with you through StateGov.",
-        change_label="To stop these, reply and tell the sender",
+        change_label=f"To stop these, tell {sender_name}",
     )
 
 
@@ -649,18 +822,25 @@ def watchlist_added_email(
     *,
     to: str,
     first_name: str | None,
-    adder_name: str,
+    adder_name: str | None,
     org_name: str | None,
     list_name: str,
     bill_id: str,
     bill_title: str | None,
     link: str,
+    pdf_url: str | None = None,
+    settings_url: str | None = None,
+    note: str | None = None,
 ) -> Rendered:
+    """A person added a bill to a watch list. `adder_name` is the person who
+    added it; None says the list's people added it, never a guessed name.
+    `note` is the adder's reason, set apart under the bill line."""
     subject = f"New bill on {list_name}: {bill_id}"
+    who = adder_name.strip() if adder_name and adder_name.strip() else "Your team"
+    added = f"{who} added {bill_id} to {list_name}"
     paras = [
-        f"Hi {first_name}," if first_name else "Hello,",
-        f"{adder_name} added {bill_id} to {list_name}"
-        + (f": {bill_title}." if bill_title else "."),
+        greeting(first_name),
+        sentence(f"{added}: {bill_title.strip()}") if bill_title and bill_title.strip() else sentence(added),
     ]
     return _bill_notice(
         to=to,
@@ -671,7 +851,11 @@ def watchlist_added_email(
         link=link,
         link_label="Open the bill in StateGov",
         why=f"You follow {list_name} for {org_name or 'your organization'}.",
-        change_label="To change what you hear about this list, reply to this email",
+        change_label="Change what you hear about this list",
+        change_url=settings_url or app_url("#/settings"),
+        pdf_url=pdf_url,
+        note=note.strip() if note and note.strip() else None,
+        note_by=adder_name.strip() if adder_name and adder_name.strip() else None,
     )
 
 
@@ -698,6 +882,13 @@ def when_label(t: datetime | None) -> str | None:
 
 
 @dataclass
+class AgendaDocument:
+    label: str
+    url: str
+    file_type: str | None = None
+
+
+@dataclass
 class AgendaItem:
     id: str  # "<bill key>@<meeting key>", one bill on one meeting's agenda
     bill_key: str
@@ -709,6 +900,7 @@ class AgendaItem:
     location: str | None = None
     position: int | None = None
     agenda_url: str | None = None
+    documents: list[AgendaDocument] = field(default_factory=list)
 
 
 @dataclass
@@ -716,6 +908,18 @@ class AgendaGroup:
     list_id: str
     list_name: str
     items: list[AgendaItem] = field(default_factory=list)
+
+
+_AGENDA_MAX_EXHIBITS = 8
+
+
+def _safe_agenda_docs(docs: list[AgendaDocument]) -> list[AgendaDocument]:
+    out: list[AgendaDocument] = []
+    for d in docs:
+        safe = _safe_https(d.url)
+        if safe:
+            out.append(AgendaDocument(label=d.label or "Exhibit", url=safe, file_type=d.file_type))
+    return out
 
 
 def _agenda_meta(it: AgendaItem) -> list[str]:
@@ -755,14 +959,27 @@ def agenda_email(
 
     def row(it: AgendaItem) -> str:
         meta = " · ".join(e(x) for x in _agenda_meta(it))
+        agenda_href = _safe_https(it.agenda_url)
         links = f'<a href="{e(it.url)}" style="{S["a"]}">Open in StateGov</a>' + (
-            f' · <a href="{e(it.agenda_url)}" style="{S["a2"]}">Agenda</a>' if it.agenda_url else ""
+            f' · <a href="{e(agenda_href)}" style="{S["a2"]}">Agenda</a>' if agenda_href else ""
         )
+        safe_docs = _safe_agenda_docs(it.documents)
+        exhibit_html = ""
+        if safe_docs:
+            shown = safe_docs[:_AGENDA_MAX_EXHIBITS]
+            doc_links = " · ".join(
+                f'<a href="{e(d.url)}" style="{S["a2"]}">{e(d.label)}</a>' for d in shown
+            )
+            extra = len(safe_docs) - len(shown)
+            more = f" · +{extra} more" if extra > 0 else ""
+            exhibit_html = f'<p style="{S["meta"]}">Exhibits: {doc_links}{more}</p>'
         return (
             f'<div style="{S["row"]}"><a href="{e(it.url)}" style="{S["no"]}">{e(it.bill_id)}</a> '
             + (f'<span style="{S["des"]}">{e(it.committee)}</span>' if it.committee else "")
             + (f'<p style="{S["title"]}">{e(it.title)}</p>' if it.title else "")
-            + f'<p style="{S["meta"]}">{meta + " · " if meta else ""}{links}</p></div>'
+            + f'<p style="{S["meta"]}">{meta + " · " if meta else ""}{links}</p>'
+            + exhibit_html
+            + "</div>"
         )
 
     inner = f'<h1 style="{S["h1"]}">{e(subject)}</h1>' + "".join(
@@ -780,8 +997,16 @@ def agenda_email(
             if meta:
                 lines.append("  " + ". ".join(meta) + ".")
             lines.append(f"  Open in StateGov: {it.url}")
-            if it.agenda_url:
-                lines.append(f"  Agenda: {it.agenda_url}")
+            agenda_href = _safe_https(it.agenda_url)
+            if agenda_href:
+                lines.append(f"  Agenda: {agenda_href}")
+            safe_docs = _safe_agenda_docs(it.documents)
+            for doc in safe_docs[:_AGENDA_MAX_EXHIBITS]:
+                lines.append(f"  Exhibit: {doc.label} ({doc.url})")
+            if len(safe_docs) > _AGENDA_MAX_EXHIBITS:
+                lines.append(
+                    f"  +{len(safe_docs) - _AGENDA_MAX_EXHIBITS} more exhibits on StateGov."
+                )
         lines.append("")
     lines += _footer_text(f)
     return Rendered(

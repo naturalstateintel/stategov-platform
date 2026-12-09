@@ -390,7 +390,6 @@ def test_viewer_reads_but_never_writes(as_member):
     for method, path, body in [
         ("put", "/api/org/bills/bill:2025R:HB10", {"position": "oppose"}),
         ("delete", "/api/org/bills/bill:2025R:HB10", None),
-        ("put", "/api/org/notes/n-v", {"bill_ref": "bill:2025R:HB10", "body": "x"}),
         ("put", "/api/org/saved-reports/rpt-2", {"doc": {}}),
         ("delete", "/api/org/saved-reports/rpt-1", None),
         ("put", "/api/org/experts/ex-2", {"doc": {}}),
@@ -406,6 +405,9 @@ def test_viewer_reads_but_never_writes(as_member):
     ]:
         r = getattr(v, method)(path, json=body) if body is not None else getattr(v, method)(path)
         assert r.status_code == 403, (method, path, r.status_code)
+    # A viewer is a team leader (team_roles.py): notes and mark-up, yes.
+    r = v.put("/api/org/notes/n-v", json={"bill_ref": "bill:2025R:HB10", "body": "x"})
+    assert r.status_code == 200, r.text
     # but a viewer sets their own alert level
     r = v.put(f"/api/org/alert-routing/my-list1/levels/u:user_{run}v", json={"level": "digest"})
     assert r.status_code == 200

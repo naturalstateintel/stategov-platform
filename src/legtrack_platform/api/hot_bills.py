@@ -31,6 +31,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ..auth import get_member_claims, request_user
 from ..db import get_session
 from ..org_roles import workspace_for
+from ..visibility import hidden_refs
 
 DbSession = Annotated[AsyncSession, Depends(get_session)]
 Claims = Annotated[dict, Depends(get_member_claims)]
@@ -90,8 +91,9 @@ async def list_hot_bills(
     hot_only = await db.scalar(
         text("SELECT hot_bills_only FROM user_sms_channels WHERE user_id = :uid"), {"uid": uid}
     )
+    hidden = await hidden_refs(db, [r["bill_ref"] for r in rows])
     return {
-        "hot_bills": [_out(r) for r in rows],
+        "hot_bills": [_out(r) for r in rows if r["bill_ref"] not in hidden],
         "hot_bills_only": True if hot_only is None else bool(hot_only),
         "max": MAX_HOT_BILLS,
     }

@@ -439,6 +439,7 @@ async def list_tenant_alerts(
                        ON tws.id = e.subscription_item_id
                 WHERE e.tenant_key = :tk
                   AND coalesce(e.payload->>'baseline', 'false') != 'true'
+                  AND (e.bill_id IS NULL OR NOT bill_is_hidden(e.bill_id))
                 ORDER BY e.created_at DESC, e.seq DESC
                 LIMIT :limit
                 """

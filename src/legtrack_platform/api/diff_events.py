@@ -138,7 +138,7 @@ async def list_diff_events(
         LEFT JOIN sessions s ON s.id = b.session_id
         LEFT JOIN tracked_bills tb
             ON tb.user_id = e.user_id AND tb.bill_id = e.bill_id
-        WHERE {where_sql}
+        WHERE ({where_sql}) AND (e.bill_id IS NULL OR NOT bill_is_hidden(e.bill_id))
         ORDER BY e.seq ASC
         LIMIT :lim
         """

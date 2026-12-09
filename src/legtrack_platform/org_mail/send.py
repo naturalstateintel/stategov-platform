@@ -76,6 +76,10 @@ KINDS = (
     # to the workspace's admins and the request's sender.
     "review_reminder",
     "review_overdue_digest",
+    # An admin's invitation to the organization, sent by StateGov in place of
+    # Clerk's own email (ORG_MAIL_MEMBER_INVITES, api/org_members.py). Anything
+    # short of "sent" falls back to Clerk's email, so nobody goes uninvited.
+    "member_invite",
 )
 # Kinds behind the pilot gate (ORG_MAIL_NEW_KINDS_ONLY_TO) as well as every other rule.
 NEW_KINDS = ("agenda_now", "evening_digest", "member_signin_link")
@@ -91,6 +95,11 @@ PLAN_KINDS = (
 PLAN_NOT_ENTITLED = "plan_not_entitled"
 
 _NAME_BAD = re.compile(r'[\r\n"<>\\]')
+_HEADER_CRLF = re.compile(r"[\r\n]+")
+
+
+def _clean_subject(subject: str) -> str:
+    return _HEADER_CRLF.sub(" ", subject or "").strip()
 
 
 @dataclass
@@ -199,7 +208,7 @@ async def _claim(db: AsyncSession, m: Message) -> uuid.UUID | None:
                 "owner": m.owner_key,
                 "org": m.org_id,
                 "to": m.to,
-                "subject": m.subject[:300],
+                "subject": _clean_subject(m.subject)[:300],
                 "items": m.items,
                 "meta": json.dumps(m.meta, default=str),
             },
@@ -223,7 +232,7 @@ async def _claim(db: AsyncSession, m: Message) -> uuid.UUID | None:
             ),
             {
                 "dk": m.dedupe_key,
-                "subject": m.subject[:300],
+                "subject": _clean_subject(m.subject)[:300],
                 "items": m.items,
                 "meta": json.dumps(m.meta, default=str),
                 "most": MAX_ATTEMPTS,
@@ -259,6 +268,7 @@ async def _finish(
 async def deliver(db: AsyncSession, m: Message) -> str:
     """Send or log one message. Returns its status, or 'duplicate'."""
     m.to = normalize_email(m.to)
+    m.subject = _clean_subject(m.subject)
     if m.kind not in KINDS:
         raise ValueError(f"unknown org mail kind {m.kind}")
     entitled: bool | None = True

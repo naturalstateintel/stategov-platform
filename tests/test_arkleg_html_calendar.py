@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import json
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import asyncpg
@@ -72,7 +72,7 @@ def test_parse_calendar_extracts_meeting_documents() -> None:
 
     docs_57451 = out["57451"].documents
     assert [d.label for d in docs_57451] == [
-        "B.  Contracts Submitted for Review May 6 2026"
+        "B. Contracts Submitted for Review May 6 2026"
     ]
     assert docs_57451[0].file_type == "PDF"
     assert docs_57451[0].item_order == 1
@@ -164,7 +164,6 @@ async def _seed_scheduled_meeting(conn, meeting_uuid: uuid.UUID) -> None:
 async def test_write_agenda_snapshot_writes_row(db):
     """write_agenda_snapshot inserts a row in agenda_snapshots with the
     correct meeting_id and bill_ids JSON array."""
-    run_id = uuid.uuid4().hex[:8]
     meeting_id = uuid.uuid4()
     bill_a = uuid.uuid4()
     bill_b = uuid.uuid4()
@@ -359,7 +358,7 @@ async def test_ftp_path_writes_agenda_snapshots_post_bulk_insert(db):
                 bid, sid, f"HB{run_id}{bid.hex[:4]}", i + 1,
             )
 
-        base_dt = datetime.now(timezone.utc).replace(hour=15, minute=0, second=0, microsecond=0)
+        base_dt = datetime.now(UTC).replace(hour=15, minute=0, second=0, microsecond=0)
         future_dt_bills = base_dt + timedelta(days=7)
         future_dt_nobills = base_dt + timedelta(days=8)
 

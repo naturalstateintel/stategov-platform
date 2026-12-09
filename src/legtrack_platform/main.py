@@ -13,6 +13,7 @@ from .api import (
     alert_channels,
     alert_policy,
     anomalies,
+    bill_alert_mutes,
     bills,
     calendar,
     changes,
@@ -34,6 +35,7 @@ from .api import (
     hearings,
     hot_bills,
     internal_onboarding,
+    legislator_links,
     legislators,
     live,
     me,
@@ -175,6 +177,7 @@ def create_app() -> FastAPI:
     app.include_router(hearings.router, prefix="/api")
     app.include_router(hot_bills.router, prefix="/api")
     app.include_router(internal_onboarding.router, prefix="/api")
+    app.include_router(legislator_links.router, prefix="/api")
     app.include_router(legislators.router, prefix="/api")
     app.include_router(live.router, prefix="/api")
     app.include_router(me.router, prefix="/api")
@@ -189,6 +192,8 @@ def create_app() -> FastAPI:
     # org_workspace's /org/{collection} routes.
     app.include_router(watch_list_scope.router, prefix="/api")
     app.include_router(watch_list_radar.router, prefix="/api")
+    # Before org_workspace: its GET /org/{collection} would take /org/alert-mutes.
+    app.include_router(bill_alert_mutes.router, prefix="/api")
     app.include_router(org_shares.router, prefix="/api")
     app.include_router(org_reports.router, prefix="/api")
     # The org review desk: lanes by bill number, reviews, referrals to sections.

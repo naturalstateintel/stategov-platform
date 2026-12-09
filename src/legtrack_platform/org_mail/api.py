@@ -55,8 +55,12 @@ def is_org_admin(claims: dict) -> bool:
 
 
 def _first(name: str | None) -> str | None:
+    """A greeting's first name. Never an email address: a recipient saved with
+    only an address in the name field is greeted "Hi," instead."""
     w = (name or "").strip().split()
-    return w[0][:40] if w else None
+    if not w or "@" in w[0]:
+        return None
+    return w[0].strip(",;:")[:40] or None
 
 
 def _day(dt: datetime) -> str:
@@ -73,6 +77,10 @@ async def _who(db: AsyncSession, claims: dict) -> tuple[str, sources.Owner]:
     org = active_org_id(claims)
     if org:
         o.org_id = org
+        # Mail sent from an organization goes out under that organization's
+        # name (its report branding, else its tenant or Clerk name), never the
+        # sender's own personal brand or None.
+        o.org_name = await sources.org_display_name(db, org) or o.org_name
     return o.key, o
 
 
@@ -101,6 +109,7 @@ async def feedback_requests(
             due_text=due_text,
             link=_link(row["token"]),
             expires_text=_day(row["expires_at"]),
+            pdf_url=bill.get("pdf_url"),
         )
         st = await deliver(
             db,
@@ -188,6 +197,12 @@ async def send_log(claims: Claims, db: DbSession, limit: int = 100) -> dict:
     }
 
 
+def _official_pdf(session_code: str | None, bill_number: str | None, jurisdiction: str | None) -> str | None:
+    from ..api.reviews import _official_pdf as official
+
+    return official(session_code, bill_number, jurisdiction)
+
+
 class NudgeIn(BaseModel):
     due_text: str | None = Field(default=None, max_length=60)
 
@@ -206,12 +221,15 @@ async def nudge(review_id: str, rid: str, body: NudgeIn, claims: Claims, db: DbS
                 text(
                     """
                 SELECT rr.id, rr.token_sealed, rr.email, rr.name, rr.status, rr.expires_at, rr.revoked_at,
-                       r.sender_name, r.sender_tenant_key, b.bill_id AS bill_number, b.title
+                       r.sender_name, r.sender_tenant_key, b.bill_id AS bill_number, b.title,
+                       s.code AS session_code, s.jurisdiction
                 FROM review_recipients rr
                 JOIN review_requests r ON r.id = rr.request_id
                 JOIN users u ON u.id = r.sender_user_id
                 JOIN bills b ON b.id = r.bill_id
+                JOIN sessions s ON s.id = b.session_id
                 WHERE rr.id = :rid AND r.id = :req AND u.clerk_user_id = :sub
+                  AND NOT bill_is_hidden(b.id)
                 """
                 ),
                 {"rid": rec, "req": req, "sub": claims["sub"]},
@@ -250,6 +268,7 @@ async def nudge(review_id: str, rid: str, body: NudgeIn, claims: Claims, db: DbS
         due_text=(body.due_text or "").strip() or None,
         link=_link(token),
         expires_text=None,
+        pdf_url=_official_pdf(row["session_code"], row["bill_number"], row["jurisdiction"]),
     )
     st = await deliver(
         db,
@@ -299,7 +318,7 @@ async def report_preview(report_id: str, claims: Claims, db: DbSession) -> dict:
         )
     o = await sources.owner(db, owner_key)
     send = doc.get("send") or {}
-    keys, _name = await jobs.report_bills(db, owner_key, str(doc.get("scope") or "all"))
+    keys, _name = await jobs.report_bills(db, owner_key, sources.report_scopes(doc))
     end = datetime.now(UTC).astimezone(jobs.CENTRAL).date()
     moved, quiet = await jobs.week_of(db, keys, end - timedelta(days=6), end, None, owner_key)
     to = (send.get("to") or [o.email or "you@example.com"])[0]

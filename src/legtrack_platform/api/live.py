@@ -26,7 +26,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import live_hearings
 from ..db import get_session
-from ..models import Committee, ScheduledMeeting
+from ..models import Committee, ScheduledMeeting, Session
+from ..visibility import all_hidden_refs
 from .hearings import CommitteeInfo, _committee_info
 
 DbSession = Annotated[AsyncSession, Depends(get_session)]
@@ -103,6 +104,32 @@ def _chamber(committee: Committee | None, *texts: str | None) -> str | None:
     return None
 
 
+def _hidden_by_session(refs: list[str]) -> dict[str, set[str]]:
+    """'2027R:SB1' refs as {'2027R': {'SB1'}}."""
+    out: dict[str, set[str]] = {}
+    for ref in refs:
+        code, _, measure = ref.partition(":")
+        if measure:
+            out.setdefault(code.upper(), set()).add(measure.upper())
+    return out
+
+
+def _without_hidden(current: dict | None, agenda: list[dict], hidden: set[str]):
+    """The live item and agenda with an operator-hidden bill left out. A hidden
+    bill under discussion reads as no current item, never its measure number."""
+    if not hidden:
+        return current, agenda
+
+    def is_hidden(item) -> bool:
+        bill = (item or {}).get("bill")
+        return bool(bill) and str(bill).replace(" ", "").upper() in hidden
+
+    return (
+        None if is_hidden(current) else current,
+        [i for i in agenda if not is_hidden(i)],
+    )
+
+
 @router.get("/live/hearings", response_model=LiveHearingsOut)
 async def list_live_hearings(db: DbSession) -> LiveHearingsOut:
     now = datetime.now(live_hearings.AR_TZ)
@@ -110,12 +137,25 @@ async def list_live_hearings(db: DbSession) -> LiveHearingsOut:
     local_date = func.date(func.timezone("America/Chicago", ScheduledMeeting.meeting_date))
     rows = (
         await db.execute(
-            select(ScheduledMeeting, Committee)
+            select(ScheduledMeeting, Committee, Session.code)
             .outerjoin(Committee, Committee.id == ScheduledMeeting.committee_id)
+            .outerjoin(Session, Session.id == Committee.session_id)
             .where(ScheduledMeeting.jurisdiction == "AR", local_date == day)
         )
     ).all()
-    by_mid = {m.arkleg_meeting_id: (m, c) for m, c in rows}
+    by_mid = {m.arkleg_meeting_id: (m, c) for m, c, _code in rows}
+    session_by_mid = {m.arkleg_meeting_id: code for m, _c, code in rows}
+    hidden = _hidden_by_session(await all_hidden_refs(db))
+    latest_session = (
+        await db.scalar(
+            select(Session.code)
+            .where(Session.jurisdiction == "AR")
+            .order_by(Session.year.desc(), Session.start_date.desc().nulls_last())
+            .limit(1)
+        )
+        if hidden
+        else None
+    )
     skip = {
         mid
         for mid, (m, _c) in by_mid.items()
@@ -129,6 +169,12 @@ async def list_live_hearings(db: DbSession) -> LiveHearingsOut:
         if parsed["status"] != "live":
             continue
         m, c = by_mid.get(link.arkleg_meeting_id, (None, None))
+        hidden_here = hidden.get(
+            (session_by_mid.get(link.arkleg_meeting_id) or latest_session or "").upper(), set()
+        )
+        current_item, agenda = _without_hidden(
+            parsed["current_item"], parsed["agenda"], hidden_here
+        )
         if live_hearings.is_non_official(parsed["title"]) or live_hearings.is_non_official(
             m.description if m else None
         ):
@@ -145,8 +191,8 @@ async def list_live_hearings(db: DbSession) -> LiveHearingsOut:
                 chamber=_chamber(c, m.description if m else None, parsed["title"]),
                 title=parsed["title"] or (m.description if m and m.description else ""),
                 status="live",
-                current_item=parsed["current_item"],
-                agenda=parsed["agenda"],
+                current_item=current_item,
+                agenda=agenda,
                 stream=LiveStream(
                     hls_url=live_hearings.reader.stream_url(link.sliq_content_id),
                     page_url=link.page_url,

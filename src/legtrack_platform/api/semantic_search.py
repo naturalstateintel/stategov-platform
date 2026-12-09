@@ -76,6 +76,7 @@ _SEARCH_SQL = text(
     JOIN bills b ON b.id = be.bill_id
     JOIN sessions s ON s.id = b.session_id
     WHERE be.model = :model
+      AND NOT bill_is_hidden(b.id)
       AND (CAST(:jurisdiction AS text) IS NULL OR s.jurisdiction = :jurisdiction)
       AND (CAST(:session_code AS text) IS NULL OR s.code = :session_code)
     ORDER BY be.embedding <=> CAST(:qvec AS vector)

@@ -74,7 +74,7 @@ EXPORTED = {
     "org_review_routing_rules", "org_mail_sends", "org_audit_events", "org_ai_settings",
     "report_public_snapshots", "org_shares",
     "org_member_roles", "org_member_list_scope", "watch_list_viewer_grants",
-    "watch_list_keyword_ignores",
+    "watch_list_keyword_ignores", "org_list_add_notices", "org_bill_alert_mutes",
 }
 
 # Read for a personal workspace only (account_purge.PERSON_TABLES).
@@ -319,6 +319,18 @@ async def export_workspace(
     )
     out["shares"] = await _rows(
         db, "SELECT * FROM org_shares WHERE tenant_key = :tk ORDER BY created_at, id", p
+    )
+    out["list_add_notices"] = await _rows(
+        db,
+        "SELECT id, list_id, bill_key, requested_by, origin, due_at, status, created_at "
+        "FROM org_list_add_notices WHERE tenant_key = :tk ORDER BY created_at, id",
+        p,
+    )
+    out["alert_mutes"] = await _rows(
+        db,
+        "SELECT user_id, bill_key, created_at FROM org_bill_alert_mutes WHERE tenant_key = :tk "
+        "ORDER BY created_at, user_id, bill_key",
+        p,
     )
     out["audit_log"] = await _rows(
         db,

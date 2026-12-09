@@ -167,6 +167,7 @@ async def amendment_alerts(
         if isinstance(a, list) and len(a) >= 4
     }
     lists = [wl for wl in await sources.watch_lists(db) if wl.amend_on and wl.bills]
+    mutes = await sources.alert_mutes(db, sorted({wl.owner_key for wl in lists}) or None)
     counts: dict[str, int] = defaultdict(int)
     if not found or not lists:
         return dict(counts)
@@ -203,17 +204,19 @@ async def amendment_alerts(
         if not hits:
             continue
         for p in sources.people_of(wl, o):
+            # A bill this person muted (one tap on the bill) sends them nothing.
+            p_hits = [(aid, t) for aid, t in hits if not mutes.muted(wl.owner_key, p, aid.split("|")[0])]
             for kind in ("now", "digest"):
                 if kind == "now" and p.level == "digest":
                     # A Hot Bill's amendment goes out right away to a digest
                     # reader as well; their digest still carries every other bill.
-                    pick = [aid for aid, t in hits if t >= fresh_from and aid.split("|")[0] in top]
+                    pick = [aid for aid, t in p_hits if t >= fresh_from and aid.split("|")[0] in top]
                 elif p.level != kind:
                     continue
                 elif kind == "now":
-                    pick = [aid for aid, t in hits if t >= fresh_from]
+                    pick = [aid for aid, t in p_hits if t >= fresh_from]
                 else:
-                    pick = [aid for aid, t in hits if digest_day and _central_day(t) == digest_day]
+                    pick = [aid for aid, t in p_hits if digest_day and _central_day(t) == digest_day]
                 if not pick:
                     continue
                 b = batches.setdefault((wl.owner_key, p.email, kind), {"person": p, "groups": {}})
@@ -280,7 +283,7 @@ async def amendment_alerts(
         else:
             change_url = None
             note = (
-                f"Reply to this email to ask {o.email or 'the sender'} to change it."
+                f"To change it, write to {o.email}."
                 if o.email
                 else None
             )
@@ -380,7 +383,10 @@ _CALLER: Any = object()
 
 
 async def report_bills(
-    db: AsyncSession, owner_key: str, scope: str, visible: frozenset[str] | None = _CALLER
+    db: AsyncSession,
+    owner_key: str,
+    scope: str | list[str],
+    visible: frozenset[str] | None = _CALLER,
 ) -> tuple[list[str], str | None]:
     """The bill keys a report covers, and its list name when it is one list.
 
@@ -393,6 +399,22 @@ async def report_bills(
     if visible is _CALLER:
         visible = await caller_visible_lists(db, owner_key)
     lists = [wl for wl in await sources.watch_lists(db) if wl.owner_key == owner_key]
+    # Several lists (doc.scopes): the bills on any of them. One list or "all"
+    # reads exactly as before.
+    if isinstance(scope, list):
+        wanted = [s for s in scope if s] or ["all"]
+        if len(wanted) == 1:
+            scope = wanted[0]
+        elif "all" in wanted:
+            scope = "all"
+        else:
+            if visible is not None:
+                if any(wl.list_id in wanted and wl.list_id not in visible for wl in lists):
+                    raise list_not_found()
+                lists = [wl for wl in lists if wl.list_id in visible]
+            picked = [wl for wl in lists if wl.list_id in wanted]
+            names = [wl.name for wl in picked]
+            return sorted({b for wl in picked for b in wl.bills}), (", ".join(names) if names else None)
     if visible is not None:
         if any(wl.list_id == scope for wl in lists) and scope not in visible:
             raise list_not_found()
@@ -434,7 +456,7 @@ async def week_report(
                     """
                 SELECT s.code || ':' || b.bill_id AS key, b.id, b.bill_id, b.title, b.status
                 FROM bills b JOIN sessions s ON s.id = b.session_id
-                WHERE (s.code || ':' || b.bill_id) = ANY(:keys)
+                WHERE (s.code || ':' || b.bill_id) = ANY(:keys) AND NOT bill_is_hidden(b.id)
                 """
                 ),
                 {"keys": keys},
@@ -562,7 +584,7 @@ async def weekly_reports(db: AsyncSession, now: datetime) -> dict[str, int]:
         if local.isoweekday() != sch.day or (local.hour, local.minute) < (hh, mm):
             continue
         o = await sources.owner(db, sch.owner_key)
-        keys, list_name = await report_bills(db, sch.owner_key, sch.scope)
+        keys, list_name = await report_bills(db, sch.owner_key, sch.scopes or sch.scope)
         end = local.date()
         reply_to = sch.reply_to or o.email
         if o.hold_by_address:  # sources.Owner.hold_by_address; tried again next pass

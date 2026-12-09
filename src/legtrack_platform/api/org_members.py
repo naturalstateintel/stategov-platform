@@ -73,6 +73,7 @@ from ..db import get_session
 from ..email_links import normalize_email
 from ..org_mail import templates
 from ..org_mail.send import Message, deliver
+from ..org_mail.send import mode as mail_mode
 from ..org_roles import (
     RANK,
     Workspace,
@@ -83,6 +84,7 @@ from ..org_roles import (
     read_app_role,
     workspace_for,
 )
+from ..team_roles import tier
 from ..watch_list_scope import allows, visible_lists
 
 logger = logging.getLogger(__name__)
@@ -199,8 +201,9 @@ async def _members(ws: Workspace, db: AsyncSession) -> list[dict]:
 async def save_app_role(
     db: AsyncSession, org_id: str, user_id: str, email: str | None, role: str, by: str
 ) -> None:
-    """Keep the app-level role (org_member_roles). Owner is never stored."""
-    if role not in ("viewer", "editor", "admin"):
+    """Keep the app-level role (org_member_roles). Owner is never stored.
+    'team_leader' is stored as asked; it reads as the viewer rank."""
+    if role not in ("viewer", "editor", "admin", "team_leader"):
         return
     await db.execute(
         text(
@@ -258,7 +261,8 @@ async def _audit(
 
 class InviteIn(BaseModel):
     email: str = Field(min_length=3, max_length=254)
-    role: Literal["admin", "editor", "member", "viewer"] = "editor"
+    # team_leader is the viewer rank (team_roles.py); Clerk holds it as viewer.
+    role: Literal["admin", "editor", "member", "viewer", "team_leader"] = "editor"
 
     @field_validator("email")
     @classmethod
@@ -277,18 +281,75 @@ async def list_invitations(ws: Admin) -> dict:
         raise _clerk_http(e) from e
 
 
+_ROLE_LABEL = {"admin": "an admin", "editor": "an editor", "viewer": "a team leader"}
+
+
+async def _send_invitation(
+    db: AsyncSession, ws: Workspace, email: str, role: str
+) -> tuple[dict, str]:
+    """Invite `email` as `role` (a Clerk-side role: admin, editor or viewer).
+
+    With ORG_MAIL_MEMBER_INVITES on and organization mail live, the invitation
+    is StateGov's own email (templates.member_invite_email); otherwise, or when
+    that email is not sent for any reason, it is Clerk's. Returns the
+    invitation and who emailed it: "stategov" or "clerk". Clerk errors raise."""
+    s = get_settings()
+    org = ws.org_id or ""
+    redirect = s.onboarding_invite_redirect_url
+    if not (s.org_mail_member_invites and mail_mode() == "live"):
+        return await clerk_admin.clerk_invite_org_member(org, email, role, ws.user_id, redirect), "clerk"
+    inv, url = await clerk_admin.clerk_invite_org_member_quiet(org, email, role, ws.user_id, redirect)
+    st = "no_link"
+    if url:
+        try:
+            org_name = await clerk_org_name(org)
+            members, _known = await clerk_org_members(org)
+            me = next((m for m in members if m.get("user_id") == ws.user_id), None)
+            admin_name = (me or {}).get("name")
+            r = templates.member_invite_email(
+                to=email, admin_name=admin_name, org_name=org_name,
+                role_label=_ROLE_LABEL.get(role, "a member"), link=url,
+            )
+            st = await deliver(
+                db,
+                Message(
+                    kind="member_invite",
+                    dedupe_key=f"member_invite:{org}:{inv.get('id') or uuid.uuid4().hex}",
+                    to=email,
+                    subject=r.subject,
+                    html=r.html,
+                    text=r.text,
+                    owner_key=ws.tenant_key,
+                    org_id=org,
+                    org_name=org_name,
+                    meta={"invitation_id": inv.get("id"), "role": role, "by": ws.user_id},
+                ),
+            )
+        except Exception:
+            logger.exception("member invitation email failed; falling back to Clerk's")
+            st = "failed"
+    if st == "sent":
+        return inv, "stategov"
+    # Not sent (held, dry run, suppressed, failed): Clerk sends it instead.
+    logger.info("member invitation not sent by StateGov (%s); Clerk sends it", st)
+    if inv.get("id"):
+        try:
+            await clerk_admin.clerk_revoke_org_invitation(org, inv["id"], ws.user_id)
+        except ClerkError as e:
+            if e.status not in (400, 404, 409, 422):
+                raise
+    return await clerk_admin.clerk_invite_org_member(org, email, role, ws.user_id, redirect), "clerk"
+
+
 @router.post("/org/invitations", status_code=status.HTTP_201_CREATED)
 async def create_invitation(body: InviteIn, ws: Admin, db: DbSession) -> dict:
-    role = "editor" if body.role == "member" else body.role
+    role = {"member": "editor", "team_leader": "viewer"}.get(body.role, body.role)
     try:
-        inv = await clerk_admin.clerk_invite_org_member(
-            ws.org_id or "", body.email, role, ws.user_id,
-            get_settings().onboarding_invite_redirect_url,
-        )
+        inv, by = await _send_invitation(db, ws, body.email, role)
     except (ClerkNotConfiguredError, ClerkError) as e:
         raise _invite_http(e) from e
     await _audit(db, ws, "invitation.created", "invitation", inv.get("id") or "",
-                 {"email": body.email, "role": role})
+                 {"email": body.email, "role": role, "emailed_by": by})
     await db.commit()
     return inv
 
@@ -354,14 +415,12 @@ async def resend_invitation(invitation_id: InvitationId, ws: Admin, db: DbSessio
     except ClerkNotConfiguredError as e:
         raise _clerk_http(e) from e
     try:
-        inv = await clerk_admin.clerk_invite_org_member(
-            org, old["email"], role, ws.user_id,
-            get_settings().onboarding_invite_redirect_url,
-        )
+        inv, by = await _send_invitation(db, ws, old["email"], role)
     except (ClerkNotConfiguredError, ClerkError) as e:
         raise _invite_http(e) from e
     await _audit(db, ws, "invitation.resent", "invitation", inv.get("id") or "",
-                 {"email": old["email"], "role": role, "previous_id": invitation_id})
+                 {"email": old["email"], "role": role, "previous_id": invitation_id,
+                  "emailed_by": by})
     await db.commit()
     return inv
 
@@ -372,14 +431,16 @@ async def resend_invitation(invitation_id: InvitationId, ws: Admin, db: DbSessio
 
 
 class RoleIn(BaseModel):
-    role: Literal["admin", "editor", "member", "viewer"]
+    role: Literal["admin", "editor", "member", "viewer", "team_leader"]
 
 
 @router.patch("/org/members/{user_id}/role", response_model=None)
 async def change_role(
     user_id: UserId, body: RoleIn, ws: Admin, db: DbSession
 ) -> dict | JSONResponse:
-    new = "editor" if body.role == "member" else body.role
+    new = {"member": "editor", "team_leader": "viewer"}.get(body.role, body.role)
+    # What org_member_roles keeps: the tier the admin picked.
+    stored_as = "team_leader" if body.role == "team_leader" else new
     members = await _members(ws, db)
     target = _find(members, user_id)
     _not_outranked(ws, target)
@@ -390,11 +451,11 @@ async def change_role(
         # editor row for someone Clerk marks viewer, read as editor), so the
         # retry still brings the stored role into step.
         stored = await read_app_role(db, ws.org_id or "", user_id)
-        if new in ("viewer", "editor", "admin") and stored != new:
-            await save_app_role(db, ws.org_id or "", user_id, target.get("email"), new, ws.user_id)
+        if new in ("viewer", "editor", "admin") and stored != stored_as:
+            await save_app_role(db, ws.org_id or "", user_id, target.get("email"), stored_as, ws.user_id)
             forget_member(ws.org_id or "", user_id)
             await _audit(db, ws, "member.role_changed", "member", user_id,
-                         {"from": stored, "to": new, "reconciled": True})
+                         {"from": stored, "to": stored_as, "reconciled": True})
             await db.commit()
         return target
     admins = sum(1 for m in members if _is_admin(m["role"]))
@@ -406,9 +467,9 @@ async def change_role(
         )
     except (ClerkNotConfiguredError, ClerkError) as e:
         raise _clerk_http(e) from e
-    await save_app_role(db, ws.org_id or "", user_id, target.get("email"), new, ws.user_id)
+    await save_app_role(db, ws.org_id or "", user_id, target.get("email"), stored_as, ws.user_id)
     forget_member(ws.org_id or "", user_id)
-    await _audit(db, ws, "member.role_changed", "member", user_id, {"from": old, "to": new})
+    await _audit(db, ws, "member.role_changed", "member", user_id, {"from": old, "to": stored_as})
     await db.commit()
     return {**target, **{k: v for k, v in updated.items() if v is not None}, "role": new}
 
@@ -680,7 +741,13 @@ async def _guest_reviewers(db: AsyncSession, ws: Workspace, member_emails: set[s
         {"tk": ws.tenant_key, "n": ROSTER_MAX},
     )
     return [
-        {**r, "bill_count": r["active_bills"], "last_sent_at": r["last_sent_at"].isoformat()}
+        {
+            **r,
+            "bill_count": r["active_bills"],
+            "last_sent_at": r["last_sent_at"].isoformat(),
+            # The third team tier: no account, a review link, read-only here.
+            "tier": "outside_reviewer",
+        }
         for r in rows
         if r["email"] not in member_emails
     ]
@@ -713,6 +780,7 @@ async def access_roster(ws: Member, db: DbSession) -> dict:
     out_members = [
         {
             **m,
+            "tier": tier(m.get("role")),
             "last_active_at": active.get(m["user_id"]),
             "alert_channels": channels[m["user_id"]]
             if is_admin or m["user_id"] == ws.user_id

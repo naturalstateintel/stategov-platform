@@ -11,13 +11,14 @@ intact (panel 2026-05-08): "non-voting" by itself is gibberish.
 
 from __future__ import annotations
 
+import contextlib
 from datetime import datetime
 from typing import Annotated, Any
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..db import get_session
@@ -129,6 +130,47 @@ def _explainer(rule: str, payload: dict[str, Any]) -> str:
     return rule.replace("_", " ").capitalize()
 
 
+# Payload keys that name a bill by its internal UUID rather than measure number.
+_UUID_BILL_KEYS = ("bill_uuid",)
+# Payload keys holding a list of measure numbers.
+_MEASURE_LIST_KEYS = ("bill_ids", "missing_bill_ids")
+
+
+def _as_list(value: Any) -> list[Any]:
+    if value is None:
+        return []
+    return list(value) if isinstance(value, list | tuple) else [value]
+
+
+def _without_hidden(
+    payload: dict[str, Any], hidden_by_measure: dict[str, bool], hidden_uuids: set[str]
+) -> tuple[dict[str, Any], bool]:
+    """The payload with hidden bills cut, and whether the whole anomaly goes.
+
+    An anomaly about one bill (`bill_id` / `bill_uuid`) goes when that bill is
+    hidden. A list anomaly loses its hidden bills, and goes when none are left."""
+    if any(str(u) in hidden_uuids for k in _UUID_BILL_KEYS for u in _as_list(payload.get(k))):
+        return payload, True
+    single = payload.get("bill_id")
+    if isinstance(single, str) and hidden_by_measure.get(single):
+        return payload, True
+    out = payload
+    for key in _MEASURE_LIST_KEYS:
+        values = payload.get(key)
+        if not isinstance(values, list) or not values:
+            continue
+        kept = [
+            v for v in values
+            if not (isinstance(v, str) and (hidden_by_measure.get(v) or v in hidden_uuids))
+        ]
+        if len(kept) == len(values):
+            continue
+        if not kept:
+            return payload, True
+        out = {**out, key: kept}
+    return out, False
+
+
 @router.get("/anomalies", response_model=list[AnomalyOut])
 async def list_anomalies(
     db: DbSession,
@@ -152,20 +194,17 @@ async def list_anomalies(
     # Collect ids referenced in payloads so we can resolve in one round-trip each.
     leg_uuids: set[UUID] = set()
     bill_ids: set[str] = set()
+    bill_uuids: set[UUID] = set()
     for a in anomalies:
         leg = a.payload.get("legislator_id")
         if leg:
-            try:
+            with contextlib.suppress(ValueError, TypeError):
                 leg_uuids.add(UUID(leg))
-            except (ValueError, TypeError):
-                pass
         # cosponsor_cluster carries an array of legislator UUIDs.
         for leg_id in a.payload.get("legislator_ids", []) or []:
             if isinstance(leg_id, str):
-                try:
+                with contextlib.suppress(ValueError, TypeError):
                     leg_uuids.add(UUID(leg_id))
-                except (ValueError, TypeError):
-                    pass
         for bid in a.payload.get("bill_ids", []) or []:
             if isinstance(bid, str):
                 bill_ids.add(bid)
@@ -174,6 +213,17 @@ async def list_anomalies(
         single_bid = a.payload.get("bill_id")
         if isinstance(single_bid, str):
             bill_ids.add(single_bid)
+        for raw in _as_list(a.payload.get("missing_bill_ids")):
+            if not isinstance(raw, str):
+                continue
+            try:
+                bill_uuids.add(UUID(raw))
+            except ValueError:
+                bill_ids.add(raw)
+        for key in _UUID_BILL_KEYS:
+            for raw in _as_list(a.payload.get(key)):
+                with contextlib.suppress(ValueError, TypeError):
+                    bill_uuids.add(UUID(str(raw)))
 
     leg_by_id: dict[UUID, Legislator] = {}
     if leg_uuids:
@@ -185,13 +235,14 @@ async def list_anomalies(
         leg_by_id = {row.id: row for row in leg_rows}
 
     bill_by_id: dict[str, tuple[Bill, str]] = {}
+    hidden_by_measure: dict[str, bool] = {}
     if bill_ids:
         # Payloads carry bare measure numbers (HB1234) which collide across
         # states — hydrate within the active jurisdiction so an AR anomaly's
         # bill can't resolve to the MS bill of the same number. Under 'ALL'
         # this stays cross-state (acceptable while detectors are AR-only).
         bill_stmt = (
-            select(Bill, Session.code)
+            select(Bill, Session.code, func.bill_is_hidden(Bill.id))
             .join(Session, Bill.session_id == Session.id)
             .where(Bill.bill_id.in_(bill_ids))
         )
@@ -200,10 +251,24 @@ async def list_anomalies(
         rows = (await db.execute(bill_stmt)).all()
         # If a bill exists in multiple sessions, prefer the most recent
         # by year — matches the rest of the API's resolver behavior.
-        for b, code in rows:
+        for b, code, hidden in rows:
             cur = bill_by_id.get(b.bill_id)
             if cur is None or code > cur[1]:
                 bill_by_id[b.bill_id] = (b, code)
+                hidden_by_measure[b.bill_id] = bool(hidden)
+
+    # An operator-hidden bill (`hide_bill`) leaves the feed: an anomaly about
+    # only hidden bills is dropped, and a hidden bill is cut from the rest.
+    hidden_uuids: set[str] = set()
+    if bill_uuids:
+        hidden_uuids = {
+            str(r[0])
+            for r in (
+                await db.execute(
+                    select(Bill.id).where(Bill.id.in_(bill_uuids), func.bill_is_hidden(Bill.id))
+                )
+            ).all()
+        }
 
     def _to_brief(leg_obj: Legislator) -> LegislatorBrief:
         return LegislatorBrief(
@@ -216,6 +281,9 @@ async def list_anomalies(
 
     out: list[AnomalyOut] = []
     for a in anomalies:
+        payload, dropped = _without_hidden(a.payload, hidden_by_measure, hidden_uuids)
+        if dropped:
+            continue
         leg_brief: LegislatorBrief | None = None
         leg_str = a.payload.get("legislator_id")
         if leg_str:
@@ -238,8 +306,8 @@ async def list_anomalies(
                 legislators.append(_to_brief(leg_obj))
 
         bills: list[BillBrief] = []
-        bill_keys: list[str] = list(a.payload.get("bill_ids", []) or [])
-        single_bid_val = a.payload.get("bill_id")
+        bill_keys: list[str] = list(payload.get("bill_ids", []) or [])
+        single_bid_val = payload.get("bill_id")
         if isinstance(single_bid_val, str):
             bill_keys.append(single_bid_val)
         for bid in bill_keys:
@@ -261,11 +329,11 @@ async def list_anomalies(
                 id=a.id,
                 rule=a.rule,
                 surfaced_at=a.surfaced_at,
-                payload=a.payload,
+                payload=payload,
                 legislator=leg_brief,
                 legislators=legislators,
                 bills=bills,
-                explainer=_explainer(a.rule, a.payload),
+                explainer=_explainer(a.rule, payload),
             )
         )
 

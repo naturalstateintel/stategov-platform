@@ -169,6 +169,29 @@ async def agenda_hits(
         )
         params["lists"] = lists
     rows = (await db.execute(text(q), params)).mappings().all()
+    meeting_ids = sorted({r["meeting_id"] for r in rows if r["meeting_id"] is not None})
+    docs_by_meeting: dict[Any, list[templates.AgendaDocument]] = defaultdict(list)
+    if meeting_ids:
+        doc_rows = (
+            await db.execute(
+                text(
+                    "SELECT meeting_id, label, url, file_type "
+                    "FROM meeting_documents "
+                    "WHERE meeting_id = ANY(:mids) "
+                    "ORDER BY meeting_id, item_order, created_at"
+                ),
+                {"mids": meeting_ids},
+            )
+        ).mappings().all()
+        for d in doc_rows:
+            if d["url"]:
+                docs_by_meeting[d["meeting_id"]].append(
+                    templates.AgendaDocument(
+                        label=d["label"],
+                        url=d["url"],
+                        file_type=d["file_type"],
+                    )
+                )
     out: list[AgendaHit] = []
     seen: set[tuple[str, str, str]] = set()
     for r in rows:
@@ -212,6 +235,7 @@ async def agenda_hits(
                     location=r["location"] or p.get("location"),
                     position=pos,
                     agenda_url=r["agenda_pdf_url"] or p.get("agenda_url"),
+                    documents=list(docs_by_meeting.get(r["meeting_id"], ())),
                 ),
             )
         )
@@ -271,6 +295,7 @@ async def agenda_alerts(db: AsyncSession, now: datetime) -> dict[str, int]:
     if not hits:
         return dict(counts)
     settings = await list_settings(db, owners)
+    mutes = await sources.alert_mutes(db, sorted(owners) or None)
     people: dict[str, sources.Owner] = {}
 
     # (owner, email) -> {"person": Person, "groups": {list_id: AgendaGroup}}
@@ -286,6 +311,8 @@ async def agenda_alerts(db: AsyncSession, now: datetime) -> dict[str, int]:
         o = people[h.owner_key]
         for p in sources.people_of(wl, o):
             if p.level != "now":
+                continue
+            if mutes.muted(h.owner_key, p, h.item.bill_key):
                 continue
             b = batches.setdefault((h.owner_key, p.email), {"person": p, "groups": {}})
             if p.me:
@@ -374,7 +401,7 @@ async def _send_agenda(
         note = None
     else:
         change_url = None
-        note = f"Reply to this email to ask {o.email} to change it." if o.email else None
+        note = f"To change it, write to {o.email}." if o.email else None
     r = templates.agenda_email(
         groups, to=email, org_name=o.org_name, change_url=change_url, change_note=note
     )

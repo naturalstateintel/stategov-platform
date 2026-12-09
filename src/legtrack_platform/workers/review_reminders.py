@@ -57,7 +57,7 @@ from ..config import Settings, get_settings
 from ..email_links import normalize_email
 from ..org_mail import send as org_send
 from ..org_mail import sources
-from ..org_mail.templates import app_url
+from ..org_mail.templates import app_url, sentence
 from ..review_tokens import unseal
 from . import notifier
 
@@ -233,6 +233,7 @@ _OPEN_REVIEWERS = text(
     JOIN bills b ON b.id = r.bill_id
     LEFT JOIN org_review_reminder_prefs pref ON pref.tenant_key = pe.tenant_key
     WHERE rr.status = 'active' AND rr.revoked_at IS NULL AND rr.expires_at > :now
+      AND NOT bill_is_hidden(b.id)
       AND coalesce(pref.review_reminders_enabled, true)
       AND NOT EXISTS (SELECT 1 FROM review_comments c WHERE c.recipient_id = rr.id)
     ORDER BY rr.id, pe.due DESC
@@ -312,8 +313,8 @@ def render_pre_due(x: Reviewer, link: str, org_name: str | None) -> Rendered:
     when = day_words(x.due)
     subject = f"Reminder: your comments on {x.bill_number} are due {short_day(x.due)}"
     lines = [
-        f"Hi {hi}," if hi else "Hello,",
-        f"A friendly reminder that {who} asked for your comments on {bill}.",
+        f"Hi {hi}," if hi and "@" not in hi else "Hi,",
+        sentence(f"A friendly reminder that {who} asked for your comments on {bill}"),
         f"They would like to hear from you by the end of the day on {when}.",
         "Use your own link below to read the bill and leave a comment. You do not need an account.",
         "If you already answered by phone, email or in person, you can ignore this note.",

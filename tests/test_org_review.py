@@ -78,7 +78,7 @@ def test_default_desk_and_no_cache(as_caller):
     assert body["config"]["session"] == org_review.DEFAULT_SESSION
     assert [lane["digit"] for lane in body["config"]["lanes"]] == list(range(10))
     assert body["config"]["sections"] == []
-    assert body["me"] == {"userId": READER, "name": "Sample Reader", "role": "org:member", "level": "editor"}
+    assert body["me"] == {"userId": READER, "name": "Sample Reader", "role": "org:member", "level": "editor", "tier": "editor"}
 
 
 def test_admin_only_writes(as_caller):
@@ -441,7 +441,7 @@ async def test_queue_matches_chamber_and_measure_type(as_caller, prod_shaped_bil
 def test_me_with_no_role_reads_as_viewer():
     """No role from the token or Clerk: `me` says viewer, matching the level."""
     m = org_review.Member(READER, "org_x", None, "Sample Reader")
-    assert m.me() == {"userId": READER, "name": "Sample Reader", "role": "org:viewer", "level": "viewer"}
+    assert m.me() == {"userId": READER, "name": "Sample Reader", "role": "org:viewer", "level": "viewer", "tier": "team_leader"}
     m = org_review.Member(READER, "org_x", "", "Sample Reader")
     assert m.me()["role"] == "org:viewer" and m.me()["level"] == "viewer"
     assert org_review.Member(ADMIN, "org_x", "org:admin", "A").me()["role"] == "org:admin"

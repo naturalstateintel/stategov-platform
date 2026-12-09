@@ -43,6 +43,7 @@ from ..models import (
     User,
 )
 from ..org_roles import workspace_for
+from ..visibility import bill_visible
 from ..watch_list_scope import allows, visible_lists
 from ..workers.list_alerts import ListAlertGate
 from ..workers.notifier import SUBSCRIBABLE_EVENT_TYPES
@@ -94,7 +95,7 @@ async def list_tracked_bills(
         select(Bill, Session, TrackedBill.created_at, TrackedBill.tag)
         .join(TrackedBill, TrackedBill.bill_id == Bill.id)
         .join(Session, Bill.session_id == Session.id)
-        .where(TrackedBill.user_id == user.id)
+        .where(TrackedBill.user_id == user.id, bill_visible(Bill.id))
         .order_by(TrackedBill.created_at.desc())
     )
     rows = (await db.execute(stmt)).all()
@@ -490,6 +491,7 @@ async def list_alerts(
                   ON wg.tenant_key = ws.tenant_key AND wg.watchlist_id = ws.watchlist_id
                 WHERE (e.user_id = :uid OR e.tenant_key = ANY(:tks))
                   AND coalesce(e.payload->>'baseline', 'false') != 'true'
+                  AND (e.bill_id IS NULL OR NOT bill_is_hidden(e.bill_id))
                   -- Defense in depth against ArkLeg sentinel meetings
                   -- (e.g. 2030-12-25 placeholder). Hide events whose
                   -- payload.meeting_date is >1 year out. Other event
@@ -747,7 +749,7 @@ async def send_test_alert(
                 FROM tracked_bills tb
                 JOIN bills b ON b.id = tb.bill_id
                 JOIN sessions s ON s.id = b.session_id
-                WHERE tb.user_id = :uid
+                WHERE tb.user_id = :uid AND NOT bill_is_hidden(b.id)
                 ORDER BY tb.created_at DESC
                 LIMIT 1
                 """

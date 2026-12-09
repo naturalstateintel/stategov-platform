@@ -40,6 +40,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..org_roles import clerk_org_members, overlay_app_roles
+from ..visibility import all_hidden_refs, ref_key
 from ..watch_list_scope import scoped_viewers
 
 logger = logging.getLogger(__name__)
@@ -118,6 +119,8 @@ class ReportSchedule:
     at: str  # "HH:MM" Central
     to: list[str] = field(default_factory=list)
     reply_to: str | None = None
+    # A report on several lists (the app's doc.scopes). Empty: `scope` alone.
+    scopes: list[str] = field(default_factory=list)
 
 
 def norm_route(r: Any) -> tuple[str, dict[str, str], list[dict[str, str]]]:
@@ -174,6 +177,47 @@ def people_of(wl: WatchList, owner: Owner) -> list[Person]:
     return out
 
 
+def person_user_id(owner_key: str, p: Person) -> str | None:
+    """The Clerk user id behind a list person: a member's `u:<id>`, or the owner
+    of a personal workspace. None for an added person with no account."""
+    if p.pid.startswith("u:"):
+        return p.pid[2:]
+    if p.me and owner_key.startswith("user:"):
+        return owner_key[5:]
+    return None
+
+
+@dataclass
+class AlertMutes:
+    """Bills each person muted in each workspace (org_bill_alert_mutes): the
+    one-tap mute on a bill. A muted bill sends that person no alert, digest
+    line or watch-list notice; their reports still list it."""
+
+    rows: dict[tuple[str, str], set[str]] = field(default_factory=dict)
+
+    def for_user(self, owner_key: str, user_id: str | None) -> set[str]:
+        return self.rows.get((owner_key, user_id or ""), set())
+
+    def muted(self, owner_key: str, p: Person, bill_key: str) -> bool:
+        return bill_key.upper() in self.for_user(owner_key, person_user_id(owner_key, p))
+
+
+async def alert_mutes(db: AsyncSession, owner_keys: list[str] | None = None) -> AlertMutes:
+    rows = (
+        await db.execute(
+            text(
+                "SELECT tenant_key, user_id, upper(bill_key) FROM org_bill_alert_mutes "
+                "WHERE CAST(:k AS text[]) IS NULL OR tenant_key = ANY(CAST(:k AS text[]))"
+            ),
+            {"k": owner_keys},
+        )
+    ).all()
+    out = AlertMutes()
+    for tk, uid, key in rows:
+        out.rows.setdefault((tk, uid), set()).add(key)
+    return out
+
+
 def org_of(owner_key: str) -> str | None:
     """The organization a workspace key belongs to: its id for `org:<id>`, else None."""
     return owner_key[4:] if owner_key.startswith("org:") else None
@@ -212,6 +256,42 @@ async def walled(
     return ids, emails, id_only - found
 
 
+def _clean_org_name(raw: Any, limit: int = 120) -> str | None:
+    if not isinstance(raw, str):
+        return None
+    cleaned = re.sub(r"[\r\n]+", " ", raw).strip()
+    return cleaned[:limit] if cleaned else None
+
+
+async def org_display_name(db: AsyncSession, org_id: str | None) -> str | None:
+    """The name an organization's mail goes out under: its report branding name,
+    else the tenant name, else the name Clerk has. None when nothing says."""
+    if not org_id:
+        return None
+    brand = (
+        await db.execute(
+            text("SELECT doc FROM org_branding WHERE tenant_key = :k"), {"k": f"org:{org_id}"}
+        )
+    ).scalar()
+    name = _clean_org_name(brand.get("name") if isinstance(brand, dict) else None)
+    if name:
+        return name
+    row = (
+        await db.execute(text("SELECT name FROM tenants WHERE clerk_org_id = :c"), {"c": org_id})
+    ).first()
+    if row:
+        tenant_name = _clean_org_name(row[0])
+        if tenant_name:
+            return tenant_name
+    try:
+        from ..org_roles import clerk_org_name
+
+        return _clean_org_name(await clerk_org_name(org_id))
+    except Exception:  # pragma: no cover - network trouble never blocks mail
+        logger.exception("org name lookup failed")
+        return None
+
+
 async def owner(db: AsyncSession, key: str) -> Owner:
     o = Owner(key=key)
     if key.startswith("user:"):
@@ -233,7 +313,7 @@ async def owner(db: AsyncSession, key: str) -> Owner:
         )
         if row:
             o.email = (row["email"] or "").strip().lower() or None
-            o.org_name = row["org_name"]
+            o.org_name = _clean_org_name(row["org_name"])
             o.org_id = row["clerk_org_id"]
     elif key.startswith("org:"):
         o.org_id = key[4:]
@@ -242,7 +322,7 @@ async def owner(db: AsyncSession, key: str) -> Owner:
                 text("SELECT name FROM tenants WHERE clerk_org_id = :c"), {"c": o.org_id}
             )
         ).first()
-        o.org_name = row[0] if row else None
+        o.org_name = _clean_org_name(row[0]) if row else None
         o.members, complete = await clerk_org_members(o.org_id)
         o.members = await overlay_app_roles(db, o.org_id, o.members)
         o.list_scope = await scoped_viewers(db, o.org_id, o.members)
@@ -269,9 +349,9 @@ async def owner(db: AsyncSession, key: str) -> Owner:
                 {"k": key},
             )
         ).scalar()
-    name = brand.get("name") if isinstance(brand, dict) else None
-    if isinstance(name, str) and name.strip():
-        o.org_name = name.strip()[:120]
+    name = _clean_org_name(brand.get("name") if isinstance(brand, dict) else None)
+    if name:
+        o.org_name = name
     return o
 
 
@@ -296,6 +376,9 @@ async def watch_lists(db: AsyncSession) -> list[WatchList]:
         .all()
     )
     org_routes = await _org_routes(db)
+    # An operator-hidden bill (hide_bill) gets no list mail of any kind: no
+    # alert, digest line or report row. The list's saved copy keeps it.
+    hidden = {ref_key(k) for k in await all_hidden_refs(db)}
     out = []
     for r in rows:
         lst = r["app_state"]["list"]
@@ -305,7 +388,11 @@ async def watch_lists(db: AsyncSession) -> list[WatchList]:
             d, people, added = norm_route(org_routes.get((r["tenant_key"], r["watchlist_id"])))
         else:
             d, people, added = norm_route(lst.get("route"))
-        bills = [b for b in (lst.get("bills") or []) if isinstance(b, str) and KEY_RE.match(b)]
+        bills = [
+            b
+            for b in (lst.get("bills") or [])
+            if isinstance(b, str) and KEY_RE.match(b) and b.upper() not in hidden
+        ]
         out.append(
             WatchList(
                 owner_key=r["tenant_key"],
@@ -346,6 +433,23 @@ def _clock(v: Any) -> str:
     return s if re.match(r"^([01]\d|2[0-3]):[0-5]\d$", s) else "16:00"
 
 
+def report_scopes(doc: Any) -> list[str]:
+    """The lists a saved report covers: doc.scopes when the app saved several
+    (W105D multi-list reports), else doc.scope alone. "all" means every list.
+    A report saved before scopes existed reads exactly as it did."""
+    if not isinstance(doc, dict):
+        return ["all"]
+    raw = doc.get("scopes")
+    scopes = (
+        [str(x).strip() for x in raw if isinstance(x, str) and str(x).strip()][:50]
+        if isinstance(raw, list)
+        else []
+    )
+    if not scopes:
+        scopes = [str(doc.get("scope") or "all")]
+    return ["all"] if "all" in scopes else list(dict.fromkeys(scopes))
+
+
 def schedule(
     owner_key: str, report_id: str, doc: Any, reply_to: str | None = None
 ) -> ReportSchedule | None:
@@ -370,6 +474,7 @@ def schedule(
         report_id=report_id,
         title=str(send.get("title") or "your watch lists")[:160],
         scope=str(doc.get("scope") or "all"),
+        scopes=report_scopes(doc),
         statement=doc.get("statement") if isinstance(doc.get("statement"), str) else None,
         day=day if isinstance(day, int) and 1 <= day <= 7 else 5,
         at=_clock(send.get("at")),

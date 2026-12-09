@@ -51,6 +51,7 @@ from ..action_signals import classify_important_action
 from ..agenda_positions import agenda_rank_join
 from ..config import get_settings
 from ..editorial_overlays import event_date
+from ..watch_terms import generic_sql
 from .editorial_events import action_keys, reconcile_editorial_events
 
 logger = logging.getLogger(__name__)
@@ -1715,6 +1716,21 @@ async def emit_topic_match_events(db: AsyncSession) -> int:
                       FROM jsonb_array_elements_text(s.topic_terms) AS t
                       WHERE {_term_matches(bill_text)}
                   )
+                  -- A generic single word ("exemptions") never matches alone:
+                  -- another, specific term of the same follow must match too,
+                  -- unless every term of the follow is generic (watch_terms.py).
+                  AND (
+                      EXISTS (
+                          SELECT 1
+                          FROM jsonb_array_elements_text(s.topic_terms) AS t
+                          WHERE {_term_matches(bill_text)} AND NOT {generic_sql('t')}
+                      )
+                      OR NOT EXISTS (
+                          SELECT 1
+                          FROM jsonb_array_elements_text(s.topic_terms) AS t
+                          WHERE NOT {generic_sql('t')}
+                      )
+                  )
                   AND NOT EXISTS (
                       SELECT 1
                       FROM jsonb_array_elements_text(coalesce(s.exclude_terms, '[]'::jsonb)) AS x
@@ -1850,12 +1866,13 @@ async def emit_document_change_events(db: AsyncSession) -> int:
     """Document added/removed on a followed meeting.
 
     Diffs the two most recent meeting_document_snapshots per meeting (by
-    url — the stable natural key) and emits one event per follower per
-    changed document. The snapshot writer skips unchanged captures, so a
-    meeting only gains a second snapshot when its document list actually
-    changed — the diff IS the change signal.
+    url — the stable natural key) and emits ONE batched event per follower
+    per meeting per change direction (never spamming 5 separate rows when 5
+    exhibits are posted together). The snapshot writer skips unchanged
+    captures, so a meeting only gains a second snapshot when its document
+    list actually changed — the diff IS the change signal.
 
-    Idempotent on (watcher, event_type, document url, detected_at).
+    Idempotent on (watcher, event_type, meeting_id, detected_at).
     Committee-keyed (bill_id NULL); meetings without a committee are
     skipped (the alert_events scope check needs one of the two keys).
     """
@@ -1874,7 +1891,38 @@ async def emit_document_change_events(db: AsyncSession) -> int:
             GROUP BY meeting_id
             HAVING count(*) = 2
         ),
-        {followers}
+        {followers},
+        changed_batches AS (
+            SELECT
+                lt.meeting_id,
+                lt.times[1] AS detected_at,
+                count(*) AS doc_count,
+                jsonb_agg(
+                    jsonb_build_object(
+                        'label', doc.elem->>'label',
+                        'url', doc.elem->>'url',
+                        'file_type', doc.elem->>'file_type'
+                    )
+                    ORDER BY doc.elem->>'label', doc.elem->>'url'
+                ) AS docs,
+                (array_agg(doc.elem->>'label' ORDER BY doc.elem->>'label', doc.elem->>'url'))[1] AS first_label,
+                (array_agg(doc.elem->>'url' ORDER BY doc.elem->>'label', doc.elem->>'url'))[1] AS first_url,
+                (array_agg(doc.elem->>'file_type' ORDER BY doc.elem->>'label', doc.elem->>'url'))[1] AS first_file_type
+            FROM latest_two lt
+            CROSS JOIN LATERAL (
+                SELECT value FROM (
+                    SELECT elem2->>'url' AS value FROM jsonb_array_elements(lt.lists[{new_idx}]) elem2
+                    EXCEPT
+                    SELECT elem2->>'url' FROM jsonb_array_elements(lt.lists[{old_idx}]) elem2
+                ) diffed
+            ) changed(url)
+            CROSS JOIN LATERAL (
+                SELECT elem FROM jsonb_array_elements(lt.lists[{new_idx}]) elem
+                WHERE elem->>'url' = changed.url
+                LIMIT 1
+            ) doc
+            GROUP BY lt.meeting_id, lt.times[1]
+        )
         INSERT INTO alert_events
             (id, user_id, tenant_key, subscription_item_id, committee_id, event_type, payload, created_at)
         SELECT
@@ -1882,32 +1930,25 @@ async def emit_document_change_events(db: AsyncSession) -> int:
             '{event_type}',
             jsonb_build_object(
                 'change', '{change}',
-                'document_label', doc.elem->>'label',
-                'document_url', doc.elem->>'url',
-                'file_type', doc.elem->>'file_type',
+                'document_label', CASE
+                    WHEN cb.doc_count = 1 THEN cb.first_label
+                    ELSE COALESCE(cb.first_label, 'Document') || ' (+' || (cb.doc_count - 1)::text || ' more)'
+                END,
+                'document_url', cb.first_url,
+                'file_type', cb.first_file_type,
+                'document_count', cb.doc_count,
+                'documents', cb.docs,
                 'meeting_id', sm.id::text,
                 'arkleg_meeting_id', sm.arkleg_meeting_id,
                 'committee_name', c.name,
                 'meeting_date', sm.meeting_date,
                 'watchlist_id', f.watchlist_id,
-                'detected_at', lt.times[1]
+                'detected_at', cb.detected_at
             ),
             now()
-        FROM latest_two lt
-        JOIN scheduled_meetings sm ON sm.id = lt.meeting_id
+        FROM changed_batches cb
+        JOIN scheduled_meetings sm ON sm.id = cb.meeting_id
         LEFT JOIN committees c ON c.id = sm.committee_id
-        CROSS JOIN LATERAL (
-            SELECT value FROM (
-                SELECT elem2->>'url' AS value FROM jsonb_array_elements(lt.lists[{new_idx}]) elem2
-                EXCEPT
-                SELECT elem2->>'url' FROM jsonb_array_elements(lt.lists[{old_idx}]) elem2
-            ) diffed
-        ) changed(url)
-        CROSS JOIN LATERAL (
-            SELECT elem FROM jsonb_array_elements(lt.lists[{new_idx}]) elem
-            WHERE elem->>'url' = changed.url
-            LIMIT 1
-        ) doc
         JOIN followers f
           ON (f.meeting_scope = sm.id)
           OR (f.committee_scope IS NOT NULL AND f.committee_scope = sm.committee_id)
@@ -1916,15 +1957,14 @@ async def emit_document_change_events(db: AsyncSession) -> int:
           -- Sentinel guard: ArkLeg parks placeholders >1yr out.
           AND sm.meeting_date < now() + interval '1 year'
                   AND (COALESCE(sm.location, '') !~* '\\m(it\\s+training|training\\s+room)\\M' AND COALESCE(btrim(sm.description), '') !~* '(^|[[:space:]-])(kirti[[:space:]]+)?testing$')
-          AND (f.watcher_since IS NULL OR lt.times[1] >= f.watcher_since)
+          AND (f.watcher_since IS NULL OR cb.detected_at >= f.watcher_since)
           AND NOT EXISTS (
               SELECT 1 FROM alert_events e
               WHERE e.user_id IS NOT DISTINCT FROM f.user_id
                 AND e.subscription_item_id IS NOT DISTINCT FROM f.subscription_item_id
                 AND e.event_type = '{event_type}'
-                AND e.payload->>'document_url' = changed.url
                 AND e.payload->>'meeting_id' = sm.id::text
-                AND (e.payload->>'detected_at')::timestamptz = lt.times[1]
+                AND (e.payload->>'detected_at')::timestamptz = cb.detected_at
           )
         RETURNING id
     """

@@ -8,17 +8,19 @@ so the VPS can derive a slug that matches `scheduled_meetings.arkleg_hearing_slu
 
 from __future__ import annotations
 
+import re
 from datetime import UTC, date, datetime, timedelta
 from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..arkleg_committees import alias_key, committee_code, known_names, official_row, official_rows
 from ..db import get_session
+from ..meeting_filters import real_meeting_clause
 from ..models import (
     AgendaSnapshot,
     Bill,
@@ -29,7 +31,10 @@ from ..models import (
     ScheduledMeeting,
     Session,
 )
+from ..party import party_code
+from ..visibility import bill_visible
 from ._jurisdiction import resolve_jurisdiction
+from .hearings import HearingDocumentInfo, fetch_documents_by_meeting
 
 DbSession = Annotated[AsyncSession, Depends(get_session)]
 
@@ -95,6 +100,8 @@ class MeetingAgendaChange(BaseModel):
     detected_at: datetime
     added: list[AgendaChangeBill]
     removed: list[AgendaChangeBill]
+    document_count: int = 0
+    documents: list[HearingDocumentInfo] = Field(default_factory=list)
 
 
 class CommitteeAgendaChangesOut(BaseModel):
@@ -141,6 +148,8 @@ async def committee_agenda_changes(
         )
     ).all()
 
+    docs_by_meeting = await fetch_documents_by_meeting(db, [sm.id for sm, _ in meetings])
+
     changes: list[MeetingAgendaChange] = []
     for sm, committee_name in meetings:
         snaps = (
@@ -167,7 +176,7 @@ async def committee_agenda_changes(
         bill_rows = (
             await db.execute(
                 select(Bill.id, Bill.bill_id, Bill.title).where(
-                    Bill.id.in_([UUID(b) for b in wanted])
+                    Bill.id.in_([UUID(b) for b in wanted]), bill_visible(Bill.id)
                 )
             )
         ).all()
@@ -182,6 +191,11 @@ async def committee_agenda_changes(
                 out.append(AgendaChangeBill(bill_id=resolved[0], title=resolved[1]))
             return out
 
+        added, removed = _bills(added_ids), _bills(removed_ids)
+        # A change that only moved hidden bills is no change a reader can see.
+        if not added and not removed:
+            continue
+        meeting_docs = docs_by_meeting.get(sm.id, [])
         changes.append(
             MeetingAgendaChange(
                 meeting_id=sm.id,
@@ -189,8 +203,10 @@ async def committee_agenda_changes(
                 meeting_date=sm.meeting_date,
                 committee_name=committee_name,
                 detected_at=snaps[0].captured_at,
-                added=_bills(added_ids),
-                removed=_bills(removed_ids),
+                added=added,
+                removed=removed,
+                document_count=len(meeting_docs),
+                documents=meeting_docs,
             )
         )
 
@@ -548,7 +564,7 @@ async def committee_members(
             legislator_id=leg.id,
             arkleg_member_id=leg.arkleg_member_id,
             full_name=leg.full_name,
-            party=leg.party,
+            party=party_code(leg.party),
             chamber=cm.chamber or leg.chamber,
             district=leg.district,
             role=cm.role,
@@ -636,4 +652,243 @@ async def legislator_committees(
         legislator_id=legislator.id,
         full_name=legislator.full_name,
         committees=committees,
+    )
+
+
+_SLUG_NON_ALNUM_RE = re.compile(r"[^a-z0-9]+")
+_TRAILING_CHAMBER_RE = re.compile(r"\s*-\s*(house|senate|joint)\s*$", re.IGNORECASE)
+
+
+def _committee_slug(name: str) -> str:
+    return _SLUG_NON_ALNUM_RE.sub("-", name.replace("&", " and ").lower()).strip("-")
+
+
+def _committee_subject_slug(name: str) -> str:
+    stripped = _TRAILING_CHAMBER_RE.sub("", name.strip())
+    stripped = re.sub(r"\bcommittee\b", " ", stripped, flags=re.IGNORECASE)
+    return _committee_slug(stripped)
+
+
+class CommitteeMeetingOut(BaseModel):
+    id: UUID
+    arkleg_meeting_id: str
+    arkleg_hearing_slug: str | None = None
+    meeting_date: datetime
+    location: str | None = None
+    description: str | None = None
+    is_legislative: bool = True
+    is_cancelled: bool = False
+    agenda_pdf_url: str | None = None
+    has_agenda: bool = False
+    document_count: int = 0
+    documents: list[HearingDocumentInfo] = Field(default_factory=list)
+
+
+class CommitteeDetailOut(BaseModel):
+    id: UUID
+    name: str
+    chamber: str | None = None
+    arkleg_committee_id: str | None = None
+    session_id: UUID
+    session_code: str
+    upcoming_meetings: list[CommitteeMeetingOut] = Field(default_factory=list)
+    recent_meetings: list[CommitteeMeetingOut] = Field(default_factory=list)
+    meetings: list[CommitteeMeetingOut] = Field(default_factory=list)
+
+
+async def _resolve_committee_by_slug(
+    db: AsyncSession,
+    raw_slug: str,
+    session_code: str | None,
+    as_of: date | None,
+    jurisdiction: str | None,
+) -> tuple[Committee, Session] | None:
+    """Resolve a committee by URL slug or name (e.g. 'public-health-welfare-and-labor')."""
+    slug = _committee_slug(raw_slug)
+    if not slug:
+        return None
+    subject_slug = _committee_subject_slug(raw_slug.replace("-", " "))
+    session_code = (session_code or "").strip() or None
+    juris = resolve_jurisdiction(jurisdiction)
+
+    stmt = select(Committee, Session).join(Session, Session.id == Committee.session_id)
+    if juris is not None:
+        stmt = stmt.where(Session.jurisdiction == juris)
+    if session_code is not None:
+        stmt = stmt.where(Session.code == session_code)
+    if as_of is not None:
+        stmt = stmt.where(
+            Session.start_date.is_not(None),
+            Session.end_date.is_not(None),
+            Session.start_date <= as_of,
+            Session.end_date >= as_of,
+        )
+    rows = (
+        await db.execute(
+            stmt.order_by(
+                Session.year.desc(),
+                Session.start_date.desc().nulls_last(),
+                Committee.created_at.desc(),
+            )
+        )
+    ).all()
+
+    exact: list[tuple[Committee, Session]] = []
+    subject_matches: list[tuple[Committee, Session]] = []
+    for c, s in rows:
+        c_slug = _committee_slug(c.name)
+        if c_slug == slug:
+            exact.append((c, s))
+        elif subject_slug and _committee_subject_slug(c.name) == subject_slug:
+            subject_matches.append((c, s))
+    if exact:
+        return exact[0]
+    if subject_matches:
+        return subject_matches[0]
+
+    # Fallback: match against committee_aliases normalized names.
+    alias_stmt = (
+        select(CommitteeAlias, Committee, Session)
+        .join(Committee, Committee.id == CommitteeAlias.committee_id)
+        .join(Session, Session.id == Committee.session_id)
+    )
+    if juris is not None:
+        alias_stmt = alias_stmt.where(Session.jurisdiction == juris)
+    if session_code is not None:
+        alias_stmt = alias_stmt.where(Session.code == session_code)
+    alias_rows = (
+        await db.execute(
+            alias_stmt.order_by(
+                Session.year.desc(),
+                Session.start_date.desc().nulls_last(),
+                CommitteeAlias.last_seen.desc(),
+            )
+        )
+    ).all()
+    for al, c, s in alias_rows:
+        slug_match = _committee_slug(al.normalized) == slug or (
+            bool(subject_slug) and _committee_subject_slug(al.normalized) == subject_slug
+        )
+        if slug_match and (as_of is None or _in_force(s, as_of)):
+            return c, s
+    return None
+
+
+@router.get("/committees/{committee_id}", response_model=CommitteeDetailOut)
+async def get_committee_detail(
+    committee_id: str,
+    db: DbSession,
+    session_code: Annotated[str | None, Query()] = None,
+    as_of: Annotated[date | None, Query()] = None,
+    jurisdiction: Annotated[str | None, Query()] = None,
+    recent_days: Annotated[int, Query(ge=1, le=365)] = 90,
+    upcoming_days: Annotated[int, Query(ge=1, le=365)] = 90,
+    limit: Annotated[int, Query(ge=1, le=200)] = 50,
+) -> CommitteeDetailOut:
+    """Committee detail with upcoming and recent meetings plus meeting exhibits.
+
+    Accepts a committee UUID, ArkLeg committee code, or committee slug
+    (such as 'public-health-welfare-and-labor'). Every returned meeting
+    includes its `documents` array and `document_count` batch-loaded in one query.
+    """
+    try:
+        committee, session = await _resolve_scoped_committee(
+            db, committee_id, session_code, as_of, jurisdiction
+        )
+    except HTTPException as exc:
+        if exc.status_code != 404:
+            raise
+        try:
+            UUID(committee_id)
+            raise
+        except ValueError:
+            pass
+        resolved = await _resolve_committee_by_slug(
+            db, committee_id, session_code, as_of, jurisdiction
+        )
+        if resolved is None:
+            raise
+        committee, session = resolved
+
+    scoped = bool((session_code or "").strip()) or as_of is not None
+    family = committee_code(committee.name) if session.jurisdiction == "AR" else None
+    if family:
+        committee = official_row(committee, await official_rows(db, [committee]))
+
+    # Gather sibling committee rows (same ArkLeg family / code) so meetings
+    # filed under alias rows or recent sessions are included cleanly.
+    committee_ids: set[UUID] = {committee.id}
+    if family:
+        fam_ids = (
+            await db.execute(
+                select(Committee.id).where(
+                    Committee.session_id == session.id, known_names(family)
+                )
+            )
+        ).scalars().all()
+        committee_ids.update(fam_ids)
+    if not scoped and committee.arkleg_committee_id:
+        code_ids = (
+            await db.execute(
+                select(Committee.id)
+                .join(Session, Session.id == Committee.session_id)
+                .where(
+                    Session.jurisdiction == session.jurisdiction,
+                    Committee.arkleg_committee_id == committee.arkleg_committee_id,
+                )
+            )
+        ).scalars().all()
+        committee_ids.update(code_ids)
+
+    now = datetime.now(UTC)
+    lo = now - timedelta(days=recent_days)
+    hi = min(now + timedelta(days=upcoming_days), now + timedelta(days=365))
+
+    meeting_rows = (
+        await db.execute(
+            select(ScheduledMeeting)
+            .where(
+                ScheduledMeeting.committee_id.in_(committee_ids),
+                ScheduledMeeting.meeting_date >= lo,
+                ScheduledMeeting.meeting_date <= hi,
+                real_meeting_clause(ScheduledMeeting),
+            )
+            .order_by(ScheduledMeeting.meeting_date.asc())
+        )
+    ).scalars().all()
+
+    upcoming_raw = [m for m in meeting_rows if m.meeting_date >= now][:limit]
+    recent_raw = list(reversed([m for m in meeting_rows if m.meeting_date < now]))[:limit]
+    selected = [*upcoming_raw, *recent_raw]
+    docs_by_meeting = await fetch_documents_by_meeting(db, [m.id for m in selected])
+
+    def _to_out(m: ScheduledMeeting) -> CommitteeMeetingOut:
+        docs = docs_by_meeting.get(m.id, [])
+        return CommitteeMeetingOut(
+            id=m.id,
+            arkleg_meeting_id=m.arkleg_meeting_id,
+            arkleg_hearing_slug=m.arkleg_hearing_slug,
+            meeting_date=m.meeting_date,
+            location=m.location,
+            description=m.description,
+            is_legislative=m.is_legislative,
+            is_cancelled=m.is_cancelled,
+            agenda_pdf_url=m.agenda_pdf_url,
+            has_agenda=bool(m.agenda_pdf_url) or bool(m.agenda_text),
+            document_count=len(docs),
+            documents=docs,
+        )
+
+    upcoming_out = [_to_out(m) for m in upcoming_raw]
+    recent_out = [_to_out(m) for m in recent_raw]
+    return CommitteeDetailOut(
+        id=committee.id,
+        name=committee.name,
+        chamber=committee.chamber,
+        arkleg_committee_id=committee.arkleg_committee_id,
+        session_id=session.id,
+        session_code=session.code,
+        upcoming_meetings=upcoming_out,
+        recent_meetings=recent_out,
+        meetings=[*upcoming_out, *recent_out],
     )

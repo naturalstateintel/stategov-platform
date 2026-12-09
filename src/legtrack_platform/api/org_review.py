@@ -67,7 +67,10 @@ from ..auth import active_org_id, get_clerk_claims
 from ..bill_sponsor_view import LEAD_SPONSOR_JOIN, SPONSOR_SQL
 from ..config import get_settings
 from ..db import get_session
-from ..org_roles import RANK, lower_to_viewer, map_clerk_role
+from ..org_roles import RANK, Workspace, lower_to_viewer, map_clerk_role
+from ..team_roles import bills_on_lists, require_markup, tier
+from ..visibility import hidden_refs, ref_key
+from ..watch_list_scope import visible_lists
 
 logger = logging.getLogger(__name__)
 
@@ -225,6 +228,7 @@ class Member:
             "name": self.name,
             "role": "org:admin" if self.admin else ("org:viewer" if self.level == "viewer" else (self.role or "org:viewer")),
             "level": self.level,
+            "tier": tier(self.level),
         }
 
 
@@ -260,10 +264,25 @@ def editor_only(who: Member) -> None:
         raise _refuse(403, "role", "Your role in this organization can read the desk but not change it")
 
 
+async def markup_only(db: AsyncSession, who: Member, key: str) -> None:
+    """Editors and admins, or a team leader on a bill of their lists
+    (team_roles.py): reviews, offline reviews, annotations, Done marking up.
+    A member whose role neither the token nor Clerk gave reads only."""
+    if who.can("editor"):
+        return
+    if who.role is None:
+        raise _refuse(403, "role", "Your role in this organization can read the desk but not change it")
+    ws = Workspace(
+        tenant_key=who.tenant_key, user_id=who.user_id, org_id=who.org_id,
+        role="viewer", membership_verified=True,
+    )
+    await require_markup(db, ws, key)
+
+
 async def _audit(db: AsyncSession, who: Member, action: str, object_id: str | None = None, **detail: Any) -> None:
     await org_audit.record(
         db, who.tenant_key, who.user_id, action, role=who.level,
-        object_type="bill" if action.startswith(("desk.review", "desk.position", "desk.referral", "desk.annotation")) else "desk",
+        object_type="bill" if action.startswith(("desk.review", "desk.position", "desk.referral", "desk.annotation", "desk.markup")) else "desk",
         object_id=object_id, detail=detail,
     )
 
@@ -606,16 +625,84 @@ async def _bills(db: AsyncSession, org: str, keys: list[str] | None = None, sess
         slot(r["bill_key"])["reviews"][r["user_id"]] = _entry_out(
             r, review_baseline.fields(baseline, now, r["reviewed_version_id"] in still)
         )
-    for r in (await db.execute(text(f"SELECT * FROM org_review_bills WHERE {where}"), args)).mappings():
+    bill_rows = (await db.execute(text(f"SELECT * FROM org_review_bills WHERE {where}"), args)).mappings().all()
+    done = [r for r in bill_rows if r.get("markup_completed_at") is not None]
+    filed_since = await _amendments_since(db, done)
+    for r in bill_rows:
         b = slot(r["bill_key"])
         if r["position"] is not None:
             b["position"] = r["position"]
         if r["referral"] is not None:
             b["referral"] = r["referral"]
+        if r.get("markup_completed_at") is not None:
+            newer = filed_since.get(r["bill_key"], 0)
+            b["markup"] = {
+                # A new amendment filed after "Done marking up" reopens the bill.
+                "done": newer == 0,
+                "reopened": newer > 0,
+                "newAmendments": newer,
+                "completedAt": r["markup_completed_at"].isoformat(),
+                "completedBy": r["markup_completed_by"],
+            }
     for r in (
         await db.execute(text(f"SELECT * FROM org_review_annotations WHERE {where} ORDER BY created_at, id"), args)
     ).mappings():
         slot(r["bill_key"]).setdefault("annotations", []).append(_annotation_out(r))
+    # The desk's read views leave out a bill an operator hid; its rows stay.
+    for k in await hidden_refs(db, list(out)):
+        out.pop(k, None)
+    return out
+
+
+async def _visible_bill_keys(db: AsyncSession, who: Member) -> set[str] | None:
+    """Bills on the watch lists a scoped team leader may read, or None when unrestricted."""
+    ws = Workspace(
+        tenant_key=who.tenant_key,
+        user_id=who.user_id,
+        org_id=who.org_id,
+        role=who.level,
+        membership_verified=who.role is not None,
+    )
+    visible = await visible_lists(db, ws)
+    if visible is None:
+        return None
+    return await bills_on_lists(db, who.tenant_key, visible)
+
+
+async def _amendments_since(db: AsyncSession, rows: list) -> dict[str, int]:
+    """{bill key: amendments filed after its "Done marking up"}. An amendment
+    counts when it was first recorded after the mark, or when the bill now has
+    more amendments than it had then."""
+    if not rows:
+        return {}
+    uuids = await bill_uuids(db, [r["bill_key"] for r in rows])
+    if not uuids:
+        return {}
+    counts = {
+        r.bill_id: (r.total, r.newer)
+        for r in await db.execute(
+            text(
+                """
+                SELECT a.bill_id, count(*) AS total,
+                       count(*) FILTER (WHERE a.created_at > m.at) AS newer
+                FROM amendments a
+                JOIN unnest(CAST(:ids AS uuid[]), CAST(:ats AS timestamptz[])) AS m(bill, at)
+                  ON m.bill = a.bill_id
+                GROUP BY a.bill_id
+                """
+            ),
+            {
+                "ids": [uuids[r["bill_key"]] for r in rows if r["bill_key"] in uuids],
+                "ats": [r["markup_completed_at"] for r in rows if r["bill_key"] in uuids],
+            },
+        )
+    }
+    out: dict[str, int] = {}
+    for r in rows:
+        bid = uuids.get(r["bill_key"])
+        total, newer = counts.get(bid, (0, 0))
+        base = r.get("markup_amendment_count")
+        out[r["bill_key"]] = max(newer, total - base if base is not None else 0)
     return out
 
 
@@ -668,7 +755,11 @@ async def get_desk(who: Who, db: DbSession, session: str | None = None) -> dict:
     if session is not None and not SESSION.match(session):
         raise _bad("bad session")
     desk = await _desk(db, who.org_id)
-    return await _view(db, desk, await _bills(db, who.org_id, session=session), who)
+    bills = await _bills(db, who.org_id, session=session)
+    allowed = await _visible_bill_keys(db, who)
+    if allowed is not None:
+        bills = {k: v for k, v in bills.items() if ref_key(k) in allowed}
+    return await _view(db, desk, bills, who)
 
 
 @router.put("/org/review/config")
@@ -782,8 +873,8 @@ async def put_lane(digit: str, who: Who, db: DbSession, body: Annotated[dict, Bo
 
 @router.put("/org/review/bills/{session}/{bill}/review")
 async def put_review(session: str, bill: str, who: Who, db: DbSession, body: Annotated[dict, Body()]) -> dict:
-    editor_only(who)
     key = _key(session, bill)
+    await markup_only(db, who, key)
     known = _known(await _desk(db, who.org_id))
     prev = (
         await db.execute(
@@ -827,6 +918,38 @@ async def put_review(session: str, bill: str, who: Who, db: DbSession, body: Ann
     return await _bill_out(db, who, key)
 
 
+@router.put("/org/review/bills/{session}/{bill}/markup")
+async def put_markup(session: str, bill: str, who: Who, db: DbSession, body: Annotated[dict, Body()]) -> dict:
+    """{done: true} marks the bill "Done marking up" for the organization;
+    {done: false} reopens it. A new amendment reopens it by itself (read time).
+    Editors, admins and team leaders on a bill of their lists."""
+    key = _key(session, bill)
+    await markup_only(db, who, key)
+    done = body.get("done") if isinstance(body, dict) else None
+    if not isinstance(done, bool):
+        raise _bad("done must be true or false")
+    await _bill_row(db, who.org_id, key)
+    uuids = await bill_uuids(db, [key])
+    count = None
+    if key in uuids:
+        count = (
+            await db.execute(
+                text("SELECT count(*) FROM amendments WHERE bill_id = :b"), {"b": uuids[key]}
+            )
+        ).scalar_one()
+    await db.execute(
+        text(
+            "UPDATE org_review_bills SET markup_completed_at = CASE WHEN :d THEN now() END, "
+            "markup_completed_by = CASE WHEN :d THEN CAST(:u AS text) END, "
+            "markup_amendment_count = CASE WHEN :d THEN CAST(:n AS integer) END, updated_at = now() "
+            "WHERE org_id = :o AND bill_key = :k"
+        ),
+        {"d": done, "u": who.user_id, "n": count, "o": who.org_id, "k": key},
+    )
+    await _audit(db, who, "desk.markup.done" if done else "desk.markup.reopen", key)
+    return await _bill_out(db, who, key)
+
+
 @router.put("/org/review/bills/{session}/{bill}/position")
 async def put_position(session: str, bill: str, who: Who, db: DbSession, body: Annotated[dict, Body()]) -> dict:
     admin_only(who)
@@ -860,8 +983,8 @@ async def put_referral(session: str, bill: str, who: Who, db: DbSession, body: A
 
 @router.post("/org/review/bills/{session}/{bill}/annotations")
 async def post_annotation(session: str, bill: str, who: Who, db: DbSession, body: Annotated[dict, Body()]) -> dict:
-    editor_only(who)
     key = _key(session, bill)
+    await markup_only(db, who, key)
     a = parse_annotation(body)
     await _bill_row(db, who.org_id, key)  # serializes annotation writes on this bill
     n = (
@@ -890,8 +1013,8 @@ async def post_annotation(session: str, bill: str, who: Who, db: DbSession, body
 
 @router.delete("/org/review/bills/{session}/{bill}/annotations/{annotation_id}")
 async def delete_annotation(session: str, bill: str, annotation_id: str, who: Who, db: DbSession) -> dict:
-    editor_only(who)
     key = _key(session, bill)
+    await markup_only(db, who, key)
     try:
         aid = uuid.UUID(annotation_id)
     except ValueError:
@@ -933,7 +1056,10 @@ async def get_queue(
     desk = await _desk(db, who.org_id) or _default_desk()
     rules = await org_review_routing.list_rules(db, who.tenant_key)
     sess = session or desk["session"]
-    where = ["s.code = :s", "s.jurisdiction = :j", f"{org_review_routing.BILL_KIND_SQL} = ANY(:t)"]
+    where = [
+        "s.code = :s", "s.jurisdiction = :j", f"{org_review_routing.BILL_KIND_SQL} = ANY(:t)",
+        "NOT bill_is_hidden(b.id)",
+    ]
     args: dict[str, Any] = {"s": sess, "j": JURISDICTION, "t": desk["billTypes"], "lim": QUEUE_MAX}
     if d is not None:
         where.append("b.bill_number % 10 = :d")
@@ -1026,7 +1152,11 @@ async def get_section_report(section_id: str, who: Who, db: DbSession) -> dict:
     section = next((s for s in ((desk or {}).get("sections") or []) if s["id"] == section_id), None)
     if section is None:
         raise _refuse(404, "no_section", "No such section")
-    listed = section_bills(await _bills(db, who.org_id), section_id)
+    bills = await _bills(db, who.org_id)
+    allowed = await _visible_bill_keys(db, who)
+    if allowed is not None:
+        bills = {k: v for k, v in bills.items() if ref_key(k) in allowed}
+    listed = section_bills(bills, section_id)
     record: dict[str, dict] = {}
     routes = {}
     if listed:
@@ -1045,6 +1175,7 @@ async def get_section_report(section_id: str, who: Who, db: DbSession) -> dict:
                         WHERE a.bill_id = b.id ORDER BY a.action_date DESC, a.sequence DESC LIMIT 1
                     ) la ON true
                     WHERE s.jurisdiction = :j AND s.code || ':' || b.bill_id = ANY(:k)
+                      AND NOT bill_is_hidden(b.id)
                     """
                 ),
                 {"j": JURISDICTION, "k": [b["key"] for b in listed]},

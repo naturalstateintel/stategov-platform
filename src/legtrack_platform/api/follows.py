@@ -59,6 +59,7 @@ from ..models import (
 )
 from ..org_ai_settings import connector_denial
 from ..org_roles import require_org_role, workspace_for
+from ..visibility import all_hidden_refs
 from ..watch_list_scope import allows, visible_lists
 from ..workers.list_alerts import STAGES, clean_names
 from ..workers.notifier import SUBSCRIBABLE_EVENT_TYPES
@@ -507,6 +508,9 @@ class FollowsOut(BaseModel):
     owner: str
     groups: list[GroupOut]
     settings: FollowSettingsOut
+    # Every operator-hidden bill ('2027R:SB1'). A group's app_state is returned
+    # exactly as saved, so the app drops these from it when it shows the list.
+    hidden_bills: list[str] = Field(default_factory=list)
 
 
 def _alerts_out(row: TenantWatchGroupAlerts) -> GroupAlertsOut:
@@ -533,6 +537,9 @@ async def _read_follows(db: AsyncSession, owner: str) -> FollowsOut:
                 LEFT JOIN sessions se ON se.id = b.session_id
                 LEFT JOIN committees c ON c.id = s.committee_id
                 WHERE s.tenant_key = :tk
+                  -- an operator-hidden bill (hide_bill) is not read back; its
+                  -- follow stays, and a group save keeps it (put_group)
+                  AND (s.bill_id IS NULL OR NOT bill_is_hidden(s.bill_id))
                 ORDER BY s.watchlist_id NULLS FIRST, s.created_at, s.id
                 """
             ),
@@ -598,6 +605,7 @@ async def _read_follows(db: AsyncSession, owner: str) -> FollowsOut:
     return FollowsOut(
         owner=owner,
         groups=list(groups.values()),
+        hidden_bills=await all_hidden_refs(db),
         settings=FollowSettingsOut(
             cadence=st.notify_cadence if st else "immediate",
             event_types=st.notify_event_types if st else None,
@@ -684,9 +692,22 @@ class GroupIn(BaseModel):
     dismissed: list[str] | None = Field(default=None, max_length=MAX_DISMISSED)
     muted_terms: list[str] | None = Field(default=None, max_length=MAX_MUTED_TERMS)
     app_state: Any | None = None
+    # Who made this change: the signed-in person ("manual", the default) or
+    # the app by itself ("ai", "system", "import"). A change the app made is
+    # logged under the system, never under the person whose session carried it.
+    origin: Literal["manual", "suggestion", "ai", "system", "import"] = "manual"
 
 
 META_FIELDS = ("goals", "dismissed", "muted_terms", "app_state")
+
+
+def audit_actor(writer: str, origin: str) -> tuple[str, dict]:
+    """The audit actor for a list write and the detail to add: a person's own
+    change is theirs; an AI or system change is the system's, with the session
+    that carried it kept apart."""
+    if origin in ("ai", "system", "import"):
+        return f"system:{origin}", {"origin": origin, "session_user": writer}
+    return writer, ({"origin": origin} if origin != "manual" else {})
 
 
 def _clean_texts(raw: list[str] | None, limit: int, max_len: int) -> list[str]:
@@ -806,7 +827,10 @@ async def put_group(
         await db.execute(
             text(
                 "DELETE FROM tenant_watch_subscriptions "
-                "WHERE tenant_key = :tk AND watchlist_id = :g AND id != ALL(:keep)"
+                "WHERE tenant_key = :tk AND watchlist_id = :g AND id != ALL(:keep) "
+                # A hidden bill's follow is not read back (_read_follows), so a
+                # save that leaves it out is not removing it: keep it.
+                "AND (bill_id IS NULL OR NOT bill_is_hidden(bill_id))"
             ),
             {"tk": owner, "g": group_id, "keep": keep or [uuid.UUID(int=0)]},
         )
@@ -814,9 +838,12 @@ async def put_group(
 
     await _write_group_meta(db, owner, group_id, label, body, writer)
     await ensure_settings(db, owner, writer)
+    actor, extra = audit_actor(writer, body.origin)
     await org_audit.record(
-        db, owner, writer, "list.set", role=role, object_type="list", object_id=group_id,
-        detail={"follows": len(keep), "removed": removed, "fields": org_audit.fields(body)},
+        db, owner, actor, "list.set", role=role if actor == writer else None,
+        object_type="list", object_id=group_id,
+        detail={"follows": len(keep), "removed": removed,
+                "fields": [f for f in org_audit.fields(body) if f != "origin"], **extra},
     )
     await db.commit()
     return GroupWriteOut(accepted=len(keep), removed=removed, unresolved=unresolved)

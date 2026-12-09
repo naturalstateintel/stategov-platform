@@ -56,6 +56,7 @@ from ..docket.registry import (
 from ..docket.registry import FILES as REGISTRY_FILES
 from ..docket.store import http_client
 from ..models import Bill, Legislator, LegislatorVote, RollCallVote
+from ..party import party_code
 
 DbSession = Annotated[AsyncSession, Depends(get_session)]
 
@@ -1616,7 +1617,7 @@ def state_member_obj(
             "number": leg.district,
             "label": f"{'House' if house else 'Senate'} District {leg.district}",
         },
-        "party": leg.party,
+        "party": party_code(leg.party),
         "represents_you": represents,
         "source_id": sources.add_extra(_state_roster_source(leg.updated_at)),
     }

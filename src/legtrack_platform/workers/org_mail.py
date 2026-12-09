@@ -29,6 +29,11 @@ Each pass also nags the operator about BLR actions held in quarantine
 every held action as soon as one is held, repeated every
 BLR_QUARANTINE_NAG_INTERVAL_MINUTES until none is held. It has its own lock,
 and a failure there never stops the others.
+
+Every tick also sends the watch-list "new bill" notices whose five-minute wait
+is over (api/org_shares.py, flush_list_add_notices), and each org mail pass
+runs the video SLA watch (workers/video_sla_watch.py): an operator email about
+hearings that ended with a transcript but still have no video.
 """
 
 from __future__ import annotations
@@ -44,7 +49,7 @@ from ..db import sessionmaker
 from ..onboarding.self_serve import dispatch_self_serve_onboarding_outbox
 from ..org_mail import jobs
 from ..org_mail.send import mode
-from . import blr_quarantine_nag, feedback_digest, review_reminders
+from . import blr_quarantine_nag, feedback_digest, review_reminders, video_sla_watch
 
 logger = logging.getLogger("org_mail")
 LOCK_ID = 0x0A6E_3A11
@@ -126,6 +131,36 @@ async def blr_quarantine_nag_pass() -> dict:
         return {}
 
 
+async def list_notices_pass() -> dict:
+    """Send the watch-list "new bill" notices whose five-minute wait is over. Never raises."""
+    try:
+        from ..api.org_shares import flush_list_add_notices
+
+        async with sessionmaker()() as db:
+            out = await flush_list_add_notices(db)
+        if out:
+            logger.info("watch-list notices pass: %s", out)
+        return out
+    except Exception:
+        logger.exception("watch-list notices pass failed")
+        return {}
+
+
+async def video_sla_pass() -> dict:
+    """Email the operator about hearings stuck at Video pending. Never raises."""
+    try:
+        settings = get_settings()
+        if not settings.video_sla_alert_enabled:
+            return {}
+        out = await video_sla_watch.run_pass(settings)
+        if out and out.get("status") not in ("none_stuck", "not_due"):
+            logger.info("video sla pass: %s", out)
+        return out
+    except Exception:
+        logger.exception("video sla pass failed")
+        return {}
+
+
 async def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--loop", action="store_true")
@@ -140,6 +175,8 @@ async def main() -> None:
             await feedback_digest_pass()
             await review_reminders_pass(force=True)
             await blr_quarantine_nag_pass()
+            await list_notices_pass()
+            await video_sla_pass()
         return
     settings = get_settings()
     every = max(60, settings.org_mail_interval_seconds)
@@ -153,6 +190,8 @@ async def main() -> None:
                 await one_pass()
             except Exception:
                 logger.exception("org mail pass failed")
+            await video_sla_pass()
+        await list_notices_pass()
         await self_serve_onboarding_pass()
         await feedback_digest_pass()
         await review_reminders_pass()
