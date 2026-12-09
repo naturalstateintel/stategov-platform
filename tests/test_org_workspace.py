@@ -1,6 +1,8 @@
+
 """The organization workspace (api/org_workspace.py): roles, every saved item
 round trip, tenant isolation, the one-time move, purge and export."""
 
+import asyncio
 import json
 import uuid
 
@@ -311,17 +313,59 @@ def test_priority_needs_an_editor_and_stays_in_its_org(as_member):
     org = f"org_{run}"
     ed = as_member(f"user_{run}e", org, "org:member")
     ed.put("/api/org/bills/bill:2025R:HB33", json={"priority": "top"})
-    v = as_member(f"user_{run}v", org, "org:viewer")
+    ed.put("/api/org/bills/bill:2025R:HB34", json={"priority": "high"})
+    v_uid = f"user_{run}v"
+    v = as_member(v_uid, org, "org:viewer")
+    # team leader gets can_priority=True, cannot write position/status, and respects watch-list scope
+    me_res = v.get("/api/me").json()
+    assert me_res["can_priority"] is True
+    for bad_body in (
+        {"position": "support"},
+        {"status": "tracking"},
+        {"priority": "watch", "position": "support"},
+    ):
+        assert v.put("/api/org/bills/bill:2025R:HB33", json=bad_body).status_code == 403
+    assert v.delete("/api/org/bills/bill:2025R:HB33").status_code == 403
+    # Scope the team leader to list-a (which only has HB34) and verify out_of_scope vs allowed
+    async def _scope_leader():
+        conn = await asyncpg.connect(TEST_DB_DSN)
+        try:
+            await conn.execute(
+                "INSERT INTO tenant_watch_groups (tenant_key, watchlist_id, label, app_state) "
+                "VALUES ($1, 'list-a', 'List A', $2::jsonb)",
+                f"org:{org}",
+                json.dumps({"list": {"bills": ["bill:2025R:HB34"]}}),
+            )
+            await conn.execute(
+                "INSERT INTO org_member_list_scope (org_id, user_id, scoped) VALUES ($1, $2, true)",
+                org, v_uid,
+            )
+            await conn.execute(
+                "INSERT INTO watch_list_viewer_grants (org_id, user_id, list_id) VALUES ($1, $2, 'list-a')",
+                org, v_uid,
+            )
+        finally:
+            await conn.close()
+    asyncio.run(_scope_leader())
+    # HB33 is outside list-a -> 403 out_of_scope
     for body in ({"priority": "watch"}, {"priority": ""}, {"priority": None}):
-        assert v.put("/api/org/bills/bill:2025R:HB33", json=body).status_code == 403
-    # the viewer reads it
-    assert v.get("/api/org/workspace").json()["bills"][0]["priority"] == "top"
+        r = v.put("/api/org/bills/bill:2025R:HB33", json=body)
+        assert r.status_code == 403 and r.json()["detail"]["code"] == "out_of_scope"
+    # HB34 is on list-a -> team leader can set and clear priority without touching other fields
+    assert v.put("/api/org/bills/bill:2025R:HB34", json={"priority": "watch"}).json()["priority"] == "watch"
+    assert v.put("/api/org/bills/bill:2025R:HB34", json={"priority": ""}).json()["priority"] is None
+    # Restore HB33 check: untouched
+    by_ref = {b["bill_ref"]: b for b in ed.get("/api/org/workspace").json()["bills"]}
+    assert by_ref["bill:2025R:HB33"]["priority"] == "top"
+    assert by_ref["bill:2025R:HB34"]["priority"] is None
     # another organization never sees it, and its own write stays its own
     o = as_member(f"user_{run}o", f"org_O{run}", "org:admin")
     assert o.get("/api/org/workspace").json()["bills"] == []
     o.put("/api/org/bills/bill:2025R:HB33", json={"priority": "watch"})
     ed = as_member(f"user_{run}e", org, "org:member")
-    assert ed.get("/api/org/workspace").json()["bills"][0]["priority"] == "top"
+    by_ref = {b["bill_ref"]: b for b in ed.get("/api/org/workspace").json()["bills"]}
+    assert by_ref["bill:2025R:HB33"]["priority"] == "top"
+    assert by_ref["bill:2025R:HB34"]["priority"] is None
     # a personal workspace keeps its own
     me = as_member(f"user_{run}p")
     me.put("/api/org/bills/bill:2025R:HB33", json={"priority": "high"})

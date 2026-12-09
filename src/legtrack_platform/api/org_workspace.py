@@ -184,6 +184,7 @@ def _me_out(ws: Workspace, name: str | None) -> dict:
         # notes, reviews and sends review links; never changes a list.
         "tier": tier(ws.role),
         "can_markup": ws.can("editor") or (ws.membership_verified or not ws.is_org),
+        "can_priority": ws.can("editor") or (ws.membership_verified or not ws.is_org),
         "can_edit_lists": ws.can("editor"),
         "org": {"id": ws.org_id, "name": name, "role": ws.role} if ws.is_org else None,
     }
@@ -367,9 +368,15 @@ async def _write_bill(db: AsyncSession, ws: Workspace, ref: str, body: BillIn) -
 
 @router.put("/org/bills/{ref}")
 async def put_bill(ref: str, body: BillIn, ws: WS, db: DbSession) -> dict:
-    ws.require("editor")
-    out = await _write_bill(db, ws, _check_id(ref, "bill"), body)
-    await _audit(db, ws, "bill.set", "bill", ref, {"fields": org_audit.fields(body)})
+    clean_ref = _check_id(ref, "bill")
+    changed = body.model_fields_set - {"revision"}
+    if not ws.can("editor"):
+        if changed and changed <= {"priority"}:
+            await require_markup(db, ws, clean_ref)
+        else:
+            ws.require("editor")
+    out = await _write_bill(db, ws, clean_ref, body)
+    await _audit(db, ws, "bill.set", "bill", clean_ref, {"fields": org_audit.fields(body)})
     await db.commit()
     return out
 
