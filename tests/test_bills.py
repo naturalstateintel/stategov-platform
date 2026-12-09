@@ -12,6 +12,7 @@ from datetime import date
 
 import asyncpg
 import pytest
+
 from tests.conftest import TEST_DB_DSN
 
 
@@ -341,7 +342,8 @@ async def test_bills_list_filters_and_sort(endpoint_client) -> None:
 @pytest.mark.asyncio
 async def test_committee_filed_bill_carries_filed_by(endpoint_client) -> None:
     """A committee-filed bill (no individual sponsors) surfaces its filer
-    string on both the list and detail responses."""
+    string on both the list and detail responses, and shows the filer as its
+    primary sponsor (W105a: committee-filed bills read with no sponsor)."""
     run = uuid.uuid4().hex[:8]
     sess, bill = uuid.uuid4(), uuid.uuid4()
     measure = f"HB{run[:4]}"
@@ -367,7 +369,7 @@ async def test_committee_filed_bill_carries_filed_by(endpoint_client) -> None:
     row = resp.json()["bills"][0]
     assert row["filed_by"] == "House Management"
     assert row["sponsor_count"] == 0
-    assert row["primary_sponsor"] is None
+    assert row["primary_sponsor"] == "House Management"
 
     detail = endpoint_client.get(f"/api/bills/{bill}")
     assert detail.status_code == 200, detail.text

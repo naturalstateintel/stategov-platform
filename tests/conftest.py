@@ -149,6 +149,55 @@ def purge_embedding_model(model: str) -> None:
 
 
 @pytest.fixture(autouse=True)
+def _app_roles_on_test_db(monkeypatch: pytest.MonkeyPatch):
+    """org_roles reads org_member_roles on its own session; point it at the
+    suite database, on a fresh engine per read so any event loop can call it.
+    The short role cache is cleared on both sides so no answer leaks."""
+    from legtrack_platform import org_roles
+
+    async def lookup(org_id: str, user_id: str) -> str | None:
+        engine = create_async_engine(TEST_DB_URL, future=True)
+        try:
+            async with async_sessionmaker(engine)() as s:
+                return await org_roles.read_app_role(s, org_id, user_id)
+        finally:
+            await engine.dispose()
+
+    monkeypatch.setattr(org_roles, "app_role_lookup", lookup)
+    org_roles._APP_ROLE_CACHE.clear()
+    org_roles._MARKER_CACHE.clear()
+    yield
+    org_roles._APP_ROLE_CACHE.clear()
+    org_roles._MARKER_CACHE.clear()
+
+
+# The real marker check, for tests of its fail-closed answers (the fixture
+# below wraps it for the rest of the suite).
+from legtrack_platform import org_roles as _org_roles  # noqa: E402
+
+REAL_CLERK_VIEWER_MARKER = _org_roles.clerk_viewer_marker
+
+
+@pytest.fixture(autouse=True)
+def _no_clerk_reads_editors_as_editors(monkeypatch: pytest.MonkeyPatch):
+    """Production reads a member with no org_member_roles row as viewer when
+    Clerk cannot be asked (org_roles.clerk_viewer_marker fails closed). Most of
+    the suite runs with no Clerk key and signs editors in with an org:member
+    token, so with no key configured the marker answers "not a viewer" here.
+    With a key set (the fake Clerk in test_org_members_admin), the real check
+    runs, fail-closed answers included."""
+    from legtrack_platform.config import get_settings as _get_settings
+
+    async def marker(org_id: str, user_id: str) -> bool:
+        if not _get_settings().clerk_secret_key:
+            return False
+        return await REAL_CLERK_VIEWER_MARKER(org_id, user_id)
+
+    monkeypatch.setattr(_org_roles, "clerk_viewer_marker", marker)
+    yield
+
+
+@pytest.fixture(autouse=True)
 def _meeting_alert_floor_off(monkeypatch) -> None:
     """Seeded meetings use fixed past dates, which the ingest-resume floor in
     alert_events would hide. Tests of the floor set it back themselves."""

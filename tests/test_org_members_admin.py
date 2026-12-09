@@ -27,6 +27,9 @@ from tests.conftest import TEST_DB_DSN
 
 SECRET = "sk_test_fake_member_admin"
 _RealAsyncClient = httpx.AsyncClient
+# The roles Clerk accepts without the paid custom-roles add-on. Production
+# answers 402 unsupported_features org:roles for anything else (org:viewer).
+PLAN_ROLES = ("org:admin", "org:member")
 
 
 
@@ -71,7 +74,7 @@ class FakeClerk:
                            "last_active_at": 1_780_000_000_000}
 
     def add_org(self, org: str, name: str = "Sample Firm") -> None:
-        self.orgs[org] = {"name": name, "members": {}, "invitations": {}}
+        self.orgs[org] = {"name": name, "members": {}, "invitations": {}, "meta": {}}
 
     def join(self, org: str, uid: str, role: str) -> None:
         self.orgs[org]["members"][uid] = role
@@ -81,6 +84,7 @@ class FakeClerk:
         return {
             "object": "organization_membership",
             "role": self.orgs[org]["members"][uid],
+            "public_metadata": dict(self.orgs[org]["meta"].get(uid) or {}),
             "organization": {"id": org},
             "public_user_data": {
                 "user_id": uid, "first_name": u["first_name"], "last_name": u["last_name"],
@@ -129,11 +133,25 @@ class FakeClerk:
             page = ids[off : off + lim]
             return httpx.Response(200, json={"data": [self._membership(org, u) for u in page],
                                              "total_count": len(ids)})
+        if rest[:1] == ["memberships"] and rest[2:] == ["metadata"] and m == "PATCH":
+            uid = rest[1]
+            if uid not in o["members"]:
+                return httpx.Response(404, json={"errors": [{"code": "resource_not_found"}]})
+            meta = o["meta"].setdefault(uid, {})
+            for k, v in (body.get("public_metadata") or {}).items():
+                if v is None:
+                    meta.pop(k, None)
+                else:
+                    meta[k] = v
+            return httpx.Response(200, json=self._membership(org, uid))
         if rest[:1] == ["memberships"] and len(rest) == 2:
             uid = rest[1]
             if uid not in o["members"]:
                 return httpx.Response(404, json={"errors": [{"code": "resource_not_found"}]})
             if m == "PATCH":
+                if body["role"] not in PLAN_ROLES:
+                    return httpx.Response(402, json={"errors": [{"code": "unsupported_features",
+                                                                 "meta": {"unsupported_features": ["org:roles"]}}]})
                 o["members"][uid] = body["role"]
                 return httpx.Response(200, json=self._membership(org, uid))
             if m == "DELETE":
@@ -144,6 +162,9 @@ class FakeClerk:
             pending = [i for i in o["invitations"].values() if i["status"] == q.get("status", i["status"])]
             return httpx.Response(200, json={"data": pending, "total_count": len(pending)})
         if rest == ["invitations"] and m == "POST":
+            if body["role"] not in PLAN_ROLES:
+                return httpx.Response(402, json={"errors": [{"code": "unsupported_features",
+                                                             "meta": {"unsupported_features": ["org:roles"]}}]})
             if body["email_address"] in self.invite_errors:
                 st, code = self.invite_errors[body["email_address"]]
                 return httpx.Response(st, json={"errors": [{"code": code,
@@ -155,6 +176,7 @@ class FakeClerk:
             iid = f"orginv_{len(o['invitations']) + 1}{_run()}"
             inv = {"id": iid, "object": "organization_invitation", "organization_id": org,
                    "email_address": body["email_address"], "role": body["role"],
+                   "public_metadata": body.get("public_metadata") or {},
                    "status": "pending", "created_at": 1_780_000_000_000,
                    "expires_at": 1_780_600_000_000, "url": "https://clerk.example/inv?ticket=x"}
             o["invitations"][iid] = inv
@@ -404,7 +426,9 @@ async def test_role_change_keeps_the_last_admin(as_caller, firm, clerk):
     # Two admins now: the first may step down, to viewer.
     r = c.patch(f"/api/org/members/{firm['admin']}/role", json={"role": "viewer"})
     assert r.status_code == 200 and r.json()["role"] == "viewer"
-    assert clerk.orgs[firm["org"]]["members"][firm["admin"]] == "org:viewer"
+    # No custom role in Clerk: the built-in member role, marked viewer.
+    assert clerk.orgs[firm["org"]]["members"][firm["admin"]] == "org:member"
+    assert clerk.orgs[firm["org"]]["meta"][firm["admin"]] == {"sg_role": "viewer"}
 
     events = await _events(firm["org"])
     assert [(e["action"], e["object_id"], e["detail"]) for e in events] == [

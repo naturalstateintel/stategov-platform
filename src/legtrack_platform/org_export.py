@@ -73,6 +73,8 @@ EXPORTED = {
     "org_review_desks", "org_review_bills", "org_review_entries", "org_review_annotations",
     "org_review_routing_rules", "org_mail_sends", "org_audit_events", "org_ai_settings",
     "report_public_snapshots", "org_shares",
+    "org_member_roles", "org_member_list_scope", "watch_list_viewer_grants",
+    "watch_list_keyword_ignores",
 }
 
 # Read for a personal workspace only (account_purge.PERSON_TABLES).
@@ -289,8 +291,15 @@ async def export_workspace(
         ("review_desk_bills", "org_review_bills", "bill_key"),
         ("review_desk_reviews", "org_review_entries", "bill_key, user_id"),
         ("review_desk_annotations", "org_review_annotations", "bill_key, created_at"),
+        ("member_roles", "org_member_roles", "user_id"),
+        ("member_list_scope", "org_member_list_scope", "user_id"),
+        ("watch_list_viewer_grants", "watch_list_viewer_grants", "user_id, list_id"),
     ):
         out[name] = await _rows(db, f"SELECT * FROM {table} WHERE org_id = :org ORDER BY {order}", p)
+    out["watch_list_radar_dismissals"] = await _rows(
+        db, "SELECT * FROM watch_list_keyword_ignores WHERE tenant_key = :tk "
+        "ORDER BY list_id, created_at", p
+    )
     out["review_desk_routing_rules"] = await _rows(
         db, "SELECT * FROM org_review_routing_rules WHERE tenant_key = :tk ORDER BY created_at, id", p
     )

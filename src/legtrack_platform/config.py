@@ -418,6 +418,20 @@ class Settings(BaseSettings):
     # ORG_MAIL_ONLY_TO apply, and a workspace can turn reminders off
     # (org_review_reminder_prefs).
     review_reminders_enabled: bool = False
+    # BLR quarantine nag (workers/blr_quarantine_nag.py), sent by the org mail
+    # worker: as soon as a bill action is held in bill_action_quarantine, the
+    # operator gets an email listing every held action, and it repeats every
+    # BLR_QUARANTINE_NAG_INTERVAL_MINUTES until none is held (approved,
+    # suppressed or reconciled). Off until BLR_QUARANTINE_NAG_ENABLED=1.
+    # BLR_QUARANTINE_NAG_TO is one address or a comma-separated list; empty
+    # uses FEEDBACK_DIGEST_TO. ORG_MAIL_KILL stops it. The desk URL is where
+    # the email sends the operator to approve or suppress.
+    blr_quarantine_nag_enabled: bool = False
+    blr_quarantine_nag_to: str = ""
+    blr_quarantine_nag_interval_minutes: int = 20
+    # The bills page, where Cmd+Shift+K or the footer Desk pill opens the
+    # Operator Drawer.
+    blr_quarantine_nag_desk_url: str = "https://app.stategov.io/#/bills"
 
     # Email dispatch policy (see workers/notifier.py). Only events newer than
     # this window are ever emailed — this is the floor that stops the notifier

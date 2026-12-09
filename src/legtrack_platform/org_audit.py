@@ -19,7 +19,7 @@ Actions, by area:
                 alert_routing.set alert_routing.delete alert_level.set
                 workspace.import
     lists       list.set list.delete list.alerts.set list.settings.set
-                list.promote
+                list.promote list.radar.dismiss list.radar.restore
     reviews     review.send review.revoke review_reminders.set
     reports     report.create report.edit report.approve report.reopen
                 report.export report_template.set report_template.delete
@@ -31,6 +31,7 @@ Actions, by area:
                 desk.routing_rule.set desk.routing_rule.delete
     members     member.added member.role_changed member.removed
                 member.signin_link_sent (never the link or its token)
+                member.watch_lists_scoped
                 invitation.created invitation.accepted invitation.revoked
     org         org.export org.deleted audit.export
     alerts      org.alerts.policy_updated org.alerts.member_policy_updated

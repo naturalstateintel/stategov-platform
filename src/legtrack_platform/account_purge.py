@@ -127,6 +127,12 @@ OWNER_TABLES: tuple[tuple[str, str], ...] = (
     ("org_review_entries", "org_id = :org"),
     ("org_review_bills", "org_id = :org"),
     ("org_review_desks", "org_id = :org"),
+    # Members' app roles and watch-list scoping, keyed by the bare organization
+    # id, and the radar hits the workspace tracked or ignored.
+    ("watch_list_viewer_grants", "org_id = :org"),
+    ("org_member_list_scope", "org_id = :org"),
+    ("org_member_roles", "org_id = :org"),
+    ("watch_list_keyword_ignores", "tenant_key = :tk"),
     # The legacy tenant row (its org_modules cascade; users.tenant_id is set NULL).
     ("tenants", "clerk_org_id = :org"),
 )
@@ -314,6 +320,12 @@ async def remove_org_member(db: AsyncSession, clerk_org_id: str, clerk_user_id: 
         text("DELETE FROM org_digest_prefs WHERE tenant_key = :tk AND clerk_user_id = :uid"),
         {"tk": f"org:{clerk_org_id}", "uid": clerk_user_id},
     )
+    # And their app role and watch-list scoping in the firm.
+    for table in ("watch_list_viewer_grants", "org_member_list_scope", "org_member_roles"):
+        await db.execute(
+            text(f"DELETE FROM {table} WHERE org_id = :org AND user_id = :uid"),
+            {"org": clerk_org_id, "uid": clerk_user_id},
+        )
     # And their Hot Bills pins in the firm's workspace.
     await db.execute(
         text(

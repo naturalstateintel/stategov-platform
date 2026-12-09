@@ -16,7 +16,8 @@ is left out, but never from before yesterday's Central midnight:
 
 "Their watch lists" are the owner's lists the reader has not set to off
 (sources.people_of levels; a member with no level of their own is at Right
-away). A member who left the organization, or is walled off from it
+away), and for a viewer an admin scoped to some lists, only those lists. A
+member who left the organization, or is walled off from it
 (org_restricted_users), gets nothing. A digest with nothing in it is not sent.
 
 Sent once per reader per Central day: the dedupe key names the owner, the
@@ -277,7 +278,10 @@ async def build(
     mine = [
         wl
         for wl in lists_all
-        if wl.owner_key == owner_key and wl.route_people.get(pid, sources.ME_DEF) in EMAIL_LEVELS
+        if wl.owner_key == owner_key
+        and wl.route_people.get(pid, sources.ME_DEF) in EMAIL_LEVELS
+        # A viewer an admin scoped never gets a list they were not given.
+        and (_me or o.reads(reader_id, wl.list_id))
     ]
     if since is None:
         prev = await last_until(db, owner_key, reader_id)

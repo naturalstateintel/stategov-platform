@@ -19,7 +19,8 @@ under the organization's key, but the app keeps their routing in
 org_alert_routing (the list's level and added people) and org_alert_levels
 (each person's own level, `u:<clerk user id>` for a member, the added id for an
 added person). Members come from Clerk; anyone in org_restricted_users for the
-organization gets none of its mail. A member with no level of their own is
+organization gets none of its mail, and a viewer an admin scoped to some lists
+(watch_list_scope.py) gets none about the others. A member with no level of their own is
 at Right away, the level the app shows them for themselves. Its saved reports
 are rows of org_saved_reports (doc is the report itself, with the same `send`)
 and its branding is the row of org_branding. A weekly report's replies go to
@@ -38,7 +39,8 @@ from typing import Any
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ..org_roles import clerk_org_members
+from ..org_roles import clerk_org_members, overlay_app_roles
+from ..watch_list_scope import scoped_viewers
 
 logger = logging.getLogger(__name__)
 
@@ -65,6 +67,15 @@ class Owner:
     # has no known address: mail addressed only by email (added people,
     # weekly report recipients) could reach them, so it is held this pass.
     hold_by_address: bool = False
+    # Viewers an admin scoped to some lists (watch_list_scope.py): clerk user id
+    # -> the list ids they may read. A member not here reads every list.
+    list_scope: dict[str, frozenset[str]] = field(default_factory=dict)
+
+    def reads(self, user_id: str | None, list_id: str) -> bool:
+        """True when this member may read the list: never a list a scoped viewer
+        was not given, so its mail never reaches them."""
+        scope = self.list_scope.get(user_id or "")
+        return scope is None or list_id in scope
 
     def walled(self, email: str | None, user_id: str | None = None) -> bool:
         """True for a person walled off from this organization, by user id or email."""
@@ -135,8 +146,9 @@ def people_of(wl: WatchList, owner: Owner) -> list[Person]:
     """Everyone with an email address and their level on this list.
 
     Leaves out anyone walled off from the organization (org_restricted_users),
-    a member by user id or email, an added person by email. Added people are
-    left out altogether while owner.hold_by_address is set.
+    a member by user id or email, an added person by email, and a viewer an
+    admin scoped to other lists (owner.reads). Added people are left out
+    altogether while owner.hold_by_address is set.
     """
     out: list[Person] = []
     if owner.email and owner.key.startswith("user:"):
@@ -148,6 +160,8 @@ def people_of(wl: WatchList, owner: Owner) -> list[Person]:
     for m in owner.members:
         email = str(m.get("email") or "").strip().lower()
         if owner.walled(email, str(m.get("user_id") or "")):
+            continue
+        if not owner.reads(str(m.get("user_id") or ""), wl.list_id):
             continue
         if EMAIL_RE.match(email):
             pid = f"u:{m['user_id']}"
@@ -230,6 +244,8 @@ async def owner(db: AsyncSession, key: str) -> Owner:
         ).first()
         o.org_name = row[0] if row else None
         o.members, complete = await clerk_org_members(o.org_id)
+        o.members = await overlay_app_roles(db, o.org_id, o.members)
+        o.list_scope = await scoped_viewers(db, o.org_id, o.members)
         o.walled_ids, o.walled_emails, unknown = await walled(db, o.org_id, o.members)
         if unknown and not complete:
             o.hold_by_address = True

@@ -16,6 +16,14 @@ Clerk role keys map onto them. Clerk's two built-in roles are `org:admin`
 `org:editor` and `org:viewer` map to the role of the same name. Any other key
 reads as viewer, so an unknown role can read but never write.
 
+Viewers without Clerk custom roles. Clerk's custom roles need a paid add-on
+(production answers 402 unsupported_features org:roles), so the app stores a
+viewer as Clerk's built-in `org:member` with membership public_metadata
+`{"sg_role": "viewer"}`, and in Postgres as org_member_roles.role = 'viewer'.
+A member whose Clerk role reads as editor is a viewer when either says so
+(`effective_role`). The override only ever lowers editor to viewer; it never
+raises anyone.
+
 A signed-in person with no active organization works in a personal workspace
 (`user:<id>`) that only they can see, and holds the owner role there.
 """
@@ -24,10 +32,14 @@ from __future__ import annotations
 
 import logging
 import time
+from collections.abc import Awaitable, Callable
+from contextvars import ContextVar
 from dataclasses import dataclass
+from typing import Any
 
 import httpx
 from fastapi import HTTPException, status
+from sqlalchemy import text
 
 from .auth import active_org_id
 from .config import get_settings
@@ -66,6 +78,90 @@ def map_clerk_role(raw: str | None) -> str | None:
     return _CLERK_ROLE.get(key, "viewer")
 
 
+SG_ROLE_KEY = "sg_role"
+
+
+def metadata_role(public_metadata: Any) -> str | None:
+    """The app role a Clerk membership or invitation carries in public_metadata."""
+    if isinstance(public_metadata, dict) and public_metadata.get(SG_ROLE_KEY) == "viewer":
+        return "viewer"
+    return None
+
+
+def effective_role(
+    clerk_role: str | None, public_metadata: Any = None, app_role: str | None = None
+) -> str | None:
+    """The role a member holds in the app. Clerk's role, lowered from editor to
+    viewer when the membership metadata or org_member_roles says viewer."""
+    base = map_clerk_role(clerk_role)
+    if base == "editor" and "viewer" in (metadata_role(public_metadata), app_role):
+        return "viewer"
+    return base
+
+
+# (org, user) -> (org_member_roles.role or None, fetched at). Short, because a
+# demotion to viewer must reach every web process quickly.
+_APP_ROLE_CACHE: dict[tuple[str, str], tuple[str | None, float]] = {}
+APP_ROLE_CACHE_S = 30.0
+AppRoleLookup = Callable[[str, str], Awaitable[str | None]]
+
+
+async def _db_app_role(org_id: str, user_id: str) -> str | None:
+    from .db import sessionmaker
+
+    async with sessionmaker()() as db:
+        return await read_app_role(db, org_id, user_id)
+
+
+async def read_app_role(db: Any, org_id: str, user_id: str) -> str | None:
+    return (
+        await db.execute(
+            text("SELECT role FROM org_member_roles WHERE org_id = :o AND user_id = :u"),
+            {"o": org_id, "u": user_id},
+        )
+    ).scalar_one_or_none()
+
+
+# Tests point this at the suite database (tests/conftest.py).
+app_role_lookup: AppRoleLookup = _db_app_role
+
+
+async def app_role(org_id: str, user_id: str) -> str | None:
+    """org_member_roles.role for one member, cached briefly. A failed read is
+    treated as viewer and not cached: an editor who cannot be checked can still
+    read, and never writes on a guess."""
+    hit = _APP_ROLE_CACHE.get((org_id, user_id))
+    if hit and time.monotonic() - hit[1] < APP_ROLE_CACHE_S:
+        return hit[0]
+    try:
+        role = await app_role_lookup(org_id, user_id)
+    except Exception:
+        logger.exception("org_member_roles lookup failed")
+        return "viewer"
+    _APP_ROLE_CACHE[(org_id, user_id)] = (role, time.monotonic())
+    return role
+
+
+async def overlay_app_roles(db: Any, org_id: str, members: list[dict]) -> list[dict]:
+    """Clerk's member list with org_member_roles applied: an editor the app
+    stores as viewer reads as viewer."""
+    if not members:
+        return members
+    rows = (
+        await db.execute(
+            text("SELECT user_id, role FROM org_member_roles WHERE org_id = :o"),
+            {"o": org_id},
+        )
+    ).all()
+    stored = {u: r for u, r in rows}
+    out = []
+    for m in members:
+        if m.get("role") == "editor" and stored.get(m.get("user_id")) == "viewer":
+            m = {**m, "role": "viewer"}
+        out.append(m)
+    return out
+
+
 def token_role(claims: dict) -> str | None:
     """The role on the token: `org_role` (session token v1) or `o.rol` (v2)."""
     raw = claims.get("org_role")
@@ -100,7 +196,7 @@ async def clerk_member_role(org_id: str, user_id: str, *, fresh: bool = False) -
         if r.status_code == 200:
             for m in r.json().get("data") or []:
                 if (m.get("public_user_data") or {}).get("user_id") == user_id:
-                    role = map_clerk_role(m.get("role"))
+                    role = effective_role(m.get("role"), m.get("public_metadata"))
     except Exception:
         logger.exception("clerk role lookup failed")
         return None
@@ -171,7 +267,8 @@ async def clerk_org_members(org_id: str) -> tuple[list[dict], bool]:
                             "user_id": uid,
                             "name": name,
                             "email": u.get("identifier"),
-                            "role": map_clerk_role(m.get("role")) or "viewer",
+                            "role": effective_role(m.get("role"), m.get("public_metadata"))
+                            or "viewer",
                         }
                     )
                 offset += len(data)
@@ -190,11 +287,15 @@ async def clerk_org_members(org_id: str) -> tuple[list[dict], bool]:
 def forget_member(org_id: str, user_id: str) -> None:
     """Drop one member's cached role after it changed or they left."""
     _ROLE_CACHE.pop((org_id, user_id), None)
+    _APP_ROLE_CACHE.pop((org_id, user_id), None)
+    _MARKER_CACHE.pop((org_id, user_id), None)
 
 
 def reset_caches() -> None:
     _ROLE_CACHE.clear()
     _NAME_CACHE.clear()
+    _APP_ROLE_CACHE.clear()
+    _MARKER_CACHE.clear()
 
 
 @dataclass(frozen=True)
@@ -227,17 +328,90 @@ class Workspace:
             )
 
 
+# The workspace workspace_for resolved for the request being handled. Each
+# request runs in its own context, so this never crosses requests; outside a
+# request (the workers) it stays None. Read by code that shapes a response
+# without being handed the workspace (watch_list_scope.caller_visible_lists).
+_REQUEST_WS: ContextVar[Workspace | None] = ContextVar("org_request_workspace", default=None)
+
+
+def request_workspace() -> Workspace | None:
+    return _REQUEST_WS.get()
+
+
 async def workspace_for(claims: dict) -> Workspace:
     """The caller's workspace: the token's active organization, else their own."""
     sub = claims["sub"]
     org = active_org_id(claims)
     if not org:
-        return Workspace(tenant_key=f"user:{sub}", user_id=sub, org_id=None, role="owner")
+        ws = Workspace(tenant_key=f"user:{sub}", user_id=sub, org_id=None, role="owner")
+        _REQUEST_WS.set(ws)
+        return ws
     role = token_role(claims) or await clerk_member_role(org, sub)
-    return Workspace(
+    role = await lower_to_viewer(org, sub, role)
+    ws = Workspace(
         tenant_key=f"org:{org}", user_id=sub, org_id=org,
         role=role or "viewer", membership_verified=role is not None,
     )
+    _REQUEST_WS.set(ws)
+    return ws
+
+
+async def lower_to_viewer(org: str, sub: str, role: str | None) -> str | None:
+    """An editor the app stores as viewer works as viewer. The token never
+    carries membership metadata, so a member with no org_member_roles row (a
+    viewer whose invitation was just accepted) is checked against Clerk's
+    membership, which carries public_metadata.sg_role. If Clerk cannot say,
+    the member works as viewer until it can (clerk_viewer_marker)."""
+    if role != "editor":
+        return role
+    stored = await app_role(org, sub)
+    if stored == "viewer":
+        return "viewer"
+    if stored is None and await clerk_viewer_marker(org, sub):
+        return "viewer"
+    return role
+
+
+_MARKER_CACHE: dict[tuple[str, str], tuple[bool, float]] = {}
+
+
+async def clerk_viewer_marker(org_id: str, user_id: str) -> bool:
+    """True when Clerk's membership carries public_metadata.sg_role = "viewer".
+
+    Only asked for a member with no org_member_roles row. When Clerk cannot be
+    asked (no key, an error answer, a failed request) it fails closed, the
+    same way app_role does: True, so the member reads but never writes on a
+    guess. A failed answer is not cached, so the next request asks again."""
+    hit = _MARKER_CACHE.get((org_id, user_id))
+    if hit and time.monotonic() - hit[1] < CACHE_S:
+        return hit[0]
+    s = get_settings()
+    if not s.clerk_secret_key:
+        logger.warning("clerk membership metadata unavailable (no key); reading member as viewer")
+        return True
+    marked = False
+    try:
+        async with httpx.AsyncClient(timeout=5.0) as client:
+            r = await client.get(
+                f"{s.clerk_api_url}/v1/organizations/{org_id}/memberships",
+                params={"user_id": user_id, "limit": 1},
+                headers={"Authorization": f"Bearer {s.clerk_secret_key}"},
+            )
+        if r.status_code != 200:
+            logger.warning(
+                "clerk membership metadata lookup answered %s; reading member as viewer",
+                r.status_code,
+            )
+            return True
+        for m in r.json().get("data") or []:
+            if (m.get("public_user_data") or {}).get("user_id") == user_id:
+                marked = metadata_role(m.get("public_metadata")) == "viewer"
+    except Exception:
+        logger.exception("clerk membership metadata lookup failed; reading member as viewer")
+        return True
+    _MARKER_CACHE[(org_id, user_id)] = (marked, time.monotonic())
+    return marked
 
 
 async def require_org_role(claims: dict, need: str) -> Workspace:
@@ -264,7 +438,7 @@ async def require_tenant_role(claims: dict, tenant_key: str | None, need: str) -
     if active_org_id(claims) == org:
         ws = await workspace_for(claims)
     else:
-        role = await clerk_member_role(org, sub, fresh=True)
+        role = await lower_to_viewer(org, sub, await clerk_member_role(org, sub, fresh=True))
         ws = Workspace(
             tenant_key=tenant_key, user_id=sub, org_id=org,
             role=role or "viewer", membership_verified=role is not None,

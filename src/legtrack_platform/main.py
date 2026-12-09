@@ -53,6 +53,8 @@ from .api import (
     social,
     tenant_changes,
     tenant_watch,
+    watch_list_radar,
+    watch_list_scope,
 )
 from .body_limit import (
     EMAIL_BODY_LIMIT_BYTES,
@@ -183,6 +185,10 @@ def create_app() -> FastAPI:
     # Also before org_workspace: /org/invitations, /org/access-roster and
     # DELETE /org/members/{id} would otherwise match its /org/{collection} routes.
     app.include_router(org_members.router, prefix="/api")
+    # /org/members/{id}/watch-lists and /org/lists/{id}/radar, also ahead of
+    # org_workspace's /org/{collection} routes.
+    app.include_router(watch_list_scope.router, prefix="/api")
+    app.include_router(watch_list_radar.router, prefix="/api")
     app.include_router(org_shares.router, prefix="/api")
     app.include_router(org_reports.router, prefix="/api")
     # The org review desk: lanes by bill number, reviews, referrals to sections.

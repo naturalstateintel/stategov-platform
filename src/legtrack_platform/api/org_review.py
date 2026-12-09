@@ -64,9 +64,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import org_audit, org_review_routing, review_baseline
 from ..auth import active_org_id, get_clerk_claims
+from ..bill_sponsor_view import LEAD_SPONSOR_JOIN, SPONSOR_SQL
 from ..config import get_settings
 from ..db import get_session
-from ..org_roles import RANK, map_clerk_role
+from ..org_roles import RANK, lower_to_viewer, map_clerk_role
 
 logger = logging.getLogger(__name__)
 
@@ -222,7 +223,7 @@ class Member:
         return {
             "userId": self.user_id,
             "name": self.name,
-            "role": "org:admin" if self.admin else (self.role or "org:viewer"),
+            "role": "org:admin" if self.admin else ("org:viewer" if self.level == "viewer" else (self.role or "org:viewer")),
             "level": self.level,
         }
 
@@ -239,7 +240,11 @@ async def member(claims: Claims, response: Response) -> Member:
     if role is None and found is not None:
         role = found.get("role")
     name = found["name"] if found else UNNAMED
-    return Member(claims["sub"], org, role, name)
+    who = Member(claims["sub"], org, role, name)
+    # A viewer is stored in Clerk as org:member (no custom roles on the free
+    # plan), so the app's own record decides (org_roles.lower_to_viewer).
+    who.level = await lower_to_viewer(org, claims["sub"], who.level) or who.level
+    return who
 
 
 Who = Annotated[Member, Depends(member)]
@@ -946,9 +951,11 @@ async def get_queue(
                 f"""
                 SELECT b.bill_id, b.bill_type, b.bill_number, b.chamber, b.title, b.filed_by, b.status, b.disposition,
                        {filed} AS filed_on{org_review_routing.bill_columns(rules)},
+                       {SPONSOR_SQL} AS sponsor,
                        la.action_date AS latest_at, la.action_description AS latest_text
                 FROM bills b
                 JOIN sessions s ON s.id = b.session_id
+                {LEAD_SPONSOR_JOIN}
                 LEFT JOIN LATERAL (
                     SELECT a.action_date, a.action_description FROM bill_actions a
                     WHERE a.bill_id = b.id ORDER BY a.action_date DESC, a.sequence DESC LIMIT 1
@@ -970,7 +977,7 @@ async def get_queue(
             "matched_routes": org_review_routing.match_routing_rules(r, rules),
             "chamber": r["chamber"],
             "title": r["title"],
-            "sponsor": r["filed_by"],
+            "sponsor": r["sponsor"],
             "filedOn": r["filed_on"].isoformat() if r["filed_on"] else None,
             "latestAction": {"date": r["latest_at"].date().isoformat(), "text": r["latest_text"] or ""} if r["latest_at"] else None,
             "disposition": r["disposition"],
@@ -1029,8 +1036,10 @@ async def get_section_report(section_id: str, who: Who, db: DbSession) -> dict:
                 text(
                     f"""
                     SELECT s.code || ':' || b.bill_id AS key, b.title, b.status, b.filed_by, b.disposition{org_review_routing.bill_columns(rules)},
+                           {SPONSOR_SQL} AS sponsor,
                            la.action_date AS latest_at, la.action_description AS latest_text
                     FROM bills b JOIN sessions s ON s.id = b.session_id
+                    {LEAD_SPONSOR_JOIN}
                     LEFT JOIN LATERAL (
                         SELECT a.action_date, a.action_description FROM bill_actions a
                         WHERE a.bill_id = b.id ORDER BY a.action_date DESC, a.sequence DESC LIMIT 1
@@ -1045,7 +1054,7 @@ async def get_section_report(section_id: str, who: Who, db: DbSession) -> dict:
             routes[r["key"]] = org_review_routing.match_routing_rules(r, rules)
             record[r["key"]] = {
                 "title": r["title"],
-                "sponsor": r["filed_by"],
+                "sponsor": r["sponsor"],
                 "disposition": r["disposition"],
                 "latestAction": {"date": r["latest_at"].date().isoformat(), "text": r["latest_text"] or ""} if r["latest_at"] else None,
             }

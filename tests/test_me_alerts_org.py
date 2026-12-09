@@ -21,7 +21,7 @@ from legtrack_platform.main import app
 from tests.conftest import TEST_DB_DSN
 
 H = {"Authorization": "Bearer t"}
-UTC = datetime.timezone.utc
+UTC = datetime.UTC
 
 
 def _run() -> str:
@@ -350,3 +350,25 @@ async def test_first_sight_race_takes_the_row_the_other_request_made(db, monkeyp
     monkeypatch.setattr(auth, "_fetch_clerk_email", _mail)
     user = await auth.user_for_clerk_id(db, sub)
     assert (user.clerk_user_id, user.email) == (sub, f"winner.{run}@example.com")
+
+
+def test_scoped_viewer_sees_only_granted_lists_alerts(signed_in):
+    """A viewer an admin scoped to some lists gets those lists' org alerts only;
+    an unscoped viewer, and an editor, keep every list (W105A)."""
+    run = _run()
+    org, viewer = f"org_{run}", f"user_v{run}"
+    bill = _bill(run)
+    granted = _event(f"org:{org}", bill, "granted")
+    other = _event(f"org:{org}", bill, "other")
+    _sql("INSERT INTO org_member_roles (org_id, user_id, role) VALUES ($1, $2, 'viewer')", org, viewer)
+    got = _inbox(signed_in(viewer, org))
+    assert granted in got and other in got
+    _sql("INSERT INTO org_member_list_scope (org_id, user_id, scoped) VALUES ($1, $2, true)", org, viewer)
+    _sql("INSERT INTO watch_list_viewer_grants (org_id, user_id, list_id) VALUES ($1, $2, 'granted')",
+         org, viewer)
+    got = _inbox(signed_in(viewer, org))
+    assert granted in got and other not in got
+    editor = f"user_e{run}"
+    _sql("INSERT INTO org_member_list_scope (org_id, user_id, scoped) VALUES ($1, $2, true)", org, editor)
+    got = _inbox(signed_in(editor, org))
+    assert granted in got and other in got

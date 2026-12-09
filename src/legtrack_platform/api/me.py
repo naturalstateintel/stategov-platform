@@ -42,6 +42,8 @@ from ..models import (
     TrackedCommittee,
     User,
 )
+from ..org_roles import workspace_for
+from ..watch_list_scope import allows, visible_lists
 from ..workers.list_alerts import ListAlertGate
 from ..workers.notifier import SUBSCRIBABLE_EVENT_TYPES
 from ._jurisdiction import resolve_jurisdiction
@@ -508,8 +510,12 @@ async def list_alerts(
     ).all()
     gate = ListAlertGate()
     seen = await _seen_at(db, user)
+    # A viewer an admin scoped to some lists sees those lists' alerts only.
+    visible = await visible_lists(db, await workspace_for(claims)) if org else None
     out: list[AlertOut] = []
     for r in rows:
+        if visible is not None and r.tenant_key == f"org:{org}" and not allows(visible, r.group_id):
+            continue
         if r.tenant_key and r.subscription_item_id is not None:
             gate_row = types.SimpleNamespace(
                 tenant_key=r.tenant_key,

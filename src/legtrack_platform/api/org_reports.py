@@ -29,6 +29,10 @@ on that bill; a bill with no scoped note gets the general notes (scope NULL).
 Another scope's note is never read into a report. Only notes the whole
 organization reads are used; a personal note never goes into a report.
 
+A viewer an admin scoped to some watch lists (watch_list_scope.py) never reads
+a report or notes for another list: the list is left out of the history, and
+asking for it by scope or id answers 404 as a missing one does.
+
 Roles (org_roles.py): any member reads and exports approved reports; editors
 and above save, approve and reopen; admins and owners change the template.
 Every write and export is written to the organization's audit log.
@@ -57,6 +61,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import email_layout, org_audit
 from ..auth import active_org_id, get_clerk_claims
+from ..bill_sponsor_view import sponsor_summaries
 from ..db import get_session
 from ..entitlements import require_feature
 from ..org_roles import Workspace, workspace_for
@@ -69,6 +74,7 @@ from ..report_docx import (
     plain_docx,
     report_text,
 )
+from ..watch_list_scope import scope_allowed, visible_lists
 
 logger = logging.getLogger(__name__)
 
@@ -118,6 +124,16 @@ async def _member(claims: dict, need: str = "viewer") -> Workspace:
     ws = await workspace_for(claims)
     ws.require(need)
     return ws
+
+
+def _not_found() -> HTTPException:
+    return _err(404, "not_found", "Report not found.")
+
+
+async def _readable(db: AsyncSession, ws: Workspace, scope: str | None) -> None:
+    """404 for a report scope on a watch list a scoped viewer was not given."""
+    if not scope_allowed(await visible_lists(db, ws), scope):
+        raise _not_found()
 
 
 def _admin_only(ws: Workspace) -> None:
@@ -247,7 +263,7 @@ async def _one(db: AsyncSession, owner: str, report_id: str, lock: bool = False)
     try:
         rid = uuid.UUID(report_id)
     except ValueError:
-        raise _err(404, "not_found", "Report not found.") from None
+        raise _not_found() from None
     row = (
         await db.execute(
             text(
@@ -258,7 +274,7 @@ async def _one(db: AsyncSession, owner: str, report_id: str, lock: bool = False)
         )
     ).first()
     if row is None:
-        raise _err(404, "not_found", "Report not found.")
+        raise _not_found()
     return row
 
 
@@ -394,9 +410,12 @@ async def list_reports(
     scope: Annotated[str | None, Query(max_length=100)] = None,
 ) -> dict:
     owner = org_owner(claims)
-    await _member(claims)
+    ws = await _member(claims)
     if scope is not None and not _SCOPE.match(scope):
         raise _err(400, "bad_scope", "Unknown report scope.")
+    visible = await visible_lists(db, ws)
+    if not scope_allowed(visible, scope):
+        raise _not_found()
     rows = (
         await db.execute(
             text(
@@ -407,7 +426,11 @@ async def list_reports(
             {"tk": owner, "sc": scope, "lim": HISTORY_LIMIT},
         )
     ).all()
-    return {"reports": [_wire(r, with_sections=False) for r in rows]}
+    return {
+        "reports": [
+            _wire(r, with_sections=False) for r in rows if scope_allowed(visible, r.scope_key)
+        ]
+    }
 
 
 @router.post("/org/reports", status_code=201)
@@ -528,18 +551,69 @@ async def get_report_notes(
 ) -> dict:
     """The bill notes a report for one scope shows (see scope_notes)."""
     owner = org_owner(claims)
-    await _member(claims)
+    ws = await _member(claims)
     if scope is not None and not _SCOPE.match(scope):
         raise _err(400, "bad_scope", "Unknown report scope.")
+    await _readable(db, ws, scope)
     refs = [b[:120] for b in (bill or [])[:500] if b] or None
     return {"scope": scope or GENERAL_SCOPE, "notes": await scope_notes(db, owner, scope, refs)}
+
+
+MAX_SPONSOR_REFS = 200
+_BILL_REF = re.compile(r"^([0-9]{4}[A-Z0-9]{0,8}):([A-Z]{1,4}[0-9]{1,6})$")
+
+
+@router.get("/org/report-sponsors")
+async def get_report_sponsors(
+    claims: Claims,
+    db: DbSession,
+    response: Response,
+    refs: Annotated[str, Query(max_length=MAX_SPONSOR_REFS * 24)],
+) -> dict:
+    """Each bill's sponsors for a report, from the record.
+
+    `refs` is a comma list of `<session>:<bill>` keys ("2025R:HB1001"), up to
+    MAX_SPONSOR_REFS. A bill with no member sponsor rows shows its filer
+    (bills.filed_by, such as "Joint Budget Committee") as the primary sponsor.
+    A ref that names no stored bill, or a hidden one, is left out."""
+    response.headers["Cache-Control"] = "private, no-store"
+    await _member(claims)
+    wanted: list[tuple[str, str]] = []
+    for raw in refs.split(","):
+        ref = raw.strip().upper()
+        if not ref:
+            continue
+        m = _BILL_REF.match(ref)
+        if not m:
+            raise _err(400, "bad_ref", "Each ref is a session and bill, like 2025R:HB1001.")
+        if (m.group(1), m.group(2)) not in wanted:
+            wanted.append((m.group(1), m.group(2)))
+    if not wanted or len(wanted) > MAX_SPONSOR_REFS:
+        raise _err(400, "bad_refs", f"Send 1 to {MAX_SPONSOR_REFS} bill refs.")
+    rows = (
+        await db.execute(
+            text(
+                """
+                SELECT b.id, s.code || ':' || b.bill_id AS ref
+                FROM bills b JOIN sessions s ON s.id = b.session_id
+                WHERE s.jurisdiction = 'AR'
+                  AND upper(s.code || ':' || b.bill_id) = ANY(:refs)
+                  AND NOT bill_is_hidden(b.id)
+                """
+            ),
+            {"refs": [f"{a}:{b}" for a, b in wanted]},
+        )
+    ).all()
+    summaries = await sponsor_summaries(db, [r.id for r in rows])
+    return {"sponsors": {r.ref: summaries[r.id] for r in rows if r.id in summaries}}
 
 
 @router.get("/org/reports/{report_id}")
 async def get_report(report_id: str, claims: Claims, db: DbSession) -> dict:
     owner = org_owner(claims)
-    await _member(claims)
+    ws = await _member(claims)
     row = await _one(db, owner, report_id)
+    await _readable(db, ws, row.scope_key)
     revs = (
         await db.execute(
             text(
@@ -653,6 +727,7 @@ async def export_report(
     owner = org_owner(claims)
     ws = await _member(claims)
     row = await _one(db, owner, report_id)
+    await _readable(db, ws, row.scope_key)
     if row.status != "approved":
         raise _err(409, "not_approved", "Approve the report before exporting it.")
     doc = _doc(row)

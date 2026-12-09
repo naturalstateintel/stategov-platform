@@ -23,9 +23,11 @@ import argparse
 import asyncio
 import hashlib
 import logging
+import re
 import time
 from collections import defaultdict, deque
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterable, Iterator, Mapping
+from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
 from uuid import uuid4
@@ -527,11 +529,94 @@ async def _bill_index_from_db(db: AsyncSession) -> dict[str, Any]:
     }
 
 
+_SHORT_NAME = re.compile(r"^(?:([A-Za-z])\.?\s+)?([A-Za-z][A-Za-z' -]*[A-Za-z])$")
+
+
+def _name_key(raw: str | None) -> tuple[str | None, str] | None:
+    """(first initial or None, last name), lower case, for a short sponsor name.
+
+    "G. Stubblefield" -> ("g", "stubblefield"); "Wing" -> (None, "wing").
+    Anything else (a committee name with three words, digits) -> None."""
+    m = _SHORT_NAME.match((raw or "").strip())
+    if not m:
+        return None
+    last = re.sub(r"\s+", " ", m.group(2)).lower()
+    if len(last.split(" ")) > 2:
+        return None
+    return ((m.group(1) or "").lower() or None, last)
+
+
+@dataclass(frozen=True)
+class SponsorAliasPerson:
+    """One AR legislator as the alias resolver reads them."""
+
+    id: Any
+    first_name: str | None
+    last_name: str | None
+    sponsor_name: str | None
+
+
+def build_sponsor_alias_index(
+    people: Iterable[SponsorAliasPerson],
+) -> dict[str, list[tuple[str | None, Any]]]:
+    """{last name: [(first initial, legislator id), ...]} over AR legislators.
+
+    A person is filed under their last_name and under their sponsor_name with
+    any initial stripped ("J. Dismang" files under "dismang")."""
+    index: dict[str, list[tuple[str | None, Any]]] = {}
+    for p in people:
+        initial = (p.first_name or "").strip()[:1].lower() or None
+        lasts: set[str] = set()
+        if p.last_name and p.last_name.strip():
+            lasts.add(re.sub(r"\s+", " ", p.last_name.strip()).lower())
+        key = _name_key(p.sponsor_name)
+        if key is not None:
+            lasts.add(key[1])
+            initial = initial or key[0]
+        for last in lasts:
+            entries = index.setdefault(last, [])
+            if (initial, p.id) not in entries:
+                entries.append((initial, p.id))
+    return index
+
+
+def resolve_sponsor_alias(
+    name: str, index: dict[str, list[tuple[str | None, Any]]]
+) -> Any | None:
+    """The one AR legislator a short or former-member sponsor name means, or None.
+
+    Matches by last name, and by first initial when the name carries one
+    ("S. Berry"). Resolves only when exactly one legislator matches; an
+    ambiguous or unknown name (or a committee) stays unresolved, so the
+    ingester keeps it on bills.filed_by as before."""
+    key = _name_key(name)
+    if key is None:
+        return None
+    initial, last = key
+    ids = {lid for i, lid in index.get(last, []) if initial is None or i == initial}
+    return next(iter(ids)) if len(ids) == 1 else None
+
+
+async def _sponsor_alias_index(db: AsyncSession) -> dict[str, list[tuple[str | None, Any]]]:
+    rows = (
+        await db.execute(
+            select(
+                Legislator.id, Legislator.first_name, Legislator.last_name, Legislator.sponsor_name
+            ).where(Legislator.jurisdiction == JURISDICTION)
+        )
+    ).all()
+    return build_sponsor_alias_index(
+        SponsorAliasPerson(id=r[0], first_name=r[1], last_name=r[2], sponsor_name=r[3])
+        for r in rows
+    )
+
+
 async def _ingest_bill_sponsors(
     db: AsyncSession,
     text: str,
     bill_index: dict[Any, Any],
     legislator_by_sponsor_name: dict[str, Any],
+    alias_index: dict[str, list[tuple[str | None, Any]]] | None = None,
 ) -> None:
     rows: list[dict[str, Any]] = []
     skipped_no_bill = 0
@@ -541,6 +626,7 @@ async def _ingest_bill_sponsors(
     # their filer. First string per bill wins.
     filed_by: dict[Any, str] = {}
     seen: set[tuple[Any, Any]] = set()
+    aliased = 0
     by_internal_id: dict[str, Any] = bill_index["_by_internal_id"]
     for r in _rows(text):
         if len(r) < 7:
@@ -553,6 +639,11 @@ async def _ingest_bill_sponsors(
             skipped_no_bill += 1
             continue
         lid = legislator_by_sponsor_name.get(sponsor.strip())
+        if lid is None and alias_index and sponsor.strip():
+            # A former member or a short name ("G. Stubblefield", "Wing").
+            lid = resolve_sponsor_alias(sponsor.strip(), alias_index)
+            if lid is not None:
+                aliased += 1
         if lid is None:
             if sponsor.strip():
                 filed_by.setdefault(bid, sponsor.strip()[:256])
@@ -584,10 +675,12 @@ async def _ingest_bill_sponsors(
             update(Bill).where(Bill.id.in_(bids)).values(filed_by=name)
         )
     logger.info(
-        "bill_sponsors: %d rows (skipped: %d no-bill; %d committee filers kept)",
+        "bill_sponsors: %d rows (skipped: %d no-bill; %d committee filers kept; "
+        "%d resolved by alias)",
         len(rows),
         skipped_no_bill,
         len(filed_by),
+        aliased,
     )
 
 
@@ -2190,6 +2283,7 @@ async def poll_once(*, full: bool = True) -> None:
                 _decode(files["BillSponsors.txt"]),
                 bill_index,
                 legislator_by_sponsor_name,
+                await _sponsor_alias_index(db),
             )
             await _ingest_bill_actions(
                 db, _decode(files["ChamberActions.txt"]), bill_index

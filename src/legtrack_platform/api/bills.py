@@ -11,7 +11,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field, model_validator
-from sqlalchemy import func, select, text
+from sqlalchemy import func, or_, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..acalink.client import ArkansasCodeCorpus
@@ -19,6 +19,7 @@ from ..acalink.resolve import build_code_context
 from ..ai.bill_summary import summary_for_bill
 from ..amendment_triage import AmendmentTriage, classify_amendment_text
 from ..arkleg_links import amendment_designation
+from ..bill_sponsor_view import filer_entry
 from ..citation_index import matching_bill_ids
 from ..code_citations import CodeLocation, parse_code_citations, parse_code_query
 from ..committee_votes import CommitteeVoteActionInfo, committee_actions_for_bill
@@ -99,6 +100,11 @@ class SponsorInfo(BaseModel):
     chamber: str | None
     district: str | None
     sponsor_type: str
+    # "primary" or "cosponsor", the same as sponsor_type.
+    role: str = "primary"
+    # True for the synthetic entry of a bill filed by a committee (no member
+    # sponsor rows): full_name is bills.filed_by and arkleg_member_id is "".
+    is_committee: bool = False
 
 
 class ActionInfo(BaseModel):
@@ -196,7 +202,7 @@ class BillSummary(EditorialView):
     # Sponsor summary for index cards: the (alphabetically first) primary
     # sponsor's FULL name — several members share surnames — plus the total
     # sponsor-row count. Committee-filed bills (no individual sponsors on the
-    # record) stay 0/None and carry the filer instead.
+    # record) keep sponsor_count 0 and show the filer as primary_sponsor.
     sponsor_count: int = 0
     primary_sponsor: str | None = None
     # The committee that filed the bill, verbatim from the official sponsor
@@ -266,7 +272,9 @@ def _bill_summary(
         amendment_count=amendment_count,
         version_count=version_count,
         sponsor_count=sponsor_count,
-        primary_sponsor=primary_sponsor,
+        # A bill with no sponsor rows shows its filer (committee-filed bills).
+        primary_sponsor=primary_sponsor
+        or (None if sponsor_count else (bill.filed_by or "").strip() or None),
         filed_by=bill.filed_by,
         fiscal_impacts=fiscal_impacts or [],
         pdf_url=(
@@ -275,6 +283,25 @@ def _bill_summary(
             else None
         ),
     )
+
+
+def _filer_sponsors(filed_by: str | None) -> list[SponsorInfo]:
+    """One synthetic primary sponsor for a bill with only a filer, else none."""
+    if not filed_by or not filed_by.strip():
+        return []
+    e = filer_entry(filed_by)
+    return [
+        SponsorInfo(
+            arkleg_member_id="",
+            full_name=e["full_name"],
+            party=None,
+            chamber=None,
+            district=None,
+            sponsor_type="primary",
+            role="primary",
+            is_committee=e["is_committee"],
+        )
+    ]
 
 
 class SubjectInfo(BaseModel):
@@ -461,8 +488,10 @@ async def list_bills(
             .join(Legislator, BillSponsor.legislator_id == Legislator.id)
             .where(Legislator.full_name.ilike(sponsor_like))
         )
-        base = base.where(Bill.id.in_(sponsor_subq))
-        count_base = count_base.where(Bill.id.in_(sponsor_subq))
+        # A committee-filed bill matches on its filer (bills.filed_by).
+        sponsor_match = or_(Bill.id.in_(sponsor_subq), Bill.filed_by.ilike(sponsor_like))
+        base = base.where(sponsor_match)
+        count_base = count_base.where(sponsor_match)
     if subject is not None:
         slugs = parse_subject_list(subject)
         if not slugs:
@@ -827,9 +856,11 @@ async def get_bill(
                 chamber=leg.chamber,
                 district=leg.district,
                 sponsor_type=sp.sponsor_type,
+                role=sp.sponsor_type,
             )
             for sp, leg in sponsor_rows
-        ],
+        ]
+        or _filer_sponsors(bill.filed_by),
         actions=[
             ActionInfo(
                 action_date=a.action_date,
