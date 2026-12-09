@@ -296,7 +296,11 @@ class Settings(BaseSettings):
     # `onboarding@resend.dev` works for testing but bypasses delivery
     # rules and gets aggressively rate-limited.
     resend_api_key: str = ""
-    resend_from_email: str = "noreply@stateleg.com"
+    # RESEND_FROM_EMAIL overrides it. The default is on the StateGov sending
+    # domain, the brand every email names. It is a real mailbox name, not a
+    # "noreply" one: enterprise filters (ASU's "Untrusted / External Sender"
+    # banner) flag noreply senders. The domain must be verified in Resend.
+    resend_from_email: str = "updates@notifications.stategov.io"
     resend_from_name: str = "StateGov"
 
     # Client onboarding (scripts/provision_org.py, onboarding/). These emails
@@ -383,6 +387,12 @@ class Settings(BaseSettings):
     # sends nothing new. "*" opens them to the normal rules. A comma-separated
     # list sends them only to those addresses. Other kinds ignore it.
     org_mail_new_kinds_only_to: str = ""
+    # ORG_MAIL_MEMBER_INVITES: on, an admin's invitation to the organization is
+    # StateGov's own email (with the one-line note on email-code sign-in)
+    # instead of Clerk's. Used only while ORG_MAIL_MODE is live; any invitation
+    # StateGov could not send goes out as Clerk's email instead. Off (default),
+    # Clerk sends every invitation as before.
+    org_mail_member_invites: bool = False
     # The sender everyone sees: "StateGov on behalf of <organization>".
     org_mail_from_name: str = "StateGov"
     # Empty uses resend_from_email.
@@ -432,6 +442,23 @@ class Settings(BaseSettings):
     # The bills page, where Cmd+Shift+K or the footer Desk pill opens the
     # Operator Drawer.
     blr_quarantine_nag_desk_url: str = "https://app.stategov.io/#/bills"
+    # A watch-list "new bill" email (POST /api/org/lists/{id}/notify-added)
+    # waits this long and goes out only if the bill is still on the list, so
+    # an add undone right away emails nobody. 0 sends at once (no wait).
+    list_add_notice_delay_seconds: int = 300
+    # Video SLA watch (workers/video_sla_watch.py), run by the org mail worker:
+    # a hearing that ended with a transcript but still has no video after
+    # VIDEO_SLA_HOURS emails the operator once, then again every
+    # VIDEO_SLA_REPEAT_HOURS while it stays stuck. On by default; it sends only
+    # when RESEND_API_KEY and a recipient are set. VIDEO_SLA_ALERT_TO is one
+    # address or a comma-separated list; empty uses FEEDBACK_DIGEST_TO, then
+    # OPS_ALERT_EMAIL. ORG_MAIL_KILL stops it.
+    video_sla_alert_enabled: bool = True
+    video_sla_alert_to: str = ""
+    video_sla_hours: float = 2.0
+    video_sla_repeat_hours: float = 24.0
+    # Hearings older than this are never alerted on (a backlog is not news).
+    video_sla_lookback_days: int = 14
 
     # Email dispatch policy (see workers/notifier.py). Only events newer than
     # this window are ever emailed — this is the floor that stops the notifier
@@ -558,12 +585,19 @@ class Settings(BaseSettings):
     tenant_feed_token: str = ""
 
     # Shared secret for the StateGov MCP acting for one signed-in person on
-    # their OWN follows (x-stategov-service-token + x-stategov-acting-user,
-    # api/follows_service.py: /api/service/follows and its groups, owner
-    # user:<id> only). Shorter than 32 characters or empty = that path is off
-    # (401). environment secrets: stateleg-v2 FOLLOWS_SERVICE_TOKEN; the MCP holds the
-    # same value as STATELEG_FOLLOWS_SERVICE_TOKEN (environment secrets stategov).
+    # their OWN follows and alert settings (x-stategov-service-token +
+    # x-stategov-acting-user, api/follows_service.py: /api/service/follows*,
+    # /api/service/alert-policy). Shorter than 32 characters or empty = that
+    # path is off (401). environment secrets: stateleg-v2 FOLLOWS_SERVICE_TOKEN; the MCP
+    # holds the same value as STATELEG_FOLLOWS_SERVICE_TOKEN (environment secrets stategov).
     follows_service_token: str = ""
+
+    # Shared secret for server-to-server platform identity reads such as
+    # the-clip-api reading admin-verified legislator links
+    # (`GET /api/service/legislator-link/{clerk_user_id}`, header
+    # `x-stategov-service-token`). Shorter than 32 characters or empty fails
+    # closed (503). environment secrets: stateleg-v2 PLATFORM_SERVICE_TOKEN.
+    platform_service_token: str = ""
 
     # --- Semantic search (specs/omni-semantic-search.md) -------------------
     # Query-time embedding endpoint — the auth-gated proxy in front of

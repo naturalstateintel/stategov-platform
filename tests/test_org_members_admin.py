@@ -394,7 +394,8 @@ async def test_invite_list_and_revoke(as_caller, firm, clerk):
         "invitation.created", "invitation.created", "invitation.revoked"]
     assert all(e["actor_id"] == firm["admin"] and e["actor_role"] == "admin" for e in events)
     assert events[0]["object_id"] == inv["id"]
-    assert events[0]["detail"] == {"email": "new.person@firm.example", "role": "editor"}
+    assert events[0]["detail"] == {"email": "new.person@firm.example", "role": "editor",
+                                   "emailed_by": "clerk"}
 
 
 # ---------------------------------------------------------------------------

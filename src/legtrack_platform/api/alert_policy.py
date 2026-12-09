@@ -707,13 +707,12 @@ async def _audit(
 # ── /me/alert-policy ──────────────────────────────────────────────────────
 
 
-@router.get("/me/alert-policy")
-async def get_my_policy(
-    request: Request, response: Response, db: DbSession, claims: Claims
+async def read_user_policy(
+    request: Request, response: Response, db: AsyncSession, ws: Workspace
 ) -> dict:
+    """Resolve and format the effective alert policy for `ws` (personal or org member)."""
     _no_store(response)
-    ws = await _workspace(claims)
-    user = await request_user(request, db, claims["sub"])
+    user = await request_user(request, db, ws.user_id)
     tenant_key = ws.tenant_key if ws.is_org else None
     org, row, doc, effective, consent, facts = await _resolved_for(db, user, tenant_key)
     return _policy_out(
@@ -729,14 +728,17 @@ async def get_my_policy(
     )
 
 
-@router.patch("/me/alert-policy")
-async def patch_my_policy(
-    body: PolicyPatchIn, request: Request, response: Response, db: DbSession, claims: Claims
+async def update_user_policy(
+    body: PolicyPatchIn,
+    request: Request,
+    response: Response,
+    db: AsyncSession,
+    ws: Workspace,
 ) -> dict:
+    """Apply a user-actor patch to `ws`'s own alert policy, honoring org locks and plan gates."""
     _no_store(response)
     patch = _patch_dict(body)
-    ws = await _workspace(claims)
-    user = await request_user(request, db, claims["sub"])
+    user = await request_user(request, db, ws.user_id)
     tenant_key = ws.tenant_key if ws.is_org else None
     await _lock_member_row(db, user.id, tenant_key)
     org = await load_org_policy(db, tenant_key)
@@ -779,6 +781,22 @@ async def patch_my_policy(
         facts=facts,
         can_manage_org=ws.is_org and ws.can("admin"),
     )
+
+
+@router.get("/me/alert-policy")
+async def get_my_policy(
+    request: Request, response: Response, db: DbSession, claims: Claims
+) -> dict:
+    ws = await _workspace(claims)
+    return await read_user_policy(request, response, db, ws)
+
+
+@router.patch("/me/alert-policy")
+async def patch_my_policy(
+    body: PolicyPatchIn, request: Request, response: Response, db: DbSession, claims: Claims
+) -> dict:
+    ws = await _workspace(claims)
+    return await update_user_policy(body, request, response, db, ws)
 
 
 # ── /org/alert-policy ─────────────────────────────────────────────────────

@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..db import get_session
 from ..models import Bill, BillAction, Session
+from ..visibility import bill_visible
 from ._jurisdiction import resolve_jurisdiction
 
 DbSession = Annotated[AsyncSession, Depends(get_session)]
@@ -61,7 +62,7 @@ async def list_sessions(
             bill_count,
             latest_action,
         )
-        .join(Bill, Bill.session_id == Session.id, isouter=True)
+        .join(Bill, and_(Bill.session_id == Session.id, bill_visible(Bill.id)), isouter=True)
         .group_by(Session.id)
         .order_by(latest_action.desc().nullslast(), Session.year.desc())
     )
@@ -140,6 +141,7 @@ async def session_calendar(
                 Session.jurisdiction == juris,
                 Session.start_date.is_(None),
                 and_(BillAction.action_date >= since, _floor_or_committee_action()),
+                bill_visible(Bill.id),
             )
             .group_by(Session.code)
             .having(func.count(BillAction.id) >= CALENDAR_MIN_ACTIONS)

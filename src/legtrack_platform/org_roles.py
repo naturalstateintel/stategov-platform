@@ -31,6 +31,7 @@ A signed-in person with no active organization works in a personal workspace
 from __future__ import annotations
 
 import logging
+import re
 import time
 from collections.abc import Awaitable, Callable
 from contextvars import ContextVar
@@ -79,11 +80,13 @@ def map_clerk_role(raw: str | None) -> str | None:
 
 
 SG_ROLE_KEY = "sg_role"
+_VIEWER_APP_ROLES = ("viewer", "team_leader", "outside_reviewer")
 
 
 def metadata_role(public_metadata: Any) -> str | None:
     """The app role a Clerk membership or invitation carries in public_metadata."""
-    if isinstance(public_metadata, dict) and public_metadata.get(SG_ROLE_KEY) == "viewer":
+    # 'team_leader' and 'outside_reviewer' fail closed to the viewer rank (team_roles.py).
+    if isinstance(public_metadata, dict) and public_metadata.get(SG_ROLE_KEY) in _VIEWER_APP_ROLES:
         return "viewer"
     return None
 
@@ -94,7 +97,9 @@ def effective_role(
     """The role a member holds in the app. Clerk's role, lowered from editor to
     viewer when the membership metadata or org_member_roles says viewer."""
     base = map_clerk_role(clerk_role)
-    if base == "editor" and "viewer" in (metadata_role(public_metadata), app_role):
+    if base == "editor" and (
+        metadata_role(public_metadata) == "viewer" or app_role in _VIEWER_APP_ROLES
+    ):
         return "viewer"
     return base
 
@@ -156,7 +161,7 @@ async def overlay_app_roles(db: Any, org_id: str, members: list[dict]) -> list[d
     stored = {u: r for u, r in rows}
     out = []
     for m in members:
-        if m.get("role") == "editor" and stored.get(m.get("user_id")) == "viewer":
+        if m.get("role") == "editor" and stored.get(m.get("user_id")) in _VIEWER_APP_ROLES:
             m = {**m, "role": "viewer"}
         out.append(m)
     return out
@@ -220,7 +225,9 @@ async def clerk_org_name(org_id: str) -> str | None:
             )
         if r.status_code == 200:
             n = r.json().get("name")
-            name = n.strip()[:200] if isinstance(n, str) and n.strip() else None
+            if isinstance(n, str):
+                cleaned = re.sub(r"[\r\n]+", " ", n).strip()
+                name = cleaned[:200] if cleaned else None
     except Exception:
         logger.exception("clerk organization lookup failed")
         return None
@@ -366,7 +373,7 @@ async def lower_to_viewer(org: str, sub: str, role: str | None) -> str | None:
     if role != "editor":
         return role
     stored = await app_role(org, sub)
-    if stored == "viewer":
+    if stored in _VIEWER_APP_ROLES:
         return "viewer"
     if stored is None and await clerk_viewer_marker(org, sub):
         return "viewer"

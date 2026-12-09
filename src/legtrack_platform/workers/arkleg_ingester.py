@@ -30,6 +30,7 @@ from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
+from urllib.parse import urlsplit
 from uuid import uuid4
 from zoneinfo import ZoneInfo
 
@@ -75,7 +76,13 @@ from .agenda_pdf_extractor import (
 )
 from .alert_events import emit_alert_events, emit_document_revised_events
 from .anomaly_detect import run_anomaly_detectors
-from .arkleg_html_calendar import download_pdf
+from .arkleg_html_calendar import (
+    DocumentDiscovery,
+    _decoded_document_path,
+    _doc_url_key,
+    download_pdf,
+    normalize_document_label,
+)
 from .hearing_slug import arkleg_hearing_slug
 from .notification_router import run_notification_router
 from .notifier import dispatch_pending_alerts
@@ -1715,6 +1722,23 @@ async def _ingest_html_agendas(
     )
 
 
+def _valid_https_url(raw: str | None) -> str | None:
+    if not raw:
+        return None
+    url = raw.strip()
+    parsed = urlsplit(url)
+    if parsed.scheme.lower() != "https" or not parsed.netloc:
+        return None
+    return url
+
+
+def _normalize_file_type(raw: str | None) -> str | None:
+    if not raw:
+        return None
+    cleaned = re.sub(r"[^A-Za-z0-9]", "", raw).upper()[:16]
+    return cleaned or None
+
+
 async def _upsert_meeting_documents(
     db: AsyncSession, docs_by_mid: dict[str, tuple[Any, ...]]
 ) -> None:
@@ -1752,9 +1776,35 @@ async def _upsert_meeting_documents(
             # Meeting row not ingested yet (calendar-only); self-heals
             # next poll — _ingest_scheduled_meetings runs before this.
             continue
-        # Dedupe by url — ON CONFLICT DO UPDATE errors if one statement
-        # touches the same row twice.
-        by_url = {d.url: d for d in docs}
+        # Validate https:// URLs, normalize labels/file_type, and dedupe by
+        # canonical URL key so ON CONFLICT DO UPDATE never collides and +/%20
+        # variants do not produce duplicate rows.
+        cleaned_docs: list[DocumentDiscovery] = []
+        seen_keys: set[str] = set()
+        for d in docs:
+            url = _valid_https_url(getattr(d, "url", None))
+            if url is None:
+                logger.warning(
+                    "meeting document skipped (non-https url) for meeting %s: %r",
+                    mid,
+                    getattr(d, "url", None),
+                )
+                continue
+            key = _doc_url_key(url)
+            if key in seen_keys:
+                continue
+            seen_keys.add(key)
+            cleaned_docs.append(
+                DocumentDiscovery(
+                    label=normalize_document_label(getattr(d, "label", None), url),
+                    url=url,
+                    file_type=_normalize_file_type(getattr(d, "file_type", None)),
+                    item_order=len(cleaned_docs) + 1,
+                )
+            )
+        if not cleaned_docs:
+            continue
+        by_url = {d.url: d for d in cleaned_docs}
         values = [
             {
                 "meeting_id": sm_id,
@@ -1766,7 +1816,7 @@ async def _upsert_meeting_documents(
                     "pending" if _is_pdf_document(d) else "skipped"
                 ),
             }
-            for d in by_url.values()
+            for d in cleaned_docs
         ]
         stmt = pg_insert(MeetingDocument.__table__).values(values)
         await db.execute(
@@ -1790,7 +1840,7 @@ async def _upsert_meeting_documents(
         # Snapshot the reconciled list so emit_document_change_events can
         # diff added/removed docs (idempotent — skipped when unchanged).
         await arkleg_html_calendar.write_document_snapshot(
-            db, sm_id, list(by_url.values())
+            db, sm_id, cleaned_docs
         )
     logger.info(
         "meeting documents: upserted %d across %d meetings (%d unmatched)",
@@ -1803,7 +1853,8 @@ async def _upsert_meeting_documents(
 def _is_pdf_document(d: Any) -> bool:
     if d.file_type and d.file_type.upper() == "PDF":
         return True
-    return d.url.lower().rstrip("/").endswith(".pdf")
+    path = _decoded_document_path(d.url).lower().rstrip("/")
+    return path.endswith(".pdf") or d.url.lower().rstrip("/").endswith(".pdf")
 
 
 # Bound the per-poll document downloads: the first in-session discovery

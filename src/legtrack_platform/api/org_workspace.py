@@ -64,6 +64,8 @@ from ..org_roles import (
     overlay_app_roles,
     workspace_for,
 )
+from ..team_roles import require_markup, tier
+from ..visibility import all_hidden_refs, hidden_refs
 from ..watch_list_scope import allows, require_list_visible, scope_allowed, visible_lists
 
 logger = logging.getLogger(__name__)
@@ -178,6 +180,11 @@ def _me_out(ws: Workspace, name: str | None) -> dict:
         "role": ws.role,
         "can_write": ws.can("editor"),
         "can_admin": ws.can("admin"),
+        # team_roles.py: admin, editor or team_leader. A team leader marks up,
+        # notes, reviews and sends review links; never changes a list.
+        "tier": tier(ws.role),
+        "can_markup": ws.can("editor") or (ws.membership_verified or not ws.is_org),
+        "can_edit_lists": ws.can("editor"),
         "org": {"id": ws.org_id, "name": name, "role": ws.role} if ws.is_org else None,
     }
 
@@ -506,12 +513,45 @@ async def _write_note(db: AsyncSession, ws: Workspace, note_id: str, body: NoteI
 
 @router.put("/org/notes/{note_id}")
 async def put_note(note_id: str, body: NoteIn, ws: WS, db: DbSession) -> dict:
-    ws.require("editor")
-    was = await db.scalar(
-        text("SELECT visibility FROM org_bill_notes WHERE tenant_key = :tk AND note_id = :id"),
-        {"tk": ws.tenant_key, "id": _check_id(note_id, "note")},
+    # Notes and mark-up (mk| notes) are open to team leaders on their own lists.
+    await require_markup(db, ws, body.bill_ref)
+    nid = _check_id(note_id, "note")
+    prior = (
+        (
+            await db.execute(
+                text(
+                    "SELECT visibility, bill_ref, author_id, scope FROM org_bill_notes "
+                    "WHERE tenant_key = :tk AND note_id = :id"
+                ),
+                {"tk": ws.tenant_key, "id": nid},
+            )
+        )
+        .mappings()
+        .first()
     )
-    out = await _write_note(db, ws, _check_id(note_id, "note"), body)
+    visible = await visible_lists(db, ws)
+    if visible is not None:
+        if not scope_allowed(visible, note_scope(body.scope)):
+            raise HTTPException(
+                status_code=403,
+                detail={"code": "out_of_scope", "message": "This watch list is not in your scope."},
+            )
+        if prior and not scope_allowed(visible, prior["scope"]):
+            raise HTTPException(
+                status_code=404,
+                detail={"code": "not_found", "message": "No such note."},
+            )
+    was = prior["visibility"] if prior else None
+    # Moving a note off a bill is a change to that bill too: a team leader
+    # needs both bills on their lists.
+    if (
+        prior
+        and prior["author_id"] == ws.user_id
+        and prior["bill_ref"]
+        and prior["bill_ref"].lower() != body.bill_ref.lower()
+    ):
+        await require_markup(db, ws, prior["bill_ref"])
+    out = await _write_note(db, ws, nid, body)
     # A personal note is its author's own; only notes the organization reads,
     # or read until this change, are logged.
     if "organization" in (was, body.visibility):
@@ -525,12 +565,17 @@ async def put_note(note_id: str, body: NoteIn, ws: WS, db: DbSession) -> dict:
 
 @router.delete("/org/notes/{note_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_note(note_id: str, ws: WS, db: DbSession) -> Response:
-    ws.require("editor")
     cur = await _note_visible(db, ws, _check_id(note_id, "note"))
     if cur is None:
         raise HTTPException(
             status_code=404, detail={"code": "not_found", "message": "No such note."}
         )
+    visible = await visible_lists(db, ws)
+    if visible is not None and not scope_allowed(visible, cur["scope"]):
+        raise HTTPException(
+            status_code=404, detail={"code": "not_found", "message": "No such note."}
+        )
+    await require_markup(db, ws, cur["bill_ref"])
     if cur["author_id"] != ws.user_id and not ws.can("admin"):
         raise HTTPException(
             status_code=403,
@@ -702,12 +747,19 @@ def _coll_select(c: Collection) -> str:
 async def _list_coll(
     db: AsyncSession, ws: Workspace, c: Collection, visible: frozenset[str] | None = None
 ) -> list[dict]:
-    """A collection's rows. Saved reports on a list a scoped viewer was not
-    given (doc.scope, see watch_list_scope.scope_allowed) are left out."""
+    """A collection's rows. Saved reports on any list a scoped viewer was not
+    given (doc.scopes / doc.scope, see sources.report_scopes and
+    watch_list_scope.scope_allowed) and rows tied to operator-hidden bills are
+    left out."""
+    extra_where = (
+        " AND NOT bill_ref_is_hidden(bill_ref)"
+        if c.table in ("org_feedback_requests", "org_feedback_positions")
+        else ""
+    )
     rows = (
         (
             await db.execute(
-                text(_coll_select(c) + f" ORDER BY updated_at DESC LIMIT {MAX_ROWS}"),
+                text(_coll_select(c) + extra_where + f" ORDER BY updated_at DESC LIMIT {MAX_ROWS}"),
                 {"tk": ws.tenant_key},
             )
         )
@@ -716,13 +768,34 @@ async def _list_coll(
     )
     out = [_row_out(c, dict(r)) for r in rows]
     if c.table == "org_saved_reports" and visible is not None:
-        out = [r for r in out if scope_allowed(visible, _doc_scope(r["doc"]))]
+        from ..org_mail import sources
+
+        out = [
+            r
+            for r in out
+            if all(scope_allowed(visible, s) for s in sources.report_scopes(r["doc"]))
+        ]
+    elif c.table == "org_feedback_requests" and out:
+        refs = [
+            v
+            for r in out
+            if isinstance(r["doc"], dict)
+            for v in (r["doc"].get("key"), r["doc"].get("bill_ref"))
+            if isinstance(v, str) and v.strip()
+        ]
+        hidden = await hidden_refs(db, refs)
+        if hidden:
+            out = [
+                r
+                for r in out
+                if not isinstance(r["doc"], dict)
+                or (r["doc"].get("key") not in hidden and r["doc"].get("bill_ref") not in hidden)
+            ]
+    elif c.table == "org_feedback_positions" and out:
+        hidden = await hidden_refs(db, [r["id"] for r in out])
+        if hidden:
+            out = [r for r in out if r["id"] not in hidden]
     return out
-
-
-def _doc_scope(doc: Any) -> str | None:
-    scope = doc.get("scope") if isinstance(doc, dict) else None
-    return scope if isinstance(scope, str) else None
 
 
 async def _write_coll(
@@ -961,10 +1034,17 @@ async def read_workspace(db: AsyncSession, ws: Workspace) -> dict:
         .mappings()
         .all()
     )
+    # A bill an operator hid (hide_bill) is left out of every read here; its rows
+    # stay untouched and come back when the bill is restored.
+    hidden = await hidden_refs(db, [r["bill_ref"] for r in notes])
     out: dict[str, Any] = {
         "workspace": ws.tenant_key,
         "role": ws.role,
-        "notes": [_note_out(dict(r)) for r in notes if scope_allowed(visible, r["scope"])],
+        "notes": [
+            _note_out(dict(r))
+            for r in notes
+            if scope_allowed(visible, r["scope"]) and r["bill_ref"] not in hidden
+        ],
     }
     if "bills" in allowed:
         bills = (
@@ -977,7 +1057,8 @@ async def read_workspace(db: AsyncSession, ws: Workspace) -> dict:
             .mappings()
             .all()
         )
-        out["bills"] = [_bill_out(dict(r)) for r in bills]
+        hidden_bills = await hidden_refs(db, [r["bill_ref"] for r in bills])
+        out["bills"] = [_bill_out(dict(r)) for r in bills if r["bill_ref"] not in hidden_bills]
     if "reports" in allowed:
         brand = (
             (
@@ -1005,6 +1086,9 @@ async def read_workspace(db: AsyncSession, ws: Workspace) -> dict:
         if c.feature not in allowed:
             continue
         out[name.replace("-", "_")] = await _list_coll(db, ws, c, visible)
+    # Every hidden bill, so the app drops them from lists it keeps itself
+    # (a watch list's saved copy, Yours, Today).
+    out["hidden_bills"] = await all_hidden_refs(db)
     return out
 
 

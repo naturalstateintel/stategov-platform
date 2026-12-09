@@ -173,10 +173,9 @@ async def clerk_org_invitations(org_id: str) -> list[dict]:
     return out
 
 
-async def clerk_invite_org_member(
-    org_id: str, email: str, role: str, inviter_user_id: str, redirect_url: str | None
-) -> dict:
-    """Invite one address. Clerk emails the invitation itself."""
+def _invitation_body(
+    email: str, role: str, inviter_user_id: str, redirect_url: str | None
+) -> dict[str, Any]:
     body: dict[str, Any] = {
         "email_address": email,
         "role": clerk_role_for(role),
@@ -186,8 +185,28 @@ async def clerk_invite_org_member(
         body["public_metadata"] = {SG_ROLE_KEY: "viewer"}
     if redirect_url:
         body["redirect_url"] = redirect_url
+    return body
+
+
+async def clerk_invite_org_member(
+    org_id: str, email: str, role: str, inviter_user_id: str, redirect_url: str | None
+) -> dict:
+    """Invite one address. Clerk emails the invitation itself."""
+    body = _invitation_body(email, role, inviter_user_id, redirect_url)
     inv = await _call("POST", f"/organizations/{org_id}/invitations", "create invitation", body=body)
     return invitation_out(inv)
+
+
+async def clerk_invite_org_member_quiet(
+    org_id: str, email: str, role: str, inviter_user_id: str, redirect_url: str | None
+) -> tuple[dict, str | None]:
+    """Invite one address with Clerk's own email turned off. Returns the
+    invitation as the app shows it and Clerk's invitation link (it carries a
+    ticket: never logged, stored or returned to the app), for StateGov to send."""
+    body = {**_invitation_body(email, role, inviter_user_id, redirect_url), "notify": False}
+    inv = await _call("POST", f"/organizations/{org_id}/invitations", "create invitation", body=body)
+    url = inv.get("url") if isinstance(inv, dict) else None
+    return invitation_out(inv), url if isinstance(url, str) and url.startswith("https://") else None
 
 
 async def clerk_revoke_org_invitation(

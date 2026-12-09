@@ -126,6 +126,10 @@ OWNER_TABLES: tuple[tuple[str, str], ...] = (
     ("org_review_annotations", "org_id = :org"),
     ("org_review_entries", "org_id = :org"),
     ("org_review_bills", "org_id = :org"),
+    # Watch-list "new bill" notices waiting their five minutes, and each
+    # member's per-bill alert mutes.
+    ("org_list_add_notices", "tenant_key = :tk"),
+    ("org_bill_alert_mutes", "tenant_key = :tk"),
     ("org_review_desks", "org_id = :org"),
     # Members' app roles and watch-list scoping, keyed by the bare organization
     # id, and the radar hits the workspace tracked or ignored.

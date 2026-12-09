@@ -629,9 +629,24 @@ def _meeting_document_parts(
     event_type = event_type or getattr(row, "event_type", None) or ""
     committee = _pstr(payload.get("committee_name")) or "Committee"
     label = _pstr(payload.get("document_label")) or "a document"
+    raw_docs = payload.get("documents")
+    doc_count = (
+        len([d for d in raw_docs if isinstance(d, dict) and (d.get("label") or d.get("url"))])
+        if isinstance(raw_docs, list)
+        else 0
+    )
 
     when = _meeting_when(payload, "")
     when_part = f" (hearing {when})" if when else ""
+
+    if doc_count > 1 and event_type in ("document_added", "document_removed"):
+        head, short_head = _multi_document_parts(event_type, committee, doc_count, when, [])
+        verb = "new documents" if event_type == "document_added" else "documents removed"
+        return (
+            f"{committee} · {doc_count} {verb}",
+            head,
+            short_head,
+        )
 
     if event_type == "document_added":
         return (
@@ -1044,6 +1059,61 @@ DIGEST_GROUP_ORDER = (
 )
 
 
+# An operator-hidden bill (`hide_bill`, visibility.py) sends no email of any
+# kind. Its rows stay undispatched and outside every drain and "anything
+# left?" check, so a hidden bill never holds a cadence clock open; if the
+# overlay is revoked inside the retention window they send as normal.
+_NOT_HIDDEN_SQL = "(e.bill_id IS NULL OR NOT bill_is_hidden(e.bill_id))"
+
+
+class _BillMuteGate:
+    """One-tap per-bill mutes (`org_bill_alert_mutes`) for the notifier.
+
+    A mute is one person's, in one workspace: the organization's
+    (`org:<id>`) for a watch-list alert, their personal one (`user:<clerk>`)
+    for an alert on a bill they track themselves. Answers the lowercased
+    addresses of the people who muted this row's bill there, cached per
+    (workspace, bill) for one dispatch pass."""
+
+    def __init__(self) -> None:
+        self._cache: dict[tuple[str, str], set[str]] = {}
+
+    async def muted_emails(
+        self, db: AsyncSession, tenant_key: str | None, row: Any
+    ) -> set[str]:
+        session_code = getattr(row, "session_code", None)
+        bill_number = getattr(row, "bill_number", None)
+        if not tenant_key or not session_code or not bill_number:
+            return set()
+        key = (tenant_key, f"{session_code}:{bill_number}".upper())
+        if key not in self._cache:
+            rows = await db.execute(
+                text(
+                    "SELECT lower(u.email) FROM org_bill_alert_mutes m "
+                    "JOIN users u ON u.clerk_user_id = m.user_id "
+                    "WHERE m.tenant_key = :tk AND upper(m.bill_key) = :k "
+                    "AND u.email IS NOT NULL"
+                ),
+                {"tk": key[0], "k": key[1]},
+            )
+            self._cache[key] = {r[0].strip() for r in rows if r[0]}
+        return self._cache[key]
+
+    async def user_muted(self, db: AsyncSession, clerk_user_id: str | None, row: Any) -> bool:
+        """Whether a person muted this bill in their personal workspace."""
+        if not clerk_user_id:
+            return False
+        return bool(await self.muted_emails(db, f"user:{clerk_user_id}", row))
+
+    async def drop_muted(
+        self, db: AsyncSession, tenant_key: str | None, row: Any, recipients: list[str]
+    ) -> list[str]:
+        muted = await self.muted_emails(db, tenant_key, row)
+        if not muted:
+            return recipients
+        return [r for r in recipients if (r or "").strip().lower() not in muted]
+
+
 class _EmailPlanGate:
     """Per-pass answers to "does the plan behind this mail include email alerts".
 
@@ -1255,6 +1325,7 @@ _SUBSCRIBER_GATES = f"""
                   AND e.created_at >= (SELECT started_at FROM alert_email_policy WHERE id = 1)
                   AND NOT EXISTS (SELECT 1 FROM alert_email_cancellations c WHERE c.event_id = e.id)
                   AND e.tenant_key IS NOT NULL
+                  AND (e.bill_id IS NULL OR NOT bill_is_hidden(e.bill_id))
                   AND sub.confirmed_at IS NOT NULL
                   AND {_NOT_SUPPRESSED_SQL.format(col="sub.email")}
 """
@@ -1829,10 +1900,23 @@ def _digest_item(
     committee = _pstr(payload.get("committee_name"))
     label = _pstr(payload.get("document_label"))
     doc_url = _safe_url(payload.get("document_url"))
+    batch_docs: list[tuple[str, str]] = []
+    if isinstance(payload.get("documents"), list):
+        for entry in payload["documents"]:
+            if not isinstance(entry, dict):
+                continue
+            d_label = _pstr(entry.get("label"))
+            d_url = _safe_url(entry.get("url"))
+            if d_label or d_url:
+                batch_docs.append((d_label, d_url))
+    if not batch_docs and (label or doc_url):
+        batch_docs = [(label, doc_url)]
     detail_lines = []
     if committee:
         detail_lines.append(f"Committee: {committee}")
-    if label:
+    if len(batch_docs) > 1:
+        detail_lines.extend(f"Document: {dl}" for dl, _ in batch_docs if dl)
+    elif label:
         detail_lines.append(f"Document: {label}")
     if etype in MEETING_EMAILABLE_EVENT_TYPES or committee or label:
         _, headline, short_headline = _meeting_document_parts(row, etype)
@@ -1846,7 +1930,7 @@ def _digest_item(
     # repeated in an expanded item. The document label is not in the headline
     # and stays.
     context_lines = [line for line in detail_lines if not line.startswith("Committee: ")]
-    return {
+    item = {
         "event_type": etype,
         "kind": "doc",
         "group": group,
@@ -1864,7 +1948,7 @@ def _digest_item(
         "payload": payload,
         "bill_number": None,
         "chamber": chamber,
-        "documents": [(label, doc_url)] if (label or doc_url) else [],
+        "documents": batch_docs,
         # One MEETING's documents are one item: a hearing that posts five
         # exhibits produced five rows that each said "a document was posted",
         # which fragments one event into five. The merge names the meeting once
@@ -1879,6 +1963,9 @@ def _digest_item(
             else None
         ),
     }
+    if len(batch_docs) > 1:
+        item = _restate_documents(item, batch_docs)
+    return item
 
 
 # ── Collapsing duplicate items ────────────────────────────────────────────
@@ -2656,6 +2743,7 @@ async def dispatch_cadence_digests(
                   AND e.created_at >= (SELECT started_at FROM alert_email_policy WHERE id = 1)
                   AND NOT EXISTS (SELECT 1 FROM alert_email_cancellations c WHERE c.event_id = e.id)
                   AND e.bill_id IS NOT NULL
+                  AND NOT bill_is_hidden(e.bill_id)
                   AND e.user_id IS NOT NULL
                   AND u.email_enabled = true
                   AND u.email IS NOT NULL
@@ -2688,6 +2776,7 @@ async def dispatch_cadence_digests(
                   AND e.created_at >= (SELECT started_at FROM alert_email_policy WHERE id = 1)
                   AND NOT EXISTS (SELECT 1 FROM alert_email_cancellations c WHERE c.event_id = e.id)
                   AND e.tenant_key IS NOT NULL
+                  AND (e.bill_id IS NULL OR NOT bill_is_hidden(e.bill_id))
                   AND tws.notify_cadence <> 'immediate'
                   AND e.created_at >= now() - make_interval(hours => :retention_hours)
                   -- The union of the three tenant passes' row shapes, spelled
@@ -2863,6 +2952,7 @@ async def dispatch_cadence_digests(
 
     settings = get_settings()
     plan = _EmailPlanGate()
+    mutes = _BillMuteGate()
     for row in user_rows:
         # Lowercased to match tenant recipients, so someone who both tracks a
         # bill and belongs to a due tenant gets ONE digest, not two.
@@ -2880,7 +2970,12 @@ async def dispatch_cadence_digests(
         if allowed is None:
             stuck_row_ids.add(row.id)
             continue
-        if not allowed or not _alert_email_allowed(settings, email):
+        if (
+            not allowed
+            or not _alert_email_allowed(settings, email)
+            # The person muted this bill (one tap): retired unsent.
+            or await mutes.user_muted(db, row.clerk_user_id, row)
+        ):
             await db.execute(
                 text("UPDATE alert_events SET dispatched_at = now() WHERE id = :id"),
                 {"id": row.id},
@@ -2914,6 +3009,9 @@ async def dispatch_cadence_digests(
         # set to Off, or to stages or campuses this event misses, retires it.
         if recipients and not await gate.allows(db, row):
             recipients = []
+        # Members who muted this bill in the workspace hear nothing of it.
+        if recipients:
+            recipients = await mutes.drop_muted(db, row.tenant_key, row, recipients)
         # The plan of the workspace that owns the notify list. Unknown waits a poll.
         if recipients:
             allowed = await plan.allows(row.tenant_key, None)
@@ -3118,6 +3216,7 @@ async def dispatch_immediate_digests(db: AsyncSession) -> tuple[int, int, int, i
                   AND e.created_at >= (SELECT started_at FROM alert_email_policy WHERE id = 1)
                   AND NOT EXISTS (SELECT 1 FROM alert_email_cancellations c WHERE c.event_id = e.id)
           AND e.created_at >= now() - make_interval(hours => :floor_hours)
+          AND {_NOT_HIDDEN_SQL}
           AND e.event_type = ANY(:types)
           AND NOT (coalesce(b.disposition, 'pending') <> 'pending'
                    AND e.event_type = ANY(:live_types))
@@ -3152,6 +3251,7 @@ async def dispatch_immediate_digests(db: AsyncSession) -> tuple[int, int, int, i
     triage = await load_amendment_triage(db, rows)
     gate = ListAlertGate()
     plan = _EmailPlanGate()
+    mutes = _BillMuteGate()
     for row in rows:
         # The plan behind the mail (none for an email-only subscriber). Without
         # email alerts the row is retired unsent; unknown waits a poll.
@@ -3159,6 +3259,9 @@ async def dispatch_immediate_digests(db: AsyncSession) -> tuple[int, int, int, i
         if row.user_id is not None:
             recipients = [normalize_email(row.email)]
             allowed = await plan.allows(None, row.user_clerk_id)
+            # The person muted this bill (one tap): retired unsent.
+            if await mutes.user_muted(db, row.user_clerk_id, row):
+                recipients = []
         elif row.subscriber_email:
             recipients = [normalize_email(row.subscriber_email)]
         else:
@@ -3171,6 +3274,9 @@ async def dispatch_immediate_digests(db: AsyncSession) -> tuple[int, int, int, i
             )
             if recipients and not await gate.allows(db, row):
                 recipients = []
+            # Members who muted this bill in the workspace hear nothing of it.
+            if recipients:
+                recipients = await mutes.drop_muted(db, row.tenant_key, row, recipients)
             if recipients:
                 allowed = await plan.allows(row.tenant_key, None)
         if allowed is None:

@@ -48,7 +48,7 @@ from urllib.parse import urlsplit
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from fastapi.responses import JSONResponse, RedirectResponse, Response
 from pydantic import BaseModel
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -57,7 +57,6 @@ from .. import safe_fetch
 from ..auth import CurrentUser
 from ..config import get_settings
 from ..db import get_session
-from ..meeting_filters import real_meeting_clause
 from ..editorial_overlays import EditorialView, has_active, load_active, local_desk, merge_view
 from ..ics import (
     AR_TZ,
@@ -70,6 +69,7 @@ from ..ics import (
     render_calendar,
     tidy_title,
 )
+from ..meeting_filters import real_meeting_clause
 from ..models import (
     Bill,
     CalendarOAuthTicket,
@@ -85,6 +85,9 @@ from ..models import (
     UserCalendarLink,
     UserCalendarOAuth,
 )
+from ..visibility import bill_visible
+from ._jurisdiction import resolve_jurisdiction
+from .hearings import HearingDocumentInfo, fetch_documents_by_meeting
 
 logger = logging.getLogger(__name__)
 
@@ -267,6 +270,7 @@ class MineMeeting:
     committee: Committee | None
     reasons: list[str] = field(default_factory=list)
     editorial: EditorialView | None = None
+    documents: list[HearingDocumentInfo] = field(default_factory=list)
 
 
 async def mine_meetings(
@@ -358,7 +362,7 @@ async def mine_meetings(
         query = (
             select(CommitteeAgenda, Bill.bill_id)
             .join(Bill, Bill.id == CommitteeAgenda.bill_id)
-            .where(CommitteeAgenda.bill_id.in_(followed_bill_ids),
+            .where(CommitteeAgenda.bill_id.in_(followed_bill_ids), bill_visible(Bill.id),
                    CommitteeAgenda.meeting_date >= start - timedelta(days=1),
                    CommitteeAgenda.meeting_date < stop + timedelta(days=1))
             .order_by(CommitteeAgenda.item_order)
@@ -406,6 +410,10 @@ async def mine_meetings(
                 projected = merge_view(EditorialView(description=m.description, is_cancelled=m.is_cancelled),
                                        overlays, caption="description")
             out.append(MineMeeting(meeting=m, committee=c, reasons=reasons, editorial=projected))
+    if out:
+        docs_by_meeting = await fetch_documents_by_meeting(db, [item.meeting.id for item in out])
+        for item in out:
+            item.documents = docs_by_meeting.get(item.meeting.id, [])
     return out
 
 
@@ -426,6 +434,12 @@ def feed_events(mine: list[MineMeeting], now: datetime) -> list[FeedEvent]:
                     lines.append(f"Official record: {source.official_value}")
         if not known:
             lines.append("Time not posted")
+        if item.documents:
+            lines.append(f"Exhibits ({len(item.documents)}):")
+            for doc in item.documents[:10]:
+                lines.append(f"- {doc.label}: {doc.url}")
+            if len(item.documents) > 10:
+                lines.append(f"+{len(item.documents) - 10} more exhibits on StateGov")
         lines.append(link)
         events.append(
             FeedEvent(
@@ -455,6 +469,123 @@ def _not_found() -> Response:
         media_type="text/plain",
         headers={"Cache-Control": "no-store"},
     )
+
+
+@router.get("/calendar/meetings")
+async def list_calendar_meetings(
+    db: DbSession,
+    from_: Annotated[date | None, Query(alias="from")] = None,
+    to: date | None = None,
+    jurisdiction: Annotated[
+        str | None,
+        Query(description="Two-letter state scope (default 'AR'; 'ALL' spans states)."),
+    ] = None,
+    limit: Annotated[int, Query(ge=1, le=500)] = 200,
+) -> dict:
+    """Legislative calendar meetings in [from, to] (Arkansas days), each with
+    its exhibits (`document_count` and `documents`) batch-loaded in one query."""
+    today = datetime.now(AR_TZ).date()
+    first = from_ or today - timedelta(days=EXTERNAL_DEFAULT_BACK_DAYS)
+    last = to or today + timedelta(days=EXTERNAL_DEFAULT_AHEAD_DAYS)
+    if last < first or (last - first).days > EXTERNAL_MAX_SPAN_DAYS:
+        raise HTTPException(
+            status_code=422,
+            detail={
+                "code": "bad_range",
+                "message": f"Choose a range of at most {EXTERNAL_MAX_SPAN_DAYS} days.",
+            },
+        )
+    local_day = func.date(func.timezone("America/Chicago", ScheduledMeeting.meeting_date))
+    stmt = (
+        select(ScheduledMeeting, Committee)
+        .outerjoin(Committee, ScheduledMeeting.committee_id == Committee.id)
+        .where(
+            local_day >= first,
+            local_day <= last,
+            real_meeting_clause(ScheduledMeeting),
+        )
+        .order_by(ScheduledMeeting.meeting_date.asc(), ScheduledMeeting.id.asc())
+        .limit(limit)
+    )
+    juris = resolve_jurisdiction(jurisdiction)
+    if juris is not None:
+        stmt = stmt.where(ScheduledMeeting.jurisdiction == juris)
+    rows = (await db.execute(stmt)).all()
+    docs_by_meeting = await fetch_documents_by_meeting(db, [m.id for m, _ in rows])
+    items = [
+        _calendar_meeting_json(m, c, docs_by_meeting.get(m.id, []))
+        for m, c in rows
+    ]
+    return {"from": first.isoformat(), "to": last.isoformat(), "meetings": items}
+
+
+@router.get("/me/calendar/meetings")
+async def read_my_calendar_meetings(
+    db: DbSession,
+    user: CurrentUser,
+    from_: Annotated[date | None, Query(alias="from")] = None,
+    to: date | None = None,
+) -> JSONResponse:
+    """The signed-in reader's Mine meetings as JSON, including exhibit counts
+    and direct document links."""
+    mine = await mine_meetings(db, user)
+    if from_ is not None or to is not None:
+        filtered: list[MineMeeting] = []
+        for item in mine:
+            day = item.meeting.meeting_date.astimezone(AR_TZ).date()
+            if from_ is not None and day < from_:
+                continue
+            if to is not None and day > to:
+                continue
+            filtered.append(item)
+        mine = filtered
+    payload = [
+        _calendar_meeting_json(
+            item.meeting, item.committee, item.documents, reasons=item.reasons
+        )
+        for item in mine[:FEED_MAX_EVENTS]
+    ]
+    return JSONResponse(content={"meetings": payload}, headers=_NO_STORE)
+
+
+def _calendar_meeting_json(
+    m: ScheduledMeeting,
+    c: Committee | None,
+    docs: list[HearingDocumentInfo],
+    *,
+    reasons: list[str] | None = None,
+) -> dict:
+    title = tidy_title(m.description or (c.name if c else "") or "") or "Meeting"
+    out = {
+        "id": str(m.id),
+        "arkleg_meeting_id": m.arkleg_meeting_id,
+        "arkleg_hearing_slug": m.arkleg_hearing_slug,
+        "jurisdiction": m.jurisdiction,
+        "title": title,
+        "meeting_date": m.meeting_date.isoformat(),
+        "time_known": posted_time_known(m.meeting_date),
+        "location": m.location,
+        "description": m.description,
+        "is_legislative": m.is_legislative,
+        "is_cancelled": m.is_cancelled,
+        "committee": (
+            {
+                "id": str(c.id),
+                "name": c.name,
+                "chamber": c.chamber,
+                "arkleg_committee_id": c.arkleg_committee_id,
+            }
+            if c is not None
+            else None
+        ),
+        "agenda_pdf_url": m.agenda_pdf_url,
+        "has_agenda": bool(m.agenda_pdf_url) or bool(m.agenda_text),
+        "document_count": len(docs),
+        "documents": [d.model_dump(mode="json") for d in docs],
+    }
+    if reasons is not None:
+        out["reasons"] = list(reasons)
+    return out
 
 
 @router.api_route("/calendar/{token}.ics", methods=["GET", "HEAD"], include_in_schema=False)

@@ -9,7 +9,7 @@ from typing import Annotated, Any, Literal, get_args
 from urllib.parse import quote
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import func, or_, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -47,6 +47,7 @@ from ..models import (
     RollCallVote,
     Session,
 )
+from ..party import party_code
 from ..review_text import amendment_lines
 from ..stakeholders import DEFAULT_LIMIT, Stakeholder, bill_witnesses, match_stakeholders
 from ..subjects import SUBJECT_CATALOG, classify_bill_subjects, parse_subject_list
@@ -195,6 +196,9 @@ class BillSummary(EditorialView):
     disposition: str
     session_code: str
     pdf_url: str | None
+    # ArkLeg's FTPDocument PDF of the bill as it stands (AR only), the same for
+    # every reader, signed in or not, whatever their role or organization.
+    official_pdf_url: str | None = None
     # Revision activity for the index register (how amended/iterated a bill
     # is). Defaults keep older constructors valid.
     amendment_count: int = 0
@@ -282,6 +286,11 @@ def _bill_summary(
             if jurisdiction == "AR"
             else None
         ),
+        official_pdf_url=(
+            _arkleg_bill_pdf_url(bill.bill_id, session_code)
+            if jurisdiction == "AR"
+            else None
+        ),
     )
 
 
@@ -312,6 +321,24 @@ class SubjectInfo(BaseModel):
 @router.get("/bills/subjects", response_model=list[SubjectInfo])
 def list_bill_subjects() -> list[SubjectInfo]:
     return [SubjectInfo(slug=slug, label=label) for slug, label in SUBJECT_CATALOG.items()]
+
+
+class HiddenBillsOut(BaseModel):
+    # '<session>:<bill>' ("2027R:SB1") for every bill an operator hid.
+    refs: list[str]
+
+
+@router.get("/bills/hidden", response_model=HiddenBillsOut)
+async def list_hidden_bills(db: DbSession, response: Response) -> HiddenBillsOut:
+    """Bills an operator hid (`hide_bill`), by reference.
+
+    Every platform list already leaves them out. This is for clients that keep
+    their own copy of a list (the published app data, a watch list's saved
+    copy) so they drop the same bills. Short cache: a restore shows up fast."""
+    from ..visibility import all_hidden_refs
+
+    response.headers["Cache-Control"] = "public, max-age=60"
+    return HiddenBillsOut(refs=await all_hidden_refs(db))
 
 
 @router.get("/bills", response_model=BillList)
@@ -852,7 +879,7 @@ async def get_bill(
             SponsorInfo(
                 arkleg_member_id=leg.arkleg_member_id,
                 full_name=leg.full_name,
-                party=leg.party,
+                party=party_code(leg.party),
                 chamber=leg.chamber,
                 district=leg.district,
                 sponsor_type=sp.sponsor_type,
@@ -1000,6 +1027,9 @@ class BillVersionList(BaseModel):
     bill_id: str
     total: int
     versions: list[BillVersionRecord]
+    # ArkLeg's FTPDocument PDF of the bill as it stands (AR only). A version
+    # whose own link is withheld (mutable or unverified) still has this.
+    official_pdf_url: str | None = None
 
 
 @router.get("/bills/{bill_id}/versions", response_model=BillVersionList)
@@ -1059,6 +1089,11 @@ async def list_bill_versions(
 
     impacts = await _fiscal_impacts(db, [bill.id])
     return BillVersionList(
+        official_pdf_url=(
+            _arkleg_bill_pdf_url(bill.bill_id, _session.code)
+            if _session.jurisdiction == "AR"
+            else None
+        ),
         fiscal_impacts=impacts[bill.id],
         bill_id=bill.bill_id,
         total=len(rows),
@@ -1418,6 +1453,7 @@ async def get_bill_amendment_text(
             func.upper(Bill.bill_id) == bill_id.strip().upper(),
             func.upper(Amendment.chamber).in_(chamber_variants),
             Amendment.amendment_number == amendment_number.strip(),
+            bill_visible(Bill.id),
         )
     )
     juris = resolve_jurisdiction(jurisdiction)
@@ -1765,7 +1801,7 @@ async def get_bill_votes(
             VoteMemberPosition(
                 arkleg_member_id=leg.arkleg_member_id,
                 full_name=leg.full_name,
-                party=leg.party,
+                party=party_code(leg.party),
                 chamber=leg.chamber,
                 district=leg.district,
                 position=lv.position,

@@ -20,6 +20,8 @@ from ..models import (
     RollCallVote,
     Session,
 )
+from ..party import party_code
+from ..visibility import bill_visible
 from ._jurisdiction import resolve_jurisdiction
 
 DbSession = Annotated[AsyncSession, Depends(get_session)]
@@ -76,7 +78,7 @@ async def list_legislators(
             arkleg_member_id=r.arkleg_member_id,
             full_name=r.full_name,
             chamber=r.chamber,
-            party=r.party,
+            party=party_code(r.party),
             district=r.district,
             jurisdiction=r.jurisdiction,
         )
@@ -156,7 +158,7 @@ async def get_legislator(
         select(Bill, Session.code, BillSponsor.sponsor_type)
         .join(BillSponsor, BillSponsor.bill_id == Bill.id)
         .join(Session, Bill.session_id == Session.id)
-        .where(BillSponsor.legislator_id == leg.id)
+        .where(BillSponsor.legislator_id == leg.id, bill_visible(Bill.id))
         .order_by(Bill.last_action_date.desc().nullslast(), Bill.bill_id)
     )
     if session_code:
@@ -183,7 +185,7 @@ async def get_legislator(
         first_name=leg.first_name,
         last_name=leg.last_name,
         chamber=leg.chamber,
-        party=leg.party,
+        party=party_code(leg.party),
         district=leg.district,
         bills=bills,
     )
@@ -227,7 +229,7 @@ async def get_legislator_votes(
         .join(LegislatorVote, LegislatorVote.vote_id == RollCallVote.id)
         .join(Bill, Bill.id == RollCallVote.bill_id)
         .join(Session, Session.id == Bill.session_id)
-        .where(LegislatorVote.legislator_id == leg.id)
+        .where(LegislatorVote.legislator_id == leg.id, bill_visible(Bill.id))
         .order_by(RollCallVote.vote_date.desc().nullslast())
         .limit(limit)
     )

@@ -55,6 +55,16 @@ def _mail(monkeypatch, **kw):
     return s
 
 
+@pytest.fixture(autouse=True)
+def _list_notice_now(monkeypatch):
+    """These tests cover what a watch-list notice says and who gets it, so it
+    goes out at once. The five-minute wait is covered in test_w106e_p0_fixes.py."""
+    from legtrack_platform.api import org_shares
+
+    s = get_settings().model_copy(update={"list_add_notice_delay_seconds": 0})
+    monkeypatch.setattr(org_shares, "get_settings", lambda: s)
+
+
 @pytest.fixture
 def dry(monkeypatch):
     return _mail(monkeypatch, org_mail_mode="dry_run", org_mail_kill=False)

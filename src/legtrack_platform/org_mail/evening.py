@@ -38,7 +38,7 @@ from __future__ import annotations
 import logging
 import time
 from collections import defaultdict
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date, datetime, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -47,6 +47,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..alert_policy import digest_slot_at, schedule_body
+from ..visibility import all_hidden_refs, ref_key
 from ..vote_tallies import has_vote_tally
 from ..workers.list_alerts import campus_allows, list_allows
 from . import sources, templates, triage
@@ -290,6 +291,14 @@ async def build(
         floor = midnight(now) - timedelta(days=CARRY_DAYS)
         since = max(prev, floor) if prev else midnight(now)
     d = Digest(owner=o, reader_id=reader_id, to=email, since=since, until=now)
+    # Bills this reader muted (one tap on the bill) are left out of their digest.
+    muted = (await sources.alert_mutes(db, [owner_key])).for_user(owner_key, reader_id)
+    # Every line source below (alert events, agenda postings, college finds) is
+    # checked against these at the end: a bill an operator hid, or this reader
+    # muted, gets no line in their digest whichever source named it.
+    blocked = {ref_key(k) for k in muted} | {ref_key(k) for k in await all_hidden_refs(db)}
+    if muted:
+        mine = [replace(wl, bills=[b for b in wl.bills if b.upper() not in muted]) for wl in mine]
     if not mine:
         return d
     names = {wl.list_id: wl.name for wl in mine}
@@ -349,6 +358,7 @@ async def build(
                 JOIN bills b ON b.id = e.bill_id
                 JOIN sessions ses ON ses.id = b.session_id
                 WHERE e.tenant_key = :tk
+                  AND NOT bill_is_hidden(b.id)
                   AND NOT COALESCE((e.payload->>'baseline')::boolean, false)
                   AND NOT EXISTS (
                       SELECT 1 FROM bill_action_import_baselines baseline
@@ -377,6 +387,8 @@ async def build(
     for i, r in enumerate(rows):
         p = r["payload"] if isinstance(r["payload"], dict) else {}
         key, et = r["key"], r["event_type"]
+        if key.upper() in blocked:
+            continue
         if et == "amendment_status_changed":
             des = amend_des(p)
             word = STATUS_WORD.get(str(p.get("new_status") or "").lower())
@@ -468,6 +480,17 @@ async def build(
                 "Agenda",
             ),
         )
+        for doc in h.item.documents[:5]:
+            if doc.url.startswith("https://"):
+                add(
+                    h.item.bill_key,
+                    ("gd", h.item.id, doc.url),
+                    templates.DigestLine(
+                        f"Exhibit: {doc.label}",
+                        doc.url,
+                        "Document",
+                    ),
+                )
 
     # The college build's amendment finds in the same window.
     if college:
@@ -524,6 +547,8 @@ async def build(
 
     pri = await priorities(db, owner_key)
     for key, b in bills.items():
+        if key.upper() in blocked:
+            continue
         got = [x for _r, _o, x in sorted(lines[key], key=lambda t: (t[0], t[1]))]
         if not got:
             continue
@@ -539,7 +564,10 @@ async def build(
         b.lists = list(dict.fromkeys(on_lists.get(key) or []))
         d.bills.append(b)
     d.bills.sort(key=lambda b: (priority_rank(b.priority), b.bill_id))
-    d.matches = sorted(matches.values(), key=lambda m: m.bill_id)
+    d.matches = sorted(
+        (m for m in matches.values() if m.bill_key.upper() not in blocked),
+        key=lambda m: m.bill_id,
+    )
     return d
 
 

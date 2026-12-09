@@ -15,10 +15,11 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import RedirectResponse, Response
 from pydantic import BaseModel, Field
-from sqlalchemy import and_, case, func, select, text, tuple_
+from sqlalchemy import and_, case, func, or_, select, text, tuple_
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import storage
+from ..agenda_outline import outline
 from ..arkleg_committees import known_names, official_row, official_rows
 from ..committee_match import referral_matches
 from ..committee_votes import CommitteeVoteActionInfo, committee_actions_for_hearing
@@ -34,6 +35,7 @@ from ..models import (
     ScheduledMeeting,
     Session,
 )
+from ..visibility import bill_visible
 from ._jurisdiction import resolve_jurisdiction
 
 # Cap on bills surfaced as a committee's referred-bill load (NOT an agenda).
@@ -86,6 +88,63 @@ class AgendaItemInfo(EditorialView):
     committee_actions: list[CommitteeActionInfo] = Field(default_factory=list)
 
 
+class HearingDocumentInfo(BaseModel):
+    """A file posted for the meeting on ArkLeg's attachments modal or DOCS
+    page (exhibit, agency letter, report, draft minutes). Distinct from the
+    agenda PDF."""
+
+    id: UUID
+    label: str
+    url: str
+    file_type: str | None = None
+    posted_at: datetime | None = None
+    # True when text extraction succeeded — the per-document /text
+    # endpoint has content for it.
+    has_text: bool = False
+    # True when the raw PDF is archived in OUR object storage — the /file
+    # endpoint serves our copy (else it redirects to arkleg).
+    archived: bool = False
+    # Platform route that serves the archived copy or 307-redirects to ArkLeg.
+    file_url: str | None = None
+
+
+def hearing_document_info(doc: MeetingDocument) -> HearingDocumentInfo:
+    """Serialize one MeetingDocument row to the canonical API exhibit shape."""
+    return HearingDocumentInfo(
+        id=doc.id,
+        label=doc.label,
+        url=doc.url,
+        file_type=doc.file_type,
+        posted_at=doc.created_at,
+        has_text=doc.extract_status == "ok",
+        archived=doc.object_key is not None,
+        file_url=f"/api/hearings/{doc.meeting_id}/documents/{doc.id}/file",
+    )
+
+
+async def fetch_documents_by_meeting(
+    db: AsyncSession, meeting_ids: list[UUID]
+) -> dict[UUID, list[HearingDocumentInfo]]:
+    """Batch-load MeetingDocument rows for a list of scheduled_meetings."""
+    if not meeting_ids:
+        return {}
+    rows = (
+        await db.execute(
+            select(MeetingDocument)
+            .where(MeetingDocument.meeting_id.in_(meeting_ids))
+            .order_by(
+                MeetingDocument.meeting_id,
+                MeetingDocument.item_order,
+                MeetingDocument.created_at,
+            )
+        )
+    ).scalars().all()
+    by_meeting: dict[UUID, list[HearingDocumentInfo]] = {}
+    for d in rows:
+        by_meeting.setdefault(d.meeting_id, []).append(hearing_document_info(d))
+    return by_meeting
+
+
 class HearingSummary(EditorialView):
     id: UUID
     arkleg_meeting_id: str
@@ -106,6 +165,9 @@ class HearingSummary(EditorialView):
     # attached — even if no bills are on it (interim/study meetings). Lets the
     # UI say "agenda posted" instead of "not posted yet" for bill-less agendas.
     has_agenda: bool = False
+    agenda_pdf_url: str | None = None
+    document_count: int = 0
+    documents: list[HearingDocumentInfo] = Field(default_factory=list)
 
 
 class HearingBySlug(BaseModel):
@@ -116,33 +178,17 @@ class HearingBySlug(BaseModel):
     committee_id: UUID | None
 
 
-class HearingDocumentInfo(BaseModel):
-    """A file posted for the meeting on ArkLeg's attachments modal —
-    exhibit, agency letter, report, draft minutes. Distinct from the
-    agenda PDF."""
-
-    id: UUID
-    label: str
-    url: str
-    file_type: str | None
-    # True when text extraction succeeded — the per-document /text
-    # endpoint has content for it.
-    has_text: bool = False
-    # True when the raw PDF is archived in OUR object storage — the /file
-    # endpoint serves our copy (else it redirects to arkleg).
-    archived: bool = False
-
-
 class HearingDetail(HearingSummary):
     agenda: list[AgendaItemInfo]
-    agenda_pdf_url: str | None
-    # Meeting documents (exhibits etc.), lightweight — full text lives
-    # behind /hearings/{id}/documents/{doc_id}/text.
-    documents: list[HearingDocumentInfo] = Field(default_factory=list)
     # Full text extracted from the agenda PDF, when we have it. Surfaced so the
     # detail page can show what's on a bill-less agenda and so watchlists can
     # match on agenda content.
     agenda_text: str | None = None
+    # agenda_text as an outline (agenda_outline.py): lettered items with their
+    # numbered sub-items, the letterhead and roster apart as `preamble`, and
+    # whatever follows "Adjournment" (an audit committee's list of audited
+    # entities) apart as `appendix`, never inside the adjournment item.
+    agenda_outline: dict | None = None
     # Bills CURRENTLY referred to this meeting's committee — NOT a posted agenda.
     # Used for MS meetings (which publish a schedule but no per-meeting docket):
     # derived from the latest "Referred To" action per bill. The UI must label
@@ -189,10 +235,12 @@ def _hearing_summary(
     c: Committee | None,
     chamber: str | None,
     bills: list[AgendaBillInfo] | None = None,
+    documents: list[HearingDocumentInfo] | None = None,
 ) -> HearingSummary:
     info = _committee_info(c)
     if info:
         info.chamber = chamber
+    docs = documents or []
     return HearingSummary(
         id=m.id,
         arkleg_meeting_id=m.arkleg_meeting_id,
@@ -206,6 +254,9 @@ def _hearing_summary(
         is_cancelled=m.is_cancelled,
         bills=bills or [],
         has_agenda=bool(m.agenda_pdf_url) or bool(bills),
+        agenda_pdf_url=m.agenda_pdf_url,
+        document_count=len(docs),
+        documents=docs,
     )
 
 
@@ -332,6 +383,7 @@ async def list_hearings(
                 )
                 .join(Bill, CommitteeAgenda.bill_id == Bill.id)
                 .join(Session, Bill.session_id == Session.id)
+                .where(bill_visible(Bill.id))
                 .where(
                     tuple_(
                         CommitteeAgenda.committee_id,
@@ -354,6 +406,8 @@ async def list_hearings(
                 )
             )
 
+    docs_by_meeting = await fetch_documents_by_meeting(db, [m.id for m, _, _ in rows])
+
     result = HearingList(
         total=total,
         limit=limit,
@@ -364,6 +418,7 @@ async def list_hearings(
                 official_row(c, official),
                 classified,
                 bills=bills_by_key.get((m.committee_id, m.meeting_date.date()), []),
+                documents=docs_by_meeting.get(m.id, []),
             )
             for m, c, classified in rows
         ],
@@ -506,6 +561,7 @@ async def _committee_bill_load(
             .where(
                 Bill.session_id == sess.id,
                 BillAction.action_description.ilike("Referred To %"),
+                bill_visible(Bill.id),
             )
             .distinct(BillAction.bill_id)
             .order_by(
@@ -569,7 +625,8 @@ async def get_hearing(
                         CommitteeAgenda.committee_id == meeting.committee_id,
                         func.date(CommitteeAgenda.meeting_date)
                         == func.date(meeting.meeting_date),
-                    )
+                    ),
+                    or_(CommitteeAgenda.bill_id.is_(None), bill_visible(CommitteeAgenda.bill_id)),
                 )
                 .order_by(CommitteeAgenda.item_order)
             )
@@ -602,10 +659,21 @@ async def get_hearing(
                 )
             )
 
+    doc_rows = (
+        await db.execute(
+            select(MeetingDocument)
+            .where(MeetingDocument.meeting_id == meeting.id)
+            .order_by(MeetingDocument.item_order, MeetingDocument.created_at)
+        )
+    ).scalars().all()
+    documents = [hearing_document_info(d) for d in doc_rows]
+
     # has_agenda on the detail counts the PDF, any agenda row (incl. bill-less
     # interim items), or stored agenda text — broader than the summary's
     # url/bills proxy, since here we've already loaded the agenda rows.
-    summary = _hearing_summary(meeting, official_row(committee, official), chamber).model_dump()
+    summary = _hearing_summary(
+        meeting, official_row(committee, official), chamber, documents=documents
+    ).model_dump()
     summary["has_agenda"] = (
         bool(meeting.agenda_pdf_url)
         or len(agenda_rows) > 0
@@ -617,32 +685,13 @@ async def get_hearing(
     # agenda instead).
     committee_load, committee_load_total = await _committee_bill_load(db, meeting)
 
-    doc_rows = (
-        await db.execute(
-            select(MeetingDocument)
-            .where(MeetingDocument.meeting_id == meeting.id)
-            .order_by(MeetingDocument.item_order, MeetingDocument.created_at)
-        )
-    ).scalars().all()
-
     committee_votes = await committee_actions_for_hearing(db, meeting.id)
 
     detail = HearingDetail(
         **summary,
         committee_actions=committee_votes,
-        agenda_pdf_url=meeting.agenda_pdf_url,
         agenda_text=meeting.agenda_text,
-        documents=[
-            HearingDocumentInfo(
-                id=d.id,
-                label=d.label,
-                url=d.url,
-                file_type=d.file_type,
-                has_text=d.extract_status == "ok",
-                archived=d.object_key is not None,
-            )
-            for d in doc_rows
-        ],
+        agenda_outline=outline(meeting.agenda_text),
         committee_bill_load=committee_load,
         committee_bill_load_total=committee_load_total,
         agenda=[

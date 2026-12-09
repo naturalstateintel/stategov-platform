@@ -63,7 +63,8 @@ async def test_resend_revokes_the_old_invitation_and_sends_a_new_one(as_caller, 
     events = await _events(org)
     assert [e["action"] for e in events] == ["invitation.created", "invitation.resent"]
     assert events[-1]["object_id"] == new["id"]
-    assert events[-1]["detail"] == {"email": old["email"], "role": "viewer", "previous_id": old["id"]}
+    assert events[-1]["detail"] == {"email": old["email"], "role": "viewer", "previous_id": old["id"],
+                                  "emailed_by": "clerk"}
 
 
 @pytest.mark.asyncio

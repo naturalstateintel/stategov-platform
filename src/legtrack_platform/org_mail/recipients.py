@@ -94,8 +94,11 @@ def parse(raw: list[RecipientIn], most: int) -> list[Recipient]:
 
 
 def first_name(name: str | None) -> str | None:
+    """A greeting's first name; None for no name or a bare email address."""
     w = (name or "").strip().split()
-    return w[0][:40] if w else None
+    if not w or "@" in w[0]:
+        return None
+    return w[0].strip(",;:")[:40] or None
 
 
 async def sender(db: AsyncSession, ws: Workspace, o: sources.Owner) -> tuple[str, str | None]:

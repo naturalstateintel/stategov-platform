@@ -74,6 +74,8 @@ from ..report_docx import (
     plain_docx,
     report_text,
 )
+from ..team_roles import bills_on_lists
+from ..visibility import hidden_refs, ref_key
 from ..watch_list_scope import scope_allowed, visible_lists
 
 logger = logging.getLogger(__name__)
@@ -496,12 +498,22 @@ async def create_report(body: ReportIn, claims: Claims, db: DbSession) -> dict:
 
 
 async def scope_notes(
-    db: AsyncSession, owner: str, scope: str | None, bill_refs: list[str] | None = None
+    db: AsyncSession,
+    owner: str,
+    scope: str | None,
+    bill_refs: list[str] | None = None,
+    *,
+    visible: frozenset[str] | None = None,
 ) -> list[dict]:
     """The organization's notes a report for `scope` reads, by bill.
 
     For each bill, the notes written for this scope when there are any, else
-    its general notes. `scope` None or "all" reads general notes only."""
+    its general notes. `scope` None or "all" reads general notes only. When
+    `visible` is set (a scoped team leader), only bills on those lists are
+    returned."""
+    allowed_bills = await bills_on_lists(db, owner, visible) if visible is not None else None
+    if allowed_bills is not None and not allowed_bills:
+        return []
     scoped = None if scope in (None, "", GENERAL_SCOPE) else scope
     rows = (
         await db.execute(
@@ -528,7 +540,7 @@ async def scope_notes(
             {"tk": owner, "sc": scoped, "refs": bill_refs},
         )
     ).all()
-    return [
+    out = [
         {
             "id": r.note_id,
             "bill_ref": r.bill_ref,
@@ -537,9 +549,73 @@ async def scope_notes(
             "visibility": "organization",
             "author_name": r.author_name,
             "updated_at": _iso(r.updated_at),
+            "source": "note",
         }
         for r in rows
     ]
+    if allowed_bills is not None:
+        out = [n for n in out if ref_key(n["bill_ref"]) in allowed_bills]
+    # The team note a member writes on a bill's page is their review-desk note
+    # (org_review_entries.note, PUT /org/review/bills/.../review), not an
+    # org_bill_notes row, so a report read only org_bill_notes showed that bill
+    # blank ("Add a note") beside bills whose notes came from the other store.
+    # Desk notes are general notes: they show wherever general notes show, and
+    # for a scoped report on a bill with no note written for that scope.
+    covered = {ref_key(n["bill_ref"]) for n in out if scoped and n["scope"] == scoped}
+    out += await _desk_notes(db, owner, bill_refs, covered, allowed_bills=allowed_bills)
+    hidden = await hidden_refs(db, [n["bill_ref"] for n in out])
+    return [n for n in out if n["bill_ref"] not in hidden]
+
+
+async def _desk_notes(
+    db: AsyncSession,
+    owner: str,
+    bill_refs: list[str] | None,
+    covered: set[str],
+    *,
+    allowed_bills: set[str] | None = None,
+) -> list[dict]:
+    """Review-desk notes as report notes, one per member and bill, oldest first.
+    `covered` names bills that already have a note written for the report's own
+    scope; a scoped note wins there, the same rule general org notes follow."""
+    if not owner.startswith("org:"):
+        return []
+    if allowed_bills is not None and not allowed_bills:
+        return []
+    wanted = {ref_key(r) for r in bill_refs} if bill_refs else None
+    rows = (
+        await db.execute(
+            text(
+                """
+                SELECT bill_key, user_id, by_name, note, updated_at
+                FROM org_review_entries
+                WHERE org_id = :o AND note IS NOT NULL AND btrim(note) <> ''
+                ORDER BY bill_key, updated_at, user_id
+                """
+            ),
+            {"o": owner[4:]},
+        )
+    ).all()
+    out = []
+    for r in rows:
+        key = ref_key(r.bill_key)
+        if (wanted is not None and key not in wanted) or key in covered:
+            continue
+        if allowed_bills is not None and key not in allowed_bills:
+            continue
+        out.append(
+            {
+                "id": f"desk|{r.user_id}|{r.bill_key}",
+                "bill_ref": f"bill:{r.bill_key}",
+                "body": r.note,
+                "scope": None,
+                "visibility": "organization",
+                "author_name": r.by_name,
+                "updated_at": _iso(r.updated_at),
+                "source": "review_desk",
+            }
+        )
+    return out
 
 
 @router.get("/org/report-notes")
@@ -555,8 +631,12 @@ async def get_report_notes(
     if scope is not None and not _SCOPE.match(scope):
         raise _err(400, "bad_scope", "Unknown report scope.")
     await _readable(db, ws, scope)
+    visible = await visible_lists(db, ws)
     refs = [b[:120] for b in (bill or [])[:500] if b] or None
-    return {"scope": scope or GENERAL_SCOPE, "notes": await scope_notes(db, owner, scope, refs)}
+    return {
+        "scope": scope or GENERAL_SCOPE,
+        "notes": await scope_notes(db, owner, scope, refs, visible=visible),
+    }
 
 
 MAX_SPONSOR_REFS = 200
@@ -614,6 +694,7 @@ async def get_report(report_id: str, claims: Claims, db: DbSession) -> dict:
     ws = await _member(claims)
     row = await _one(db, owner, report_id)
     await _readable(db, ws, row.scope_key)
+    visible = await visible_lists(db, ws)
     revs = (
         await db.execute(
             text(
@@ -626,7 +707,7 @@ async def get_report(report_id: str, claims: Claims, db: DbSession) -> dict:
     return {
         "report": _wire(row),
         # The organization's notes for this report's scope as they stand now.
-        "bill_notes": await scope_notes(db, owner, row.scope_key),
+        "bill_notes": await scope_notes(db, owner, row.scope_key, visible=visible),
         "history": [
             {
                 "revision": r.revision,

@@ -121,14 +121,21 @@ async def sync_app_role(db: AsyncSession, org: str, uid: str, data: dict) -> Non
     role = effective_role(data.get("role"), data.get("public_metadata"))
     if role == "owner":
         role = "admin"
-    if role not in ("viewer", "editor", "admin"):
+    meta = data.get("public_metadata")
+    if role == "viewer" and isinstance(meta, dict) and meta.get("sg_role") == "team_leader":
+        role = "team_leader"
+    if role not in ("viewer", "editor", "admin", "team_leader"):
         return
     at = _event_at(data)
     sql = """
         INSERT INTO org_member_roles (org_id, user_id, email, role, updated_by, updated_at)
         VALUES (:o, :u, :e, :r, :by, to_timestamp(:at))
         ON CONFLICT (org_id, user_id) DO UPDATE
-           SET role = EXCLUDED.role, updated_by = EXCLUDED.updated_by,
+           -- Clerk reads a team leader as a viewer (the same rank); a viewer
+           -- event never takes away the team-leader tier the app stored.
+           SET role = CASE WHEN EXCLUDED.role = 'viewer' AND org_member_roles.role = 'team_leader'
+                           THEN 'team_leader' ELSE EXCLUDED.role END,
+               updated_by = EXCLUDED.updated_by,
                updated_at = EXCLUDED.updated_at,
                email = coalesce(EXCLUDED.email, org_member_roles.email)
          WHERE org_member_roles.updated_at < EXCLUDED.updated_at

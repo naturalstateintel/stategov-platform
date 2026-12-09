@@ -296,6 +296,10 @@ async def test_public_page_shows_bill_and_only_what_the_sender_wrote(as_caller, 
     # Nothing about the sender beyond their name and words; no other recipient.
     assert f"sender-{run}@firm.example" not in flat
     assert "bo@example.org" not in flat and "ann@example.com" not in flat
+    # The GET is read only (W106H); the page records the open itself.
+    opened = await _sql("SELECT opened_at FROM review_recipients WHERE token_hash = $1", token_hash(tok))
+    assert opened[0]["opened_at"] is None
+    assert endpoint_client.post(f"/api/reviews/public/{tok}/opened").status_code == 204
     opened = await _sql("SELECT opened_at FROM review_recipients WHERE token_hash = $1", token_hash(tok))
     assert opened[0]["opened_at"] is not None
 
@@ -336,7 +340,12 @@ async def test_public_page_without_text_still_opens(as_caller, mail, endpoint_cl
     sent = _send(c, seed, ["a@example.com"], doc_id=seed["draft_doc"]).json()
     assert sent["version_label"] == "Draft"
     page = endpoint_client.get(f"/api/reviews/public/{_token(sent['recipients'][0]['link'])}").json()
-    assert page["lines"] is None and page["version"]["label"] == "Draft"
+    # The Draft has no text: the page reads the bill's current readable
+    # version (the same pick the reader makes) instead of opening blank, and
+    # says which version was sent.
+    assert page["lines"] and page["version"]["label"] == "Chaptered"
+    assert page["version"]["is_sent_version"] is False
+    assert page["version"]["sent_version_label"] == "Draft"
 
 
 def test_public_page_unknown_and_malformed_tokens(endpoint_client, mail):
@@ -666,14 +675,12 @@ async def test_a_demoted_org_viewer_cannot_revoke_or_mark_seen(
     sent = await _org_send_with_a_reply(as_caller, endpoint_client, seed, sub, org)
     rid = sent["id"]
 
+    # A viewer is a team leader (team_roles.py): they may close links they sent
+    # themselves (checked at the end), never mark the desk's comments read.
     viewer = as_caller(sub, org, "org:viewer")
-    for r in (
-        viewer.delete(f"/api/me/reviews/{rid}"),
-        viewer.delete(f"/api/me/reviews/{rid}", params={"recipient_id": sent["recipients"][0]["id"]}),
-        viewer.post(f"/api/me/reviews/{rid}/seen"),
-    ):
-        assert r.status_code == 403, r.text
-        assert r.json()["detail"]["code"] == "role" and r.json()["detail"]["needs"] == "editor"
+    r = viewer.post(f"/api/me/reviews/{rid}/seen")
+    assert r.status_code == 403, r.text
+    assert r.json()["detail"]["code"] == "role" and r.json()["detail"]["needs"] == "editor"
     # An unknown Clerk role reads as viewer too.
     assert as_caller(sub, org, "org:guest").post(f"/api/me/reviews/{rid}/seen").status_code == 403
     assert await _link_and_seen(rid) == [("active", False)]
@@ -691,7 +698,6 @@ async def test_a_demoted_org_viewer_cannot_revoke_or_mark_seen(
 
     monkeypatch.setattr(org_roles, "clerk_member_role", _viewer)
     personal = as_caller(sub)
-    assert personal.delete(f"/api/me/reviews/{rid}").status_code == 403
     assert personal.post(f"/api/me/reviews/{rid}/seen").status_code == 403
     assert asked and set(asked) == {(org, sub)}
 
@@ -703,16 +709,17 @@ async def test_a_demoted_org_viewer_cannot_revoke_or_mark_seen(
     assert as_caller(sub, f"org_other_{run}", "org:admin").delete(f"/api/me/reviews/{rid}").status_code == 403
     assert await _link_and_seen(rid) == [("active", False)]
 
-    # Back as an editor, the same person can do both.
+    # Back as an editor, the same person marks the comments read.
     editor = as_caller(sub, org, "org:member")
     assert editor.post(f"/api/me/reviews/{rid}/seen").status_code == 204
-    r = editor.delete(f"/api/me/reviews/{rid}")
+    # As a team leader again, they close the link they sent (W106H).
+    r = as_caller(sub, org, "org:viewer").delete(f"/api/me/reviews/{rid}")
     assert r.status_code == 200 and [x["status"] for x in r.json()["recipients"]] == ["revoked"]
     assert await _link_and_seen(rid) == [("revoked", True)]
     audit = await _sql(
         "SELECT actor_role FROM org_audit_events WHERE tenant_key = $1 AND action = 'review.revoke'", f"org:{org}"
     )
-    assert [a["actor_role"] for a in audit] == ["editor"]
+    assert [a["actor_role"] for a in audit] == ["viewer"]
 
 
 @pytest.mark.asyncio
@@ -753,13 +760,12 @@ async def test_a_stale_cached_editor_role_does_not_outlive_a_demotion_across_wor
 
     for caller in (as_caller(sub), as_caller(sub, f"org_other_{run}", "org:admin")):
         for r in (
-            caller.delete(f"/api/me/reviews/{rid}"),
             caller.post(f"/api/me/reviews/{rid}/seen"),
             caller.post(nudge, json={}),
         ):
             assert r.status_code == 403, r.text
             assert r.json()["detail"]["needs"] == "editor"
-    assert len(asked) == 6
+    assert len(asked) == 4
     assert org_roles._ROLE_CACHE[(org, sub)][0] == "viewer"
 
     # A Clerk failure fails closed and leaves no cached role behind.
@@ -768,6 +774,13 @@ async def test_a_stale_cached_editor_role_does_not_outlive_a_demotion_across_wor
     assert as_caller(sub).delete(f"/api/me/reviews/{rid}").status_code == 403
     assert (org, sub) not in org_roles._ROLE_CACHE
     assert await _link_and_seen(rid) == [("active", False)]
+
+    # Clerk answers again: a viewer, so a team leader, who may close the
+    # link they sent themselves (W106H), and only that.
+    live["status"] = 200
+    r = as_caller(sub).delete(f"/api/me/reviews/{rid}")
+    assert r.status_code == 200, r.text
+    assert await _link_and_seen(rid) == [("revoked", False)]
 
 
 @pytest.mark.asyncio

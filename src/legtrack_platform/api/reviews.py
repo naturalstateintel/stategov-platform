@@ -12,8 +12,13 @@ Routes:
     GET    /api/me/reviews                       signed in: what I sent, with comments
     GET    /api/me/reviews/{id}                  signed in: one send
     POST   /api/me/reviews/{id}/seen             signed in: mark its comments read
-    DELETE /api/me/reviews/{id}                  signed in: close the links
-    GET    /api/reviews/public/{token}           no login: the bill, the sender's name and note
+    DELETE /api/me/reviews/{id}                  signed in: close the links (editors, or
+                                                 a team leader on links they sent)
+    GET    /api/reviews/public/{token}           no login: the bill, the sender's name and note.
+                                                 Read only: never stamps "opened"
+    POST   /api/reviews/public/{token}/opened    no login: the page, once a person has it
+                                                 open, records the first open (204)
+    POST   /api/reviews/{token}/opened           the same, short form
     POST   /api/reviews/public/{token}/comments  no login: leave a comment
 
 Email is behind REVIEW_EMAIL_ENABLED (default off). Off, nothing is mailed to
@@ -55,9 +60,12 @@ from ..db import get_session
 from ..email_links import normalize_email
 from ..entitlements import require_feature
 from ..models import Bill, BillVersion, BillVersionText, Session
-from ..org_roles import require_org_role, require_tenant_role, workspace_for
+from ..org_roles import require_tenant_role, workspace_for
 from ..review_text import bill_lines, find_line, find_section
 from ..review_tokens import seal, token_hash, unseal
+from ..team_roles import bills_on_lists, require_markup
+from ..visibility import bill_visible
+from ..watch_list_scope import visible_lists
 from ..workers import notifier
 from ..workers.version_identity import stable_link, version_identity_verified
 from ._jurisdiction import resolve_jurisdiction
@@ -107,7 +115,9 @@ def reset_rate_limits() -> None:
 def _client_ip(request: Request) -> str:
     fwd = request.headers.get("x-forwarded-for")
     if fwd:
-        return fwd.split(",")[0].strip()
+        parts = [p.strip() for p in fwd.split(",") if p.strip()]
+        if parts:
+            return parts[-1]
     return request.client.host if request.client else "unknown"
 
 
@@ -198,29 +208,59 @@ def _mail(lines: list[str], link_label: str, link: str, to: str) -> tuple[str, s
     return html, body_text
 
 
+async def _org_name_for(db: AsyncSession, tenant_key: str | None) -> str | None:
+    """The organization a send went out from, by name, for the email's attribution."""
+    if not tenant_key or not tenant_key.startswith("org:"):
+        return None
+    from ..org_mail import sources
+
+    try:
+        return await sources.org_display_name(db, tenant_key[4:])
+    except Exception:
+        logger.exception("review org name lookup failed")
+        return None
+
+
 async def _email_invitation(db: AsyncSession, row: dict[str, Any], bill: dict[str, Any]) -> bool:
     if not email_ready():
         return False
     to = normalize_email(row["email"])
     if await notifier.is_suppressed(db, to):
         return False
-    title = _clean_line(bill.get("title"), 160)
-    who = row["sender_name"]
-    lines = [
-        f"{who} asked for your comments on {bill['bill_id']}"
-        + (f", {title}." if title else "."),
-    ]
-    if row.get("question"):
-        lines.append(row["question"])
-    if row.get("note"):
-        lines.append(row["note"])
-    lines.append(
-        "Read it and comment on the StateGov website. You do not need an account. "
-        f"The link works until {_day(row['expires_at'])}."
+    from ..org_mail import templates
+
+    r = templates.review_invitation_email(
+        to=to,
+        first_name=_first_name(row.get("name")),
+        sender_name=row["sender_name"],
+        org_name=bill.get("org_name"),
+        bill_id=bill["bill_id"],
+        bill_title=_clean_line(bill.get("title"), 160),
+        question=row.get("question"),
+        note=row.get("note"),
+        link=_review_link(row["token"]),
+        expires_text=_day(row["expires_at"]),
+        pdf_url=bill.get("pdf_url"),
     )
-    html, body_text = _mail(lines, "Open the bill", _review_link(row["token"]), to)
-    subject = f"{who} asked for your comments on {bill['bill_id']}"
-    return await _deliver(to, subject, html, body_text)
+    return await _deliver(to, r.subject, r.html, r.text)
+
+
+def _first_name(name: str | None) -> str | None:
+    w = (name or "").strip().split()
+    if not w or "@" in w[0]:
+        return None
+    return w[0][:40]
+
+
+def _feedback_link(row: dict[str, Any]) -> str:
+    """The sender's own page for one send's replies, opened at that bill's feedback."""
+    from ..org_mail import templates
+
+    route = f"#/bill/{row['session_code']}:{row['bill_number']}?feedback={row['request_id']}"
+    try:
+        return templates.app_url(route)
+    except Exception:  # pragma: no cover - settings always load in practice
+        return get_settings().review_app_url
 
 
 async def _notify_sender(db: AsyncSession, recipient_id: uuid.UUID, comment: dict[str, Any]) -> bool:
@@ -233,12 +273,15 @@ async def _notify_sender(db: AsyncSession, recipient_id: uuid.UUID, comment: dic
             text(
                 """
                 SELECT u.email, u.email_enabled, rr.sender_notified_at, b.bill_id AS bill_number,
-                       rr.email AS recipient_email, rr.name AS recipient_name
+                       rr.email AS recipient_email, rr.name AS recipient_name,
+                       s.code AS session_code, r.id AS request_id
                 FROM review_recipients rr
                 JOIN review_requests r ON r.id = rr.request_id
                 JOIN users u ON u.id = r.sender_user_id
                 JOIN bills b ON b.id = r.bill_id
+                JOIN sessions s ON s.id = b.session_id
                 WHERE rr.id = :rid
+                  AND NOT bill_is_hidden(b.id)
                 """
             ),
             {"rid": recipient_id},
@@ -255,7 +298,7 @@ async def _notify_sender(db: AsyncSession, recipient_id: uuid.UUID, comment: dic
     who = comment.get("reviewer_name") or row["recipient_name"] or row["recipient_email"]
     where = comment.get("where") or "the bill"
     lines = [f"{who} commented on {row['bill_number']}, {where}:", comment["body"][:600]]
-    html, body_text = _mail(lines, "Read the comments", get_settings().review_app_url, to)
+    html, body_text = _mail(lines, "Read the comments", _feedback_link(dict(row)), to)
     ok = await _deliver(to, f"{who} commented on {row['bill_number']}", html, body_text)
     if ok:
         await db.execute(
@@ -277,7 +320,7 @@ async def _resolve_bill(
         bid = uuid.UUID(bill_id)
     except ValueError:
         bid = None
-    stmt = select(Bill, Session).join(Session, Bill.session_id == Session.id)
+    stmt = select(Bill, Session).join(Session, Bill.session_id == Session.id).where(bill_visible(Bill.id))
     if bid is not None:
         stmt = stmt.where(Bill.id == bid)
     else:
@@ -407,7 +450,11 @@ async def _clerk_name(clerk_user_id: str) -> str | None:
 @router.post("/reviews", status_code=status.HTTP_201_CREATED, dependencies=[Depends(require_feature("feedback"))])
 async def create_review(body: ReviewIn, claims: Claims, db: DbSession) -> dict:
     sub = claims["sub"]
-    ws = await require_org_role(claims, "editor")
+    # Editors send for any bill; a team leader (team_roles.py) for a bill on
+    # the lists they were given, checked once the bill is known.
+    ws = await workspace_for(claims)
+    if ws.is_org and not ws.can("editor") and not ws.membership_verified:
+        ws.require("editor")
     _limit(("send", sub), SEND_WINDOW_S, SENDS_PER_WINDOW, "rate_limited",
            "Too many sends in a few minutes. Try again shortly.")
 
@@ -452,6 +499,8 @@ async def create_review(body: ReviewIn, claims: Claims, db: DbSession) -> dict:
         )
 
     bill, _session = await _resolve_bill(db, body.bill_id, body.session_code, body.jurisdiction)
+    if ws.is_org and not ws.can("editor"):
+        await require_markup(db, ws, f"{_session.code}:{bill.bill_id}")
     picked = _pick(await _versions(db, bill.id), body.doc_id)
     version, _vtext = picked if picked else (None, None)
     baseline = await review_baseline.snapshot(
@@ -507,7 +556,12 @@ async def create_review(body: ReviewIn, claims: Claims, db: DbSession) -> dict:
     )
     await db.commit()
 
-    bill_info = {"bill_id": bill.bill_id, "title": bill.title}
+    bill_info = {
+        "bill_id": bill.bill_id,
+        "title": bill.title,
+        "org_name": await _org_name_for(db, _owner(claims)),
+        "pdf_url": _version_pdf(version, _vtext, _session, bill),
+    }
     # The send's own response carries every link, sealed copy or not.
     fresh = {row["id"]: row["token"] for row in rows}
     if body.purpose == "feedback":
@@ -563,7 +617,8 @@ async def list_comment_alerts(
             JOIN review_recipients rr ON rr.id = c.recipient_id AND rr.request_id = r.id
             JOIN bills b ON b.id = r.bill_id
             JOIN sessions s ON s.id = b.session_id
-            WHERE r.sender_user_id = :sender_id OR r.sender_tenant_key = ANY(:tenant_keys)
+            WHERE (r.sender_user_id = :sender_id OR r.sender_tenant_key = ANY(:tenant_keys))
+              AND NOT bill_is_hidden(b.id)
             ORDER BY c.created_at DESC, c.id
             LIMIT :limit
             """
@@ -607,9 +662,12 @@ async def _load(
     limit: int,
     tenant_key: str | None = None,
     fresh: dict[uuid.UUID, str] | None = None,
+    allowed_bills: set[str] | None = None,
 ) -> list[dict]:
     """Requests the user sent; with tenant_key, every request sent in that
     workspace. Only the sender is given the reviewers' links."""
+    if allowed_bills is not None and not allowed_bills:
+        return []
     who = "r.sender_tenant_key = :tk" if tenant_key else "r.sender_user_id = :uid"
     reqs = (
         await db.execute(
@@ -623,12 +681,21 @@ async def _load(
                 JOIN bills b ON b.id = r.bill_id
                 JOIN sessions s ON s.id = b.session_id
                 WHERE {who}
+                  AND NOT bill_is_hidden(b.id)
                   AND (CAST(:ids AS uuid[]) IS NULL OR r.id = ANY(CAST(:ids AS uuid[])))
+                  AND (CAST(:allowed_bills AS text[]) IS NULL
+                       OR upper(s.code || ':' || b.bill_id) = ANY(CAST(:allowed_bills AS text[])))
                 ORDER BY r.created_at DESC, r.id
                 LIMIT :lim
                 """
             ),
-            {"uid": user_id, "tk": tenant_key, "ids": request_ids, "lim": limit},
+            {
+                "uid": user_id,
+                "tk": tenant_key,
+                "ids": request_ids,
+                "allowed_bills": sorted(allowed_bills) if allowed_bills is not None else None,
+                "lim": limit,
+            },
         )
     ).mappings().all()
     if not reqs:
@@ -774,8 +841,23 @@ async def list_org_reviews(claims: Claims, db: DbSession, limit: int = 100) -> d
     Any member of the organization reads them. The reviewers' private links
     go only to the person who sent each request."""
     ws = await workspace_for(claims)
+    if ws.is_org and not ws.membership_verified:
+        raise _err(
+            403,
+            "org_membership_required",
+            "Your membership in this organization could not be confirmed.",
+        )
     user = await user_for_clerk_id(db, claims["sub"])
-    items = await _load(db, user.id, None, max(1, min(limit, 300)), tenant_key=ws.tenant_key)
+    visible = await visible_lists(db, ws)
+    allowed_bills = await bills_on_lists(db, ws.tenant_key, visible) if visible is not None else None
+    items = await _load(
+        db,
+        user.id,
+        None,
+        max(1, min(limit, 300)),
+        tenant_key=ws.tenant_key,
+        allowed_bills=allowed_bills,
+    )
     return {"reviews": items, "workspace": ws.tenant_key, "email_enabled": email_ready()}
 
 
@@ -811,12 +893,22 @@ async def mark_seen(review_id: str, claims: Claims, db: DbSession) -> Response:
 async def revoke_review(
     review_id: str, claims: Claims, db: DbSession, recipient_id: str | None = None
 ) -> dict:
-    """Close the links. With recipient_id, only that person's link."""
+    """Close the links. With recipient_id, only that person's link.
+
+    Only the person who sent the request reaches it (`_one` reads the caller's
+    own sends). In an organization that sender must be an editor, or a team
+    leader closing links they sent themselves while still a member: a link an
+    admin or another teammate sent is never theirs to close."""
     user = await user_for_clerk_id(db, claims["sub"])
     rid = _uuid(review_id)
     sent = await _one(db, user.id, rid)
     tk = await _sender_tenant_key(db, rid)
-    ws = await require_tenant_role(claims, tk, "editor")
+    ws = await require_tenant_role(claims, tk, "viewer")
+    if ws.is_org and not ws.can("editor"):
+        if not ws.membership_verified:
+            ws.require("editor")
+        if not sent.get("mine"):
+            raise _err(403, "not_sender", "Only the person who sent this link can close it.")
     params: dict[str, Any] = {"rid": rid}
     only = ""
     if recipient_id:
@@ -831,7 +923,7 @@ async def revoke_review(
     )
     await org_audit.record(
         db, tk, claims["sub"], "review.revoke", role=ws.role, object_type="review", object_id=rid,
-        detail={"recipient": recipient_id} if recipient_id else {"bill": sent.get("bill_number")},
+        detail={"recipient": recipient_id} if recipient_id else {"bill": (sent.get("bill") or {}).get("bill_id")},
     )
     await db.commit()
     return await _one(db, user.id, rid)
@@ -859,6 +951,7 @@ async def _by_token(db: AsyncSession, token: str) -> dict:
                 JOIN bills b ON b.id = r.bill_id
                 JOIN sessions s ON s.id = b.session_id
                 WHERE rr.token_hash = :h
+                  AND NOT bill_is_hidden(b.id)
                 """
             ),
             {"h": token_hash(token)},
@@ -874,17 +967,85 @@ async def _by_token(db: AsyncSession, token: str) -> dict:
 
 
 async def _text_for(db: AsyncSession, bill_uuid: uuid.UUID, doc_id: int | None):
-    """(version, text row) for the version that was sent, or (None, None)."""
-    if doc_id is None:
-        return None, None
-    row = (
-        await db.execute(
-            select(BillVersion, BillVersionText)
-            .outerjoin(BillVersionText, BillVersionText.bill_version_id == BillVersion.id)
-            .where(BillVersion.bill_id == bill_uuid, BillVersion.doc_id == doc_id)
-        )
-    ).first()
-    return (row[0], row[1]) if row else (None, None)
+    """(version, text row) a review link shows: the version that was sent when
+    its text is readable, else the bill's newest readable version, the same
+    pick the bill reader and the send preview make (`_pick`).
+
+    A send made before the bill's versions were ingested saved no doc_id, and a
+    send of a version whose text came later or never came is just as blank:
+    both read the bill's current text instead of "not in the record yet".
+    (None, None) only when the bill has no version at all."""
+    versions = await _versions(db, bill_uuid)
+    sent = next((vt for vt in versions if doc_id is not None and vt[0].doc_id == doc_id), None)
+    if sent is not None and _readable(*sent):
+        return sent
+    current = _pick(versions, None)
+    if current is not None and _readable(*current):
+        return current
+    return sent or current or (None, None)
+
+
+def _version_pdf(
+    version: BillVersion | None, vtext: BillVersionText | None, session: Any, bill: Any
+) -> str | None:
+    """The official PDF for a review page: the version's own archived link when
+    it has one, else ArkLeg's FTPDocument PDF for the bill (never the HTML
+    Bills/Detail page). None outside Arkansas with no version link."""
+    if version is not None:
+        own = _pdf_url(version, vtext)
+        if own:
+            return own
+    return _official_pdf(getattr(session, "code", None), getattr(bill, "bill_id", None),
+                         getattr(session, "jurisdiction", None))
+
+
+def _official_pdf(session_code: str | None, bill_number: str | None, jurisdiction: str | None) -> str | None:
+    if (jurisdiction or "AR") != "AR" or not session_code or not bill_number:
+        return None
+    from .bills import _arkleg_bill_pdf_url
+
+    return _arkleg_bill_pdf_url(bill_number, session_code)
+
+
+# Link scanners (Proofpoint URL Defense, Microsoft Safe Links, Mimecast, ...)
+# fetch a link before the person does, and some run the page's script too. A
+# review link is never single use and the GET writes nothing, so a scan cannot
+# spend it. "Opened" is stamped only by POST .../opened, which the page sends
+# after it loads; a request that looks like a scanner is answered the same but
+# stamps nothing.
+_SCANNER_UA = re.compile(
+    r"proofpoint|urldefense|safelinks|mimecast|barracuda|bingpreview|forcepoint|"
+    r"symantec|messagelabs|trendmicro|fireeye|ironport|zscaler|python-requests|curl/|wget/",
+    re.IGNORECASE,
+)
+
+
+def _looks_like_scanner(request: Request) -> bool:
+    ua = request.headers.get("user-agent") or ""
+    return not ua.strip() or bool(_SCANNER_UA.search(ua)) or request.method == "HEAD"
+
+
+# Headers a browser sends on a prefetch or prerender, never on a page's own fetch.
+_PREFETCH_HEADERS = (("purpose", "prefetch"), ("sec-purpose", "prefetch"), ("x-moz", "prefetch"),
+                     ("x-purpose", "preview"))
+
+
+def _is_prefetch(request: Request) -> bool:
+    for name, word in _PREFETCH_HEADERS:
+        if word in (request.headers.get(name) or "").lower():
+            return True
+    return False
+
+
+async def _mark_opened(db: AsyncSession, recipient_id: uuid.UUID) -> None:
+    """Stamp the first open. Idempotent: a later open keeps the first time."""
+    await db.execute(
+        text(
+            "UPDATE review_recipients SET opened_at = now(), updated_at = now() "
+            "WHERE id = :id AND opened_at IS NULL"
+        ),
+        {"id": recipient_id},
+    )
 
 
 def _public_comment(c: dict) -> dict:
@@ -903,18 +1064,17 @@ def _public_comment(c: dict) -> dict:
 
 
 @router.get("/reviews/public/{token}")
-async def public_review(token: str, request: Request, db: DbSession) -> dict:
+async def public_review(token: str, request: Request, response: Response, db: DbSession) -> dict:
+    response.headers["Cache-Control"] = "private, no-store"
     _limit(("page", _client_ip(request)), PAGE_WINDOW_S, PAGES_PER_IP_WINDOW, "rate_limited",
            "Too many requests. Try again in a minute.")
     row = await _by_token(db, token)
-    if row["opened_at"] is None:
-        await db.execute(
-            text("UPDATE review_recipients SET opened_at = now() WHERE id = :id AND opened_at IS NULL"),
-            {"id": row["recipient_id"]},
-        )
-        await db.commit()
+    # Read only, always: the link is never consumed and "opened" is never
+    # stamped here, so a mail scanner may fetch it any number of times. The
+    # page records a person's open with POST .../opened once it is showing.
     version, vtext = await _text_for(db, row["bill_uuid"], row["doc_id"])
     lines = bill_lines(vtext.text_content) if version is not None and _readable(version, vtext) else None
+    official = _official_pdf(row["session_code"], row["bill_number"], row["jurisdiction"])
     comments = (
         await db.execute(
             text(
@@ -940,13 +1100,20 @@ async def public_review(token: str, request: Request, db: DbSession) -> dict:
             "session_code": row["session_code"],
             "session_name": row["session_name"],
             "jurisdiction": row["jurisdiction"],
+            # ArkLeg's FTPDocument PDF of the bill as it stands, for the page's
+            # switchable official-PDF view.
+            "pdf_url": official,
         },
         "version": (
             {
                 "doc_id": version.doc_id,
                 "label": version.version_label,
                 "filed_date": version.filed_date,
-                "pdf_url": _pdf_url(version, vtext),
+                # The version's own archived PDF, else the bill's official PDF.
+                "pdf_url": _pdf_url(version, vtext) or official,
+                "official_pdf_url": official,
+                "is_sent_version": row["doc_id"] is None or version.doc_id == row["doc_id"],
+                "sent_version_label": row["version_label"],
             }
             if version is not None
             else None
@@ -954,6 +1121,24 @@ async def public_review(token: str, request: Request, db: DbSession) -> dict:
         "lines": lines or None,
         "comments": [_public_comment(dict(c)) for c in comments],
     }
+
+
+@router.post("/reviews/public/{token}/opened", status_code=status.HTTP_204_NO_CONTENT)
+@router.post("/reviews/{token}/opened", status_code=status.HTTP_204_NO_CONTENT)
+async def public_review_opened(token: str, request: Request, db: DbSession) -> Response:
+    """The review page, once it is showing to a person, records the first open.
+
+    No login: the valid, open token is the only credential. Idempotent: the
+    first call stamps opened_at, every later one leaves it. 204 with no body
+    either way, also when the caller looks like a scanner or a prefetch (then
+    nothing is stamped). 404, 410 as GET does for a bad, closed or expired link."""
+    _limit(("opened", _client_ip(request)), PAGE_WINDOW_S, PAGES_PER_IP_WINDOW, "rate_limited",
+           "Too many requests. Try again in a minute.")
+    row = await _by_token(db, token)
+    if row["opened_at"] is None and not _looks_like_scanner(request) and not _is_prefetch(request):
+        await _mark_opened(db, row["recipient_id"])
+        await db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT, headers={"Cache-Control": "no-store"})
 
 
 class CommentIn(BaseModel):
@@ -1032,6 +1217,9 @@ async def public_comment(token: str, body: CommentIn, request: Request, db: DbSe
             "name": name, "at": now,
         },
     )
+    # A comment is a person on the page, whatever the page reported.
+    if row["opened_at"] is None:
+        await _mark_opened(db, row["recipient_id"])
     await db.commit()
     try:
         if await _notify_sender(

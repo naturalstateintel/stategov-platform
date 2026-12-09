@@ -20,6 +20,8 @@ from typing import Any
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from .party import party_code
+
 _COMMITTEE_RE = re.compile(r"\bcommittee\b|^(house|senate|joint)\b", re.IGNORECASE)
 
 # A LEFT JOIN LATERAL giving `lead.full_name`, the bill's lead primary sponsor.
@@ -101,7 +103,7 @@ async def sponsor_summaries(
                         "full_name": s["full_name"],
                         "sponsor_type": s["sponsor_type"],
                         "chamber": s["chamber"],
-                        "party": s["party"],
+                        "party": party_code(s["party"]),
                         "is_committee": False,
                     }
                     for s in sponsors

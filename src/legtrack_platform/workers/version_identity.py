@@ -44,7 +44,10 @@ def mutable_arkleg_url(url: str | None) -> bool:
 
 
 def stable_link(url: str | None) -> str | None:
-    """A version link to show: never a mutable URL, whose bytes can change."""
+    """A version link to show: never a mutable URL, whose bytes can change,
+    and never a non-HTTPS URL."""
+    if not url or not url.startswith("https://"):
+        return None
     return None if mutable_arkleg_url(url) else url
 
 

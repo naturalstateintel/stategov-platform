@@ -153,6 +153,29 @@ def _bill(b: BillIn) -> tuple[templates.ReportBill, dict[str, Any], bool]:
     return rb, out, moved
 
 
+async def _drop_hidden(
+    rows: list[tuple[templates.ReportBill, dict[str, Any], bool]], db: AsyncSession
+) -> list[tuple[templates.ReportBill, dict[str, Any], bool]]:
+    """The app-supplied bills minus every operator-hidden one (`hide_bill`).
+
+    A bill sent with its session is checked by reference. One sent without a
+    session is dropped when any hidden bill has its measure number: the client
+    list cannot say which session it meant, and a leak costs more than a gap."""
+    from ..visibility import all_hidden_refs
+
+    hidden = {r.upper() for r in await all_hidden_refs(db)}
+    if not hidden:
+        return rows
+    hidden_measures = {r.split(":", 1)[1] for r in hidden if ":" in r}
+
+    def visible(rb: templates.ReportBill) -> bool:
+        if rb.key:
+            return rb.key.upper() not in hidden
+        return rb.bill_id.replace(" ", "").upper() not in hidden_measures
+
+    return [row for row in rows if visible(row[0])]
+
+
 async def _saved_doc(db: AsyncSession, ws: Workspace, report_id: str) -> dict | None:
     """The saved report, with the organization row's title when the document has none."""
     if ws.is_org:
@@ -213,13 +236,13 @@ async def send_report(report_id: ReportId, body: SendIn, claims: Claims, db: DbS
     send_doc = (doc or {}).get("send") if isinstance((doc or {}).get("send"), dict) else {}
 
     if body.bills:
-        rows = [_bill(b) for b in body.bills]
+        rows = await _drop_hidden([_bill(b) for b in body.bills], db)
         moved = [rb for rb, _o, m in rows if m]
         quiet_n = sum(1 for _rb, _o, m in rows if not m)
         data = snapshots.payload([x for _rb, x, m in rows if m], [x for _rb, x, m in rows if not m])
     else:
         assert doc is not None
-        keys, _name = await jobs.report_bills(db, ws.tenant_key, str(doc.get("scope") or "all"))
+        keys, _name = await jobs.report_bills(db, ws.tenant_key, sources.report_scopes(doc))
         moved, quiet_bills = await jobs.week_report(
             db, keys, end - timedelta(days=6), end, ws.tenant_key
         )

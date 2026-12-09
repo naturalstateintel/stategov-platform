@@ -35,6 +35,7 @@ from ..db import get_session
 from ..models import Legislator, MoneyLegislatorFiler, MoneyWatchCache
 from ..money import shape, watch
 from ..money.refresh import legislator_match
+from ..party import party_code
 
 DbSession = Annotated[AsyncSession, Depends(get_session)]
 
@@ -80,7 +81,7 @@ async def _legislators_by_filer(
         out[filer_id] = {
             "id": str(leg.id),
             "name": leg.full_name,
-            "party": leg.party,
+            "party": party_code(leg.party),
             "chamber": leg.chamber,
             "district": leg.district,
         }
@@ -493,7 +494,7 @@ async def money_search(
             {
                 "id": str(leg.id),
                 "name": leg.full_name,
-                "party": leg.party,
+                "party": party_code(leg.party),
                 "chamber": leg.chamber,
                 "district": leg.district,
                 "filerId": filer_id,

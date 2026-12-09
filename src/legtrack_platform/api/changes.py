@@ -41,6 +41,7 @@ _SCOPE = """
     JOIN sessions s ON s.id = b.session_id
     WHERE (CAST(:juris AS text) IS NULL OR s.jurisdiction = :juris)
       AND (CAST(:codes AS text[]) IS NULL OR s.code = ANY(CAST(:codes AS text[])))
+      AND NOT bill_is_hidden(b.id)
 """
 
 _PARTS: dict[str, str] = {

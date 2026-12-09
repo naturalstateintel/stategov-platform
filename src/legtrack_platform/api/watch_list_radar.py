@@ -58,6 +58,7 @@ from ..auth import get_clerk_claims
 from ..db import get_session
 from ..org_roles import Workspace, workspace_for
 from ..watch_list_scope import NO_STORE, require_list_visible
+from ..watch_terms import context_ok
 from . import global_search
 from .watch_list_scope import LIST_ID, org_list_ids
 
@@ -287,6 +288,9 @@ async def _bills(
     ).mappings().all()
     out = []
     for r in rows:
+        # A generic keyword ("exemptions") needs a specific one beside it.
+        if not context_ok(f"{r['title'] or ''} {r['subtitle'] or ''}", r["term"], terms):
+            continue
         source = r["title"] if r["term"] in (r["title"] or "").lower() else r["subtitle"]
         out.append(
             _item(
