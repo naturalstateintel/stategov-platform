@@ -48,6 +48,13 @@ _last_sweep: float | None = None
 # A person's own alert channels and Hot Bills pins, keyed by users.id: deleted with the account,
 # exported with their personal workspace (org_export.PERSONAL_EXPORTED).
 PERSON_TABLES = ("notification_devices", "user_sms_channels", "user_hot_bills")
+# Live committee coverage, keyed by workspace and Clerk user id (api/hearing_coverage.py).
+HEARING_COVERAGE_TABLES = (
+    "hearing_coverage",
+    "hearing_coverage_prefs",
+    "hearing_live_pings",
+    "hearing_recap_deliveries",
+)
 
 
 # Everything an organization (or a personal workspace) saves in StateGov,
@@ -130,6 +137,12 @@ OWNER_TABLES: tuple[tuple[str, str], ...] = (
     # member's per-bill alert mutes.
     ("org_list_add_notices", "tenant_key = :tk"),
     ("org_bill_alert_mutes", "tenant_key = :tk"),
+    # Live committee coverage: each member's covered hearings and settings, the
+    # live pings they were sent and the recaps delivered to them.
+    ("hearing_coverage", "tenant_key = :tk"),
+    ("hearing_coverage_prefs", "tenant_key = :tk"),
+    ("hearing_live_pings", "tenant_key = :tk"),
+    ("hearing_recap_deliveries", "tenant_key = :tk"),
     ("org_review_desks", "org_id = :org"),
     # Members' app roles and watch-list scoping, keyed by the bare organization
     # id, and the radar hits the workspace tracked or ignored.
@@ -259,6 +272,11 @@ async def purge_clerk_user(db: AsyncSession, clerk_user_id: str) -> dict[str, in
     await db.execute(
         text("DELETE FROM org_digest_prefs WHERE clerk_user_id = :uid"), {"uid": clerk_user_id}
     )
+    # And the hearings they cover, their pings and recap deliveries, in every workspace.
+    for table in HEARING_COVERAGE_TABLES:
+        await db.execute(
+            text(f"DELETE FROM {table} WHERE user_id = :uid"), {"uid": clerk_user_id}
+        )
     lists = (
         await db.execute(
             text(
@@ -329,6 +347,12 @@ async def remove_org_member(db: AsyncSession, clerk_org_id: str, clerk_user_id: 
         await db.execute(
             text(f"DELETE FROM {table} WHERE org_id = :org AND user_id = :uid"),
             {"org": clerk_org_id, "uid": clerk_user_id},
+        )
+    # And the firm's hearings they cover, so no live ping or recap follows them out.
+    for table in HEARING_COVERAGE_TABLES:
+        await db.execute(
+            text(f"DELETE FROM {table} WHERE tenant_key = :tk AND user_id = :uid"),
+            {"tk": f"org:{clerk_org_id}", "uid": clerk_user_id},
         )
     # And their Hot Bills pins in the firm's workspace.
     await db.execute(

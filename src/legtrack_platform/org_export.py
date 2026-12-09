@@ -75,6 +75,7 @@ EXPORTED = {
     "report_public_snapshots", "org_shares",
     "org_member_roles", "org_member_list_scope", "watch_list_viewer_grants",
     "watch_list_keyword_ignores", "org_list_add_notices", "org_bill_alert_mutes",
+    "hearing_coverage", "hearing_coverage_prefs", "hearing_live_pings", "hearing_recap_deliveries",
 }
 
 # Read for a personal workspace only (account_purge.PERSON_TABLES).
@@ -330,6 +331,36 @@ async def export_workspace(
         db,
         "SELECT user_id, bill_key, created_at FROM org_bill_alert_mutes WHERE tenant_key = :tk "
         "ORDER BY created_at, user_id, bill_key",
+        p,
+    )
+    # Live committee coverage: the hearings each member covers, their settings,
+    # the live pings they were sent and the recaps delivered to them.
+    out["hearing_coverage"] = await _rows(
+        db,
+        "SELECT user_id, hearing_key, committee_name, meeting_date, ping_bills, ping_any_tracked, "
+        "deliver_recap, channels, created_at, updated_at FROM hearing_coverage "
+        "WHERE tenant_key = :tk ORDER BY created_at, user_id, hearing_key",
+        p,
+    )
+    out["hearing_coverage_settings"] = await _rows(
+        db,
+        "SELECT user_id, auto_cover_tracked, topic_alerts_enabled, default_channels, updated_at "
+        "FROM hearing_coverage_prefs WHERE tenant_key = :tk ORDER BY user_id",
+        p,
+    )
+    out["hearing_live_pings"] = await _rows(
+        db,
+        "SELECT user_id, hearing_key, committee_name, ping_kind, bill_key, watchlist_id, "
+        "watchlist_name, matched_topic, match_reason, session_code, source, excerpt, "
+        "hearing_offset_sec, live_url, channels_sent, dismissed_at, fired_at "
+        "FROM hearing_live_pings WHERE tenant_key = :tk "
+        "ORDER BY fired_at, user_id, bill_key, watchlist_id",
+        p,
+    )
+    out["hearing_recap_deliveries"] = await _rows(
+        db,
+        "SELECT user_id, hearing_id, hearing_key, channels_sent, delivered_at "
+        "FROM hearing_recap_deliveries WHERE tenant_key = :tk ORDER BY delivered_at, user_id",
         p,
     )
     out["audit_log"] = await _rows(

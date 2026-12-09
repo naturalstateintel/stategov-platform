@@ -599,6 +599,32 @@ class Settings(BaseSettings):
     # closed (503). environment secrets: stateleg-v2 PLATFORM_SERVICE_TOKEN.
     platform_service_token: str = ""
 
+    # --- Live committee coverage (workers/live_bill_pings.py) ---------------
+    # The live transcript service's base URL (modules/live, its /api/state and
+    # /api/transcript reads). Empty = no polling; the live service can still
+    # push mentions to POST /api/internal/live/bill-mention.
+    live_state_url: str = ""
+    # LIVE_PING_POLL_ENABLED=1 runs the poll loop inside the web process. Off
+    # by default; safe on several processes (a ping is claimed once per bill).
+    live_ping_poll_enabled: bool = False
+    live_ping_poll_seconds: float = 5.0
+    # Watch-list topic pings (workers/live_topic_pings.py). A stretch of live
+    # transcript is first compared with each watch list's goals (embedding
+    # cosine at or above the threshold, or shared words when the embedder is
+    # down), then a small model confirms the match. LIVE_TOPIC_ENABLED=0 turns
+    # the whole matcher off.
+    live_topic_enabled: bool = True
+    live_topic_sim_threshold: float = 0.42
+    live_topic_min_confidence: float = 0.72
+    live_topic_verify_model: str = "anthropic/claude-haiku-5.5"
+    # The matcher's own OpenRouter key. Empty = fall back to openrouter_api_key;
+    # both empty = no model check runs and no topic ping is made.
+    openrouter_live_topic_api_key: str = ""
+
+    @property
+    def live_topic_api_key(self) -> str:
+        return self.openrouter_live_topic_api_key or self.openrouter_api_key
+
     # --- Semantic search (specs/omni-semantic-search.md) -------------------
     # Query-time embedding endpoint — the auth-gated proxy in front of
     # Samson's local GPU model (Tailscale Funnel). Empty = semantic search

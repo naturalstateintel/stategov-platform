@@ -32,6 +32,7 @@ from .api import (
     follows_service,
     global_search,
     health,
+    hearing_coverage,
     hearings,
     hot_bills,
     internal_onboarding,
@@ -81,11 +82,18 @@ async def lifespan(app: FastAPI):
         from .money.refresh import run_forever
 
         refresher = asyncio.create_task(run_forever())
+    # Live bill pings by polling the live transcript service (off by default).
+    live_pings = None
+    if get_settings().live_ping_poll_enabled and get_settings().live_state_url:
+        from .workers.live_bill_pings import run_forever as run_live_pings
+
+        live_pings = asyncio.create_task(run_live_pings())
     yield
-    if refresher is not None:
-        refresher.cancel()
-        with contextlib.suppress(asyncio.CancelledError):
-            await refresher
+    for task in (refresher, live_pings):
+        if task is not None:
+            task.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await task
 
 
 def create_app() -> FastAPI:
@@ -174,6 +182,8 @@ def create_app() -> FastAPI:
     app.include_router(follows.router, prefix="/api")
     app.include_router(follows_service.router, prefix="/api")
     app.include_router(global_search.router, prefix="/api")
+    # Live committee coverage: cover a hearing, live bill pings, recap delivery.
+    app.include_router(hearing_coverage.router, prefix="/api")
     app.include_router(hearings.router, prefix="/api")
     app.include_router(hot_bills.router, prefix="/api")
     app.include_router(internal_onboarding.router, prefix="/api")
