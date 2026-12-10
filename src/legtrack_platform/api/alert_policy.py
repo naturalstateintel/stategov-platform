@@ -9,7 +9,9 @@ Routes (all signed in; responses carry `Cache-Control: private, no-store`):
     PATCH  /me/alert-policy                        my overrides, preset, schedule, or reset
     GET    /org/alert-policy                       org defaults and locks (any active member)
     PATCH  /org/alert-policy                       org defaults and locks (owner/admin)
-    GET    /org/members/alert-policies             every member's summary (owner/admin)
+    GET    /org/members/alert-policies             every member's summary (owner/admin): role
+                                                   and tier, list scope, live-alert settings
+                                                   and resolved rules
     GET    /org/members/{user_id}/alert-policy     one member's effective policy (owner/admin)
     PATCH  /org/members/{user_id}/alert-policy     set/lock/reset a member's overrides (owner/admin)
 
@@ -53,7 +55,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm.attributes import set_committed_value
 
-from .. import entitlements, org_audit, org_roles
+from .. import entitlements, org_audit, org_roles, team_roles
 from ..alert_policy import (
     ACTOR_ADMIN,
     ACTOR_USER,
@@ -959,6 +961,14 @@ async def list_member_policies(response: Response, db: DbSession, claims: Claims
         else set()
     )
     org = await load_org_policy(db, ws.tenant_key)
+    # The team view of each member (wave 106Q): tier, which lists an admin
+    # scoped them to, and their live-alert settings.
+    tiers = {
+        m["user_id"]: team_roles.tier(m.get("role"))
+        for m in await org_roles.overlay_app_roles(db, ws.org_id or "", members)
+    }
+    scopes = await _member_scopes(db, ws.org_id or "", clerk_ids)
+    live = await _member_live_alerts(db, ws.tenant_key, clerk_ids)
     out = []
     for m in members:
         u = users.get(m["user_id"])
@@ -994,9 +1004,98 @@ async def list_member_policies(response: Response, db: DbSession, claims: Claims
                 "locked_count": effective.locked_count(),
                 "channels": channels,
                 "revision": row["revision"] if row else 0,
+                "tier": tiers.get(m["user_id"], "team_leader"),
+                **scopes.get(m["user_id"], {"scoped": False, "assigned_lists": []}),
+                "live_alerts": live.get(m["user_id"]) or dict(DEFAULT_LIVE_ALERTS),
+                "rules": effective.to_dict()["rules"],
             }
         )
     return {"members": out, "known": known, "org_revision": org["revision"] if org else 0}
+
+
+# A member with no hearing_coverage_prefs row: live alerts are on by default
+# (api/hearing_coverage.py, workers/live_bill_pings.DEFAULT_CHANNELS).
+LIVE_ALERT_CHANNELS = ("in_app", "email", "push", "sms")
+DEFAULT_LIVE_ALERTS: dict[str, Any] = {
+    "live_alerts_enabled": True,
+    "topic_alerts_enabled": True,
+    "default_channels": ["in_app", "email", "push"],
+}
+
+
+async def _member_scopes(db: AsyncSession, org_id: str, clerk_ids: list[str]) -> dict[str, dict]:
+    """user id -> {"scoped", "assigned_lists"} for the members an admin gave a
+    list scope. `scoped` is the stored flag, the one alert delivery reads
+    (whatever the member's role); `assigned_lists` are the lists granted to a
+    scoped member, each with its name, and empty for everyone else."""
+    if not clerk_ids:
+        return {}
+    scoped = {
+        r.user_id
+        for r in (
+            await db.execute(
+                text(
+                    "SELECT user_id FROM org_member_list_scope "
+                    "WHERE org_id = :o AND scoped AND user_id = ANY(:ids)"
+                ),
+                {"o": org_id, "ids": clerk_ids},
+            )
+        ).all()
+    }
+    out: dict[str, dict] = {u: {"scoped": True, "assigned_lists": []} for u in scoped}
+    if not scoped:
+        return out
+    for r in (
+        await db.execute(
+            text(
+                """
+                SELECT g.user_id, g.list_id,
+                       coalesce(
+                           wg.label,
+                           (SELECT max(s.watchlist_label) FROM tenant_watch_subscriptions s
+                             WHERE s.tenant_key = 'org:' || g.org_id
+                               AND s.watchlist_id = g.list_id)
+                       ) AS label
+                  FROM watch_list_viewer_grants g
+                  LEFT JOIN tenant_watch_groups wg
+                    ON wg.tenant_key = 'org:' || g.org_id AND wg.watchlist_id = g.list_id
+                 WHERE g.org_id = :o AND g.user_id = ANY(:ids)
+                """
+            ),
+            {"o": org_id, "ids": sorted(scoped)},
+        )
+    ).all():
+        out[r.user_id]["assigned_lists"].append({"id": r.list_id, "name": r.label})
+    for entry in out.values():
+        # By name as the admin reads it (the id for a list with none), then id.
+        entry["assigned_lists"].sort(key=lambda x: ((x["name"] or x["id"]).casefold(), x["id"]))
+    return out
+
+
+async def _member_live_alerts(
+    db: AsyncSession, tenant_key: str, clerk_ids: list[str]
+) -> dict[str, dict]:
+    """user id -> live-alert settings, for the members who saved any."""
+    if not clerk_ids:
+        return {}
+    out: dict[str, dict] = {}
+    for r in (
+        await db.execute(
+            text(
+                "SELECT user_id, auto_cover_tracked, topic_alerts_enabled, default_channels "
+                "FROM hearing_coverage_prefs WHERE tenant_key = :tk AND user_id = ANY(:ids)"
+            ),
+            {"tk": tenant_key, "ids": clerk_ids},
+        )
+    ).all():
+        chosen = _json(r.default_channels)
+        have = {c for c in chosen if isinstance(c, str)} if isinstance(chosen, list) else set()
+        out[r.user_id] = {
+            "live_alerts_enabled": bool(r.auto_cover_tracked),
+            "topic_alerts_enabled": bool(r.topic_alerts_enabled),
+            "default_channels": [c for c in LIVE_ALERT_CHANNELS if c in have],
+        }
+    return out
 
 
 @router.get("/org/members/{user_id}/alert-policy")

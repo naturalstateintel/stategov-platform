@@ -111,7 +111,11 @@ async def list_diff_events(
         type_filter = requested
 
     params: dict = {"uid": user.id, "lim": limit + 1}
-    where_parts = ["e.user_id = :uid"]
+    # A "teammate added a bill to a watch list" row is keyed to the person but
+    # is the organization's news, shown only inside that organization
+    # (GET /me/alerts checks membership and list scope). It is not part of
+    # the person's own follow stream.
+    where_parts = ["e.user_id = :uid", "e.event_type <> 'watchlist_bill_added'"]
     if since_seq is not None:
         where_parts.append("e.seq > :since_seq")
         params["since_seq"] = since_seq

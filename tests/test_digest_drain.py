@@ -75,7 +75,10 @@ async def _reset_cadence() -> None:
         await conn.execute(
             "UPDATE users SET "
             "  email_event_cadences = ("
-            "    SELECT coalesce(jsonb_object_agg(k, 'immediate'), '{}'::jsonb) "
+            "    SELECT coalesce(jsonb_object_agg(k, CASE "
+            "      WHEN k IN ('new_bill_filed', 'watchlist_bill_added') THEN email_event_cadences->>k "
+            "      WHEN email_event_cadences->>k IN ('daily', 'weekly') THEN 'immediate' "
+            "      ELSE email_event_cadences->>k END), '{}'::jsonb) "
             "    FROM jsonb_object_keys(email_event_cadences) AS k"
             "  ), "
             "  email_digest_clocks = '{}'::jsonb "

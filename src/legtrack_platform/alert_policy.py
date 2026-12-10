@@ -8,9 +8,12 @@ tested exhaustively without fixtures.
 
 Domain
 ------
-- 7 categories (the six plain-English rows of `api/email_prefs.ALERT_ROWS`
-  plus `team`). Every `alert_events.event_type` the codebase can emit belongs
-  to exactly one category (`EVENT_TYPE_CATEGORY`, guarded by a test).
+- 9 categories: the first six plain-English rows of
+  `api/email_prefs.ALERT_ROWS`, `team`, and two added in wave 106Q,
+  `watchlist_additions` (a teammate put a bill on an organization watch list)
+  and `new_bills` (every bill filed, opt-in only: off in every preset and in
+  the system default). Every `alert_events.event_type` the codebase can emit
+  belongs to exactly one category (`EVENT_TYPE_CATEGORY`, guarded by a test).
 - 4 channels: `in_app`, `email`, `sms`, `push`. `in_app` allows only
   `off | immediate`; the rest also allow `digest`.
 - One digest schedule per policy (not per cell).
@@ -56,6 +59,8 @@ CATEGORIES: tuple[tuple[str, str], ...] = (
     ("documents", "Documents"),
     ("topics", "Watchlist topics"),
     ("team", "Team & reviews"),
+    ("watchlist_additions", "New bills on your watch lists"),
+    ("new_bills", "Every new bill filed"),
 )
 CATEGORY_KEYS: tuple[str, ...] = tuple(k for k, _ in CATEGORIES)
 
@@ -88,9 +93,30 @@ CATEGORY_EVENT_TYPES: dict[str, tuple[str, ...]] = {
     ),
     "topics": ("topic_match",),
     "team": ("review_comment", "guest_review_comment", "review_nudge"),
+    "watchlist_additions": ("watchlist_bill_added",),
+    "new_bills": ("new_bill_filed",),
 }
 
-# The six legacy rows (`email_prefs.ALERT_ROWS`), category -> event types that
+# Categories that are off until someone turns them on: off in every preset and
+# in the system default, on every channel. Nothing here may ever be switched on
+# by a default, a preset or a legacy "every type" expansion.
+OPT_IN_CATEGORIES: tuple[str, ...] = ("new_bills",)
+OPT_IN_EVENT_TYPES: tuple[str, ...] = tuple(
+    t for cat in OPT_IN_CATEGORIES for t in CATEGORY_EVENT_TYPES[cat]
+)
+
+# Event types delivered only through the notification ledger
+# (workers/notification_router.py), whatever ALERT_ROUTER_ENABLED says: who
+# hears about them is decided by this policy, not by a follow. The legacy
+# notifier passes leave them alone.
+POLICY_ROUTED_EVENT_TYPES: tuple[str, ...] = ("watchlist_bill_added", "new_bill_filed")
+
+# `alert_events.tenant_key` of a `new_bill_filed` row. The table keys every
+# event to a user or a tenant; a filing belongs to neither, so its one row per
+# bill carries this fixed key, which no organization or person can hold.
+NEW_BILLS_TENANT_KEY = "broadcast:new_bills"
+
+# The legacy rows (`email_prefs.ALERT_ROWS`), category -> event types that
 # `users.email_event_cadences` / `email_subscribers.event_cadences` carry.
 LEGACY_ROW_EVENT_TYPES: dict[str, tuple[str, ...]] = {
     "agendas": ("agenda_published", "agenda_revised", "agenda_changed"),
@@ -99,7 +125,14 @@ LEGACY_ROW_EVENT_TYPES: dict[str, tuple[str, ...]] = {
     "bill_moves": ("status_changed", "important_action", "vote_recorded", "recommended_for_study"),
     "amendments": ("amendment_filed", "agenda_amendment"),
     "topics": ("topic_match",),
+    "watchlist_additions": ("watchlist_bill_added",),
+    "new_bills": ("new_bill_filed",),
 }
+
+# Rows added after the legacy map shipped. A map that predates them holds no
+# key for their types, and that means "never chosen" (the system default
+# applies), not "off" as it does for the six original rows.
+POST_LEGACY_ROWS: tuple[str, ...] = ("watchlist_additions", "new_bills")
 
 EVENT_TYPE_CATEGORY: dict[str, str] = {
     event_type: category
@@ -306,10 +339,11 @@ def _preset(name: str) -> dict[str, dict[str, str]]:
             out[cat] = {"in_app": IMMEDIATE, "email": IMMEDIATE, "push": IMMEDIATE}
         out["topics"] = {"in_app": IMMEDIATE, "email": DIGEST, "push": OFF}
         out["documents"] = {"in_app": OFF, "email": OFF, "push": OFF}
+        out["watchlist_additions"] = {"in_app": IMMEDIATE, "email": IMMEDIATE, "push": OFF}
     elif name == "daily_brief":
         for cat in _BRIEF_NOW:
             out[cat] = {"in_app": IMMEDIATE, "email": IMMEDIATE, "sms": OFF, "push": OFF}
-        for cat in _BRIEF_DIGEST:
+        for cat in (*_BRIEF_DIGEST, "watchlist_additions"):
             out[cat] = {"in_app": IMMEDIATE, "email": DIGEST, "sms": OFF, "push": OFF}
         out["documents"] = {"in_app": OFF, "email": OFF, "sms": OFF, "push": OFF}
     elif name == "quiet":
@@ -317,16 +351,25 @@ def _preset(name: str) -> dict[str, dict[str, str]]:
             out[cat] = {"in_app": IMMEDIATE, "email": OFF, "sms": OFF, "push": OFF}
     else:
         raise PolicyError("preset", f"must be one of {', '.join(PRESET_KEYS)}")
+    # Every preset writes the opt-in categories off on every channel, in-app
+    # included: choosing a preset is never a way to start hearing about every
+    # bill filed.
+    for cat in OPT_IN_CATEGORIES:
+        out[cat] = dict.fromkeys(CHANNEL_KEYS, OFF)
     return out
 
 
 PRESETS: dict[str, dict[str, dict[str, str]]] = {name: _preset(name) for name in PRESET_KEYS}
 
-# System baseline: Daily Brief, every cell filled.
+# System baseline: Daily Brief, every cell filled. One exception: a teammate
+# adding a bill to a watch list is told right away by email, not held for the
+# digest, until a preset or a person says otherwise (a plan without email
+# alerts still resolves to off, see resolve_alert_policy).
 SYSTEM_DEFAULT_RULES: dict[str, dict[str, str]] = {
     cat: {ch: PRESETS["daily_brief"].get(cat, {}).get(ch, OFF) for ch in CHANNEL_KEYS}
     for cat in CATEGORY_KEYS
 }
+SYSTEM_DEFAULT_RULES["watchlist_additions"]["email"] = IMMEDIATE
 
 
 def check_cadence(category: Any, channel: Any, cadence: Any, path: str | None = None) -> None:
@@ -865,7 +908,9 @@ def legacy_category_cadence(cadences: dict | None, category: str) -> str:
     """One legacy row's email cadence in the unified vocabulary.
 
     The FIRST type of the row decides, exactly as `email_prefs._row_cadence`
-    does. `daily` and `weekly` both become `digest`; a missing key is `off`.
+    does. `daily` and `weekly` both become `digest`; a missing key is `off`
+    (for a POST_LEGACY_ROWS row the caller decides what a missing key means,
+    see `legacy_email_rules`).
     """
     types = LEGACY_ROW_EVENT_TYPES[category]
     raw = (cadences or {}).get(types[0], OFF)
@@ -877,7 +922,12 @@ def legacy_category_cadence(cadences: dict | None, category: str) -> str:
 
 
 def legacy_email_rules(cadences: dict | None) -> dict[str, dict[str, dict]]:
-    """The six legacy rows as member email overrides (set by the user)."""
+    """The legacy rows as member email overrides (set by the user).
+
+    A row added after the legacy map shipped (POST_LEGACY_ROWS) is an override
+    only when the map names its type; a map that predates the row leaves it to
+    the system default.
+    """
     return {
         cat: {
             "email": {
@@ -886,7 +936,8 @@ def legacy_email_rules(cadences: dict | None) -> dict[str, dict[str, dict]]:
                 "locked_by_admin": False,
             }
         }
-        for cat in LEGACY_ROW_EVENT_TYPES
+        for cat, types in LEGACY_ROW_EVENT_TYPES.items()
+        if cat not in POST_LEGACY_ROWS or types[0] in (cadences or {})
     }
 
 

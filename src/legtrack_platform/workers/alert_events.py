@@ -49,6 +49,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..action_signals import classify_important_action
 from ..agenda_positions import agenda_rank_join
+from ..alert_policy import NEW_BILLS_TENANT_KEY
 from ..config import get_settings
 from ..editorial_overlays import event_date
 from ..watch_terms import generic_sql
@@ -340,6 +341,15 @@ async def emit_alert_events(db: AsyncSession) -> None:
     # agendas and the "recommended for study in the interim" disposition.
     study_agendas = await emit_study_agenda_events(db)
     study_recs = await emit_recommended_for_study_events(db)
+    # Every new bill filed (wave 106Q): one row per bill, for the people who
+    # opted in. Logs its own count. In a savepoint, so a problem here (its
+    # table not migrated yet, say) costs this one emitter and never the
+    # alerts every other emitter above just wrote.
+    try:
+        async with db.begin_nested():
+            await emit_new_bill_filed_events(db)
+    except Exception:
+        logger.exception("new_bill_filed emission failed; continuing")
 
     await db.commit()
     if (status or hearings or agendas or actions or important or amend_filed
@@ -361,6 +371,97 @@ async def emit_alert_events(db: AsyncSession) -> None:
             topic_matches, tenant_agendas, doc_changes, hearing_follows,
             doc_topic_matches, study_agendas, study_recs,
         )
+
+
+# ── Every new bill filed (wave 106Q) ──────────────────────────────────────
+
+NEW_BILL_WATERMARK = "new_bill_filed"
+# A bill is announced only while its row is this fresh. It bounds the scan and
+# is the second fence against a replay: a bill unhidden weeks later, or a
+# worker that was down for days, never turns old filings into "new" ones.
+NEW_BILL_MAX_AGE_HOURS = 48
+# A row inserted now for a bill introduced long ago is a backfill, not a filing.
+NEW_BILL_FILED_WITHIN_DAYS = 14
+# Arkansas only: the other ingesters load whole datasets at a time.
+NEW_BILL_JURISDICTIONS = ("AR",)
+
+
+async def emit_new_bill_filed_events(
+    db: AsyncSession, bill_ids: list[UUID] | None = None
+) -> int:
+    """One `new_bill_filed` row for each bill the substrate first saw since the watermark.
+
+    Nobody follows these: the row is keyed to no user and no organization
+    (`alert_policy.NEW_BILLS_TENANT_KEY`), and the notification router sends
+    it to whoever's `new_bills` alert policy is on (off by default).
+
+    A bill counts as newly filed when its row was created after the durable
+    watermark (`alert_emit_watermarks`, set once, when the migration ran) and
+    inside the last 48 hours, in a session of this year or later that has not
+    ended. So shipping this never announces a bill already in the table. A
+    missing watermark row is created as "now", which announces nothing.
+    Operator-hidden bills and test bills are skipped. Idempotent on the bill
+    (unique index uq_alert_events_new_bill_filed). `bill_ids` narrows the pass
+    to those bills; None looks at every bill.
+    """
+    await db.execute(
+        text(
+            "INSERT INTO alert_emit_watermarks (name, since) VALUES (:n, now()) "
+            "ON CONFLICT (name) DO NOTHING"
+        ),
+        {"n": NEW_BILL_WATERMARK},
+    )
+    rowcount = (
+        await db.execute(
+            text(
+                """
+                INSERT INTO alert_events (tenant_key, bill_id, event_type, payload)
+                SELECT
+                    :tk,
+                    b.id,
+                    'new_bill_filed',
+                    jsonb_strip_nulls(jsonb_build_object(
+                        'bill_key', sess.code || ':' || b.bill_id,
+                        'bill_number', b.bill_id,
+                        'session_code', sess.code,
+                        'jurisdiction', sess.jurisdiction,
+                        'bill_title', b.title,
+                        'introduced_date', b.introduced_date,
+                        'filed_by', b.filed_by
+                    ))
+                FROM bills b
+                JOIN sessions sess ON sess.id = b.session_id
+                WHERE b.created_at > (
+                          SELECT since FROM alert_emit_watermarks WHERE name = :n)
+                  AND b.created_at >= now() - make_interval(hours => CAST(:max_age AS integer))
+                  AND sess.jurisdiction = ANY(:jurisdictions)
+                  AND sess.year >= extract(year FROM now() AT TIME ZONE 'America/Chicago')::int
+                  AND (sess.end_date IS NULL
+                       OR sess.end_date >= (now() AT TIME ZONE 'America/Chicago')::date)
+                  AND b.disposition = 'pending'
+                  AND (b.introduced_date IS NULL
+                       OR b.introduced_date
+                          >= (now() AT TIME ZONE 'America/Chicago')::date
+                             - CAST(:filed_days AS integer))
+                  AND coalesce(b.title, '') !~* '\\mtest bill\\M'
+                  AND NOT bill_is_hidden(b.id)
+                  AND (CAST(:only AS uuid[]) IS NULL OR b.id = ANY(CAST(:only AS uuid[])))
+                ON CONFLICT (bill_id) WHERE event_type = 'new_bill_filed' DO NOTHING
+                """
+            ),
+            {
+                "tk": NEW_BILLS_TENANT_KEY,
+                "n": NEW_BILL_WATERMARK,
+                "max_age": NEW_BILL_MAX_AGE_HOURS,
+                "filed_days": NEW_BILL_FILED_WITHIN_DAYS,
+                "jurisdictions": list(NEW_BILL_JURISDICTIONS),
+                "only": bill_ids,
+            },
+        )
+    ).rowcount or 0
+    if rowcount:
+        logger.info("alert events emitted: new_bill_filed=%d", rowcount)
+    return rowcount
 
 
 async def _emit_agenda_posted_events(db: AsyncSession) -> int:

@@ -14,6 +14,9 @@ coverage row is the person's own and never changes what anyone else hears.
     PATCH  /api/hearing-coverage/preferences         live alerts, topic alerts, default channels
     GET    /api/hearing-coverage/pings               live pings, for the in-app banner's poll
     POST   /api/hearing-coverage/pings/{id}/dismiss  dismiss one ping
+    PATCH  /api/org/members/{user_id}/hearing-coverage/preferences
+                                                     an admin sets a teammate's live alerts,
+                                                     topic alerts and default channels
 
 `live_alerts_enabled` and `auto_cover_tracked` are one setting under two names.
 A ping is a `bill_mention` (it has a `bill_key`) or a `topic_match` (it has the
@@ -46,6 +49,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from .. import org_audit
 from ..auth import get_clerk_claims
 from ..db import get_session
 from ..org_roles import Workspace, workspace_for
@@ -53,6 +57,7 @@ from ..visibility import ref_key
 from ..watch_list_scope import allows, visible_lists
 from ..workers import live_bill_pings, live_topic_pings, recap_delivery
 from ..workers.live_bill_pings import CHANNELS, DEFAULT_CHANNELS, clean_channels
+from .alert_policy import _org_admin, _target_member
 from .legislator_links import require_platform_service_token
 
 DbSession = Annotated[AsyncSession, Depends(get_session)]
@@ -184,13 +189,18 @@ def _prefs_doc(live: bool, topics: bool, channels: list[str]) -> dict:
 
 async def _prefs(db: AsyncSession, ws: Workspace) -> dict:
     """The person's settings. With no row saved, everything is on."""
+    return await _prefs_of(db, ws.tenant_key, ws.user_id)
+
+
+async def _prefs_of(db: AsyncSession, tenant_key: str, user_id: str) -> dict:
+    """One person's settings in one workspace. With no row saved, everything is on."""
     row = (
         await db.execute(
             text(
                 "SELECT auto_cover_tracked, topic_alerts_enabled, default_channels "
                 "FROM hearing_coverage_prefs WHERE tenant_key = :tk AND user_id = :u"
             ),
-            {"tk": ws.tenant_key, "u": ws.user_id},
+            {"tk": tenant_key, "u": user_id},
         )
     ).first()
     if row is None:
@@ -325,6 +335,16 @@ async def patch_preferences(
 ) -> dict:
     response.headers.update(NO_STORE)
     ws = await _workspace(claims)
+    _before, after = await _save_prefs(db, ws.tenant_key, ws.user_id, body)
+    await db.commit()
+    return after
+
+
+async def _save_prefs(
+    db: AsyncSession, tenant_key: str, user_id: str, body: PrefsIn
+) -> tuple[dict, dict]:
+    """Apply `body` to one person's settings in one workspace. Returns the
+    settings (before, after); the caller commits."""
     channels = None if body.default_channels is None else check_channels(body.default_channels)
     live = body.live_alerts_enabled
     if live is None:
@@ -335,7 +355,7 @@ async def patch_preferences(
             "conflicting_live_alerts",
             "live_alerts_enabled and auto_cover_tracked are the same setting and must agree.",
         )
-    have = await _prefs(db, ws)
+    have = await _prefs_of(db, tenant_key, user_id)
     live = have["live_alerts_enabled"] if live is None else live
     topics = (
         have["topic_alerts_enabled"]
@@ -356,10 +376,51 @@ async def patch_preferences(
                 updated_at = now()
             """
         ),
-        {"tk": ws.tenant_key, "u": ws.user_id, "live": live, "topics": topics, "ch": _json(chosen)},
+        {"tk": tenant_key, "u": user_id, "live": live, "topics": topics, "ch": _json(chosen)},
     )
+    return have, _prefs_doc(live, topics, chosen)
+
+
+ACTION_MEMBER_LIVE_ALERTS = "org.alerts.member_live_alerts_updated"
+
+
+@router.patch("/org/members/{user_id}/hearing-coverage/preferences")
+async def patch_member_preferences(
+    user_id: str, body: PrefsIn, claims: Claims, db: DbSession, response: Response
+) -> dict:
+    """An organization admin sets a teammate's live alerts, topic alerts and
+    default channels (the Team Notifications screen). Any subset; a field left
+    out keeps its value. `user_id` is the member's Clerk user id or their
+    internal users.id. 403 for anyone below admin, 404 for someone who is not
+    an active member of the admin's organization. Recorded in the audit log
+    when something changed."""
+    response.headers.update(NO_STORE)
+    ws = await _org_admin(claims)
+    target = await _target_member(db, ws, user_id)
+    before, after = await _save_prefs(db, ws.tenant_key, target.clerk_user_id, body)
+    changes = [
+        {"path": key, "before": before[key], "after": after[key]}
+        for key in ("live_alerts_enabled", "topic_alerts_enabled", "default_channels")
+        if before[key] != after[key]
+    ]
+    if changes:
+        await org_audit.record(
+            db,
+            ws.tenant_key,
+            ws.user_id,
+            ACTION_MEMBER_LIVE_ALERTS,
+            role=ws.role,
+            object_type="hearing_coverage_prefs",
+            object_id=target.clerk_user_id,
+            detail={
+                "org": ws.tenant_key,
+                "at": datetime.now(UTC).isoformat(),
+                "target_user_id": target.clerk_user_id,
+                "changes": changes,
+            },
+        )
     await db.commit()
-    return _prefs_doc(live, topics, chosen)
+    return {"user_id": target.clerk_user_id, **after}
 
 
 @router.get("/hearing-coverage/pings")

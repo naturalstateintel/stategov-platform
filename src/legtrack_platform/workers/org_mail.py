@@ -146,6 +146,29 @@ async def list_notices_pass() -> dict:
         return {}
 
 
+async def policy_alerts_pass() -> dict:
+    """Route and deliver the policy-routed alerts (a bill added to a watch
+    list, every new bill filed) between ingester polls, so "right away" means
+    about a minute, not the next poll. Never raises."""
+    try:
+        from .notification_router import run_policy_alert_router
+
+        async with sessionmaker()() as db:
+            done = await run_policy_alert_router(db)
+        out = {
+            "routed": done.routed.pending,
+            "in_app": done.in_app,
+            "emails": done.email.messages,
+            "suppressed": done.routed.suppressed + done.email.suppressed,
+        }
+        if any(out.values()):
+            logger.info("policy alerts pass: %s", out)
+        return out
+    except Exception:
+        logger.exception("policy alerts pass failed")
+        return {}
+
+
 async def video_sla_pass() -> dict:
     """Email the operator about hearings stuck at Video pending. Never raises."""
     try:
@@ -176,6 +199,7 @@ async def main() -> None:
             await review_reminders_pass(force=True)
             await blr_quarantine_nag_pass()
             await list_notices_pass()
+            await policy_alerts_pass()
             await video_sla_pass()
         return
     settings = get_settings()
@@ -192,6 +216,7 @@ async def main() -> None:
                 logger.exception("org mail pass failed")
             await video_sla_pass()
         await list_notices_pass()
+        await policy_alerts_pass()
         await self_serve_onboarding_pass()
         await feedback_digest_pass()
         await review_reminders_pass()

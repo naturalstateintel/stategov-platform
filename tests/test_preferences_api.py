@@ -17,6 +17,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
+from legtrack_platform.alert_policy import POLICY_ROUTED_EVENT_TYPES
 from legtrack_platform.auth import get_or_create_user
 from legtrack_platform.db import get_session
 from legtrack_platform.main import app
@@ -24,6 +25,14 @@ from legtrack_platform.models import User
 from legtrack_platform.workers.notifier import SUBSCRIBABLE_EVENT_TYPES
 
 from .conftest import TEST_DB_URL
+
+# What the legacy (cadence, event types) pair means by "every type": every
+# subscribable type except the policy-routed ones (a bill added to a watch
+# list, every new bill filed). Those are set on the alert-policy screen, and
+# the old NULL must never switch on every bill filed.
+LEGACY_PAIR_TYPES = tuple(
+    t for t in SUBSCRIBABLE_EVENT_TYPES if t not in POLICY_ROUTED_EVENT_TYPES
+)
 
 
 @pytest.fixture
@@ -77,8 +86,10 @@ def _reset_prefs(client):
         "/api/me/preferences",
         json={
             "email_enabled": False,
-            "email_cadence": "immediate",
-            "email_event_types": None,
+            "email_event_cadences": {
+                **{t: "immediate" for t in LEGACY_PAIR_TYPES},
+                **{t: "off" for t in POLICY_ROUTED_EVENT_TYPES},
+            },
         },
     ).status_code == 200
     yield
@@ -88,8 +99,10 @@ def _reset_prefs(client):
         "/api/me/preferences",
         json={
             "email_enabled": False,
-            "email_cadence": "immediate",
-            "email_event_types": None,
+            "email_event_cadences": {
+                **{t: "immediate" for t in LEGACY_PAIR_TYPES},
+                **{t: "off" for t in POLICY_ROUTED_EVENT_TYPES},
+            },
         },
     ).status_code == 200
 
@@ -102,11 +115,11 @@ def test_defaults_are_todays_behavior(client):
     # (email_cadence='immediate', email_event_types=NULL) pair produced. It is
     # now spelled out rather than implied by a NULL.
     assert body["email_event_cadences"] == {
-        t: "immediate" for t in SUBSCRIBABLE_EVENT_TYPES
+        t: "immediate" for t in LEGACY_PAIR_TYPES
     }
     # The derived legacy projection of that same state.
     assert body["email_cadence"] == "immediate"
-    assert body["email_event_types"] == sorted(SUBSCRIBABLE_EVENT_TYPES)
+    assert body["email_event_types"] == sorted(LEGACY_PAIR_TYPES)
 
 
 def test_partial_patch_leaves_other_fields_alone(client):
@@ -148,9 +161,7 @@ def test_unknown_event_type_is_400_naming_the_value(client):
     assert r.status_code == 400
     assert "not_a_type" in r.json()["detail"]
     # Nothing partially applied — still the all-on default.
-    assert client.get("/api/me/preferences").json()["email_event_types"] == sorted(
-        SUBSCRIBABLE_EVENT_TYPES
-    )
+    assert client.get("/api/me/preferences").json()["email_event_types"] == sorted(LEGACY_PAIR_TYPES)
 
 
 def test_firehose_types_are_not_subscribable(client):
@@ -182,7 +193,7 @@ def test_event_types_round_trip_and_empty_list_is_all_off(client):
     # back as the full list rather than as a null.
     assert client.patch(
         "/api/me/preferences", json={"email_event_types": None}
-    ).json()["email_event_types"] == sorted(SUBSCRIBABLE_EVENT_TYPES)
+    ).json()["email_event_types"] == sorted(LEGACY_PAIR_TYPES)
 
 
 def test_explicit_null_rejected_on_non_resettable_fields(client):
@@ -245,7 +256,7 @@ def test_map_and_legacy_fields_cannot_be_sent_together(client):
         assert "email_event_cadences" in r.json()["detail"]
     # Nothing was applied by either rejected call.
     assert client.get("/api/me/preferences").json()["email_event_cadences"] == {
-        t: "immediate" for t in SUBSCRIBABLE_EVENT_TYPES
+        t: "immediate" for t in LEGACY_PAIR_TYPES
     }
 
 
@@ -289,7 +300,7 @@ def test_unknown_cadence_value_is_400_and_persists_nothing(client):
     )
     assert r.status_code == 400
     assert client.get("/api/me/preferences").json()["email_event_cadences"] == {
-        t: "immediate" for t in SUBSCRIBABLE_EVENT_TYPES
+        t: "immediate" for t in LEGACY_PAIR_TYPES
     }
 
 

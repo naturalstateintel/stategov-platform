@@ -135,6 +135,11 @@ DEFAULT_EVENT_CADENCES: dict[str, str] = {
     "agenda_amendment": "daily",
     # Someone brings up a topic you care about
     "topic_match": "immediate",
+    # Account-only alerts (alert_policy.POLICY_ROUTED_EVENT_TYPES): an
+    # email-only subscriber has no organization watch lists and never opted in
+    # to every bill filed, so both start, and stay, off.
+    "watchlist_bill_added": CADENCE_OFF,
+    "new_bill_filed": CADENCE_OFF,
 }
 
 
@@ -303,11 +308,18 @@ def legacy_to_cadences(cadence: str, event_types: list[str] | None) -> dict[str,
     out of "the bill moved" after the scalar pair was retired. A client that
     still sends the pair has never heard of it; migration 20261028b gives
     migrated rows the same.
+
+    "Every type" stops short of the policy-routed types
+    (alert_policy.POLICY_ROUTED_EVENT_TYPES): they did not exist when the pair
+    was retired, and the old NULL must never switch on every bill filed. A
+    list that names one still turns it on; a list that leaves them out is not
+    turning them off, so the caller keeps what is stored (api/me.py).
     """
+    from .alert_policy import POLICY_ROUTED_EVENT_TYPES
     from .workers.notifier import SUBSCRIBABLE_EVENT_TYPES
 
     enabled = (
-        list(SUBSCRIBABLE_EVENT_TYPES)
+        [t for t in SUBSCRIBABLE_EVENT_TYPES if t not in POLICY_ROUTED_EVENT_TYPES]
         if event_types is None
         else [t for t in event_types if t in SUBSCRIBABLE_EVENT_TYPES]
     )

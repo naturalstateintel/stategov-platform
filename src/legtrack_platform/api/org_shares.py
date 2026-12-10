@@ -496,6 +496,35 @@ async def notify_added(
     }
 
 
+async def _already_announced(
+    db: AsyncSession, tenant_key: str, list_id: str, key: str
+) -> tuple[set[str], set[str]]:
+    """Members already queued via the alert-policy watchlist_bill_added path for
+    this (workspace, list, bill) in the last 24h so notify-added never double-emails."""
+    rows = (
+        await db.execute(
+            text(
+                """
+                SELECT u.clerk_user_id, lower(coalesce(u.email, '')) AS email
+                  FROM alert_events e
+                  JOIN users u ON u.id = e.user_id
+                  JOIN bills b ON b.id = e.bill_id
+                  JOIN sessions se ON se.id = b.session_id
+                 WHERE e.event_type = 'watchlist_bill_added'
+                   AND e.payload ->> 'workspace' = :tk
+                   AND e.payload ->> 'list_id' = :l
+                   AND upper(se.code || ':' || b.bill_id) = :bk
+                   AND e.created_at > now() - interval '24 hours'
+                """
+            ),
+            {"tk": tenant_key, "l": list_id, "bk": key.upper()},
+        )
+    ).all()
+    uids = {r.clerk_user_id for r in rows if r.clerk_user_id}
+    emails = {r.email for r in rows if r.email}
+    return uids, emails
+
+
 async def _send_added(
     db: AsyncSession, ws: Workspace, list_id: str, key: str, payload: dict
 ) -> list[dict]:
@@ -546,6 +575,7 @@ async def _send_added(
     link = bill_link(key)
     pdf = official_pdf_url(key)
     muted = await muted_people(db, ws.tenant_key, key)
+    announced_uids, announced_emails = await _already_announced(db, ws.tenant_key, list_id, key)
     day = datetime.now(UTC).date().isoformat()
     for r in list(people.values())[: MAX_NOTIFY_RECIPIENTS * 2]:
         uid = r.user_id or _roster_id(o, r.email, None)
@@ -557,6 +587,9 @@ async def _send_added(
             continue
         if uid and uid in muted:
             results.append({"email": r.email, "status": "muted"})
+            continue
+        if (uid and uid in announced_uids) or r.email in announced_emails:
+            results.append({"email": r.email, "status": "deduped_policy"})
             continue
         rendered = templates.watchlist_added_email(
             to=r.email,

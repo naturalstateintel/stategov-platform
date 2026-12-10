@@ -4,8 +4,10 @@ D22 as amended 2026-10-26 (specs/legacy-app-retirement-blockers.md section 1):
 follows and alert settings are core state. Every family app writes them here,
 signed in through Clerk (D20), and the notifier reads them from the same
 tables it always has. Nothing else an app sends is accepted: these routes
-write only `tenant_watch_subscriptions`, `tenant_watch_settings` and the
-baseline rows in `alert_events` that keep a follow from replaying history.
+write only `tenant_watch_subscriptions`, `tenant_watch_settings`, the
+baseline rows in `alert_events` that keep a follow from replaying history,
+and the `watchlist_bill_added` alert rows that tell an organization's other
+members a bill was put on a shared list (workers/watchlist_additions.py).
 They never write a canonical legislative fact.
 
 Owners. A follow belongs to one owner, stored as the `tenant_key`:
@@ -58,9 +60,10 @@ from ..models import (
     TenantWatchSubscription,
 )
 from ..org_ai_settings import connector_denial
-from ..org_roles import require_org_role, workspace_for
+from ..org_roles import clerk_org_members, require_org_role, workspace_for
 from ..visibility import all_hidden_refs
 from ..watch_list_scope import allows, visible_lists
+from ..workers import watchlist_additions
 from ..workers.list_alerts import STAGES, clean_names
 from ..workers.notifier import SUBSCRIBABLE_EVENT_TYPES
 from ._jurisdiction import resolve_jurisdiction
@@ -767,6 +770,20 @@ class GroupWriteOut(BaseModel):
     unresolved: list[str]
 
 
+async def _member_name(owner: str, clerk_user_id: str) -> str | None:
+    """The display name of one member of the organization `owner`, or None when
+    the roster cannot say (it is only ever shown, never used to decide anything)."""
+    try:
+        members, _known = await clerk_org_members(owner[len(ORG_PREFIX):])
+    except Exception:
+        logger.exception("org roster lookup failed for %s", owner)
+        return None
+    for m in members:
+        if m.get("user_id") == clerk_user_id:
+            return (m.get("name") or "").strip() or None
+    return None
+
+
 @router.put("/follows/groups/{group_id}", response_model=GroupWriteOut)
 async def put_group(
     group_id: str,
@@ -788,6 +805,11 @@ async def put_group(
             detail=f"a group holds at most {MAX_ITEMS_PER_GROUP} follows",
         )
     await lock_owner_groups(db, owner)
+    # The bills on the list before this save, so the ones it adds can be
+    # announced to the list's other readers (organization lists only).
+    bills_before = (
+        await watchlist_additions.snapshot(db, owner, group_id) if scope == "org" else None
+    )
     groups = (
         await db.execute(
             text(
@@ -845,6 +867,20 @@ async def put_group(
         detail={"follows": len(keep), "removed": removed,
                 "fields": [f for f in org_audit.fields(body) if f != "origin"], **extra},
     )
+    if scope == "org":
+        # One watchlist_bill_added alert per bill this save added, for every
+        # other member who may read the list. Never fails the save: a problem
+        # is logged and the list commits without the alerts.
+        await watchlist_additions.announce(
+            db,
+            tenant_key=owner,
+            list_id=group_id,
+            list_name=label,
+            before=bills_before,
+            actor_user_id=writer,
+            actor_name=lambda: _member_name(owner, writer),
+            origin=body.origin,
+        )
     await db.commit()
     return GroupWriteOut(accepted=len(keep), removed=removed, unresolved=unresolved)
 
@@ -1117,6 +1153,18 @@ async def promote_group(
             "follows": len(copied),
             "deleted_source": body.delete_source,
         },
+    )
+    # The bills on the new shared list are news to the organization's other
+    # members, the same as an add to an existing list (and, like it, never a
+    # reason for the promote to fail).
+    await watchlist_additions.announce(
+        db,
+        tenant_key=target,
+        list_id=new_gid,
+        list_name=label,
+        before=set(),
+        actor_user_id=writer,
+        actor_name=lambda: _member_name(target, writer),
     )
     await db.commit()
     return PromoteOut(

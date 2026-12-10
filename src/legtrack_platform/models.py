@@ -1218,10 +1218,12 @@ USER_DEFAULT_EVENT_CADENCES: dict[str, str] = {
     "fiscal_impact_posted": "off",
     "hearing_scheduled": "immediate",
     "important_action": "daily",
+    "new_bill_filed": "off",
     "recommended_for_study": "daily",
     "status_changed": "daily",
     "topic_match": "daily",
     "vote_recorded": "daily",
+    "watchlist_bill_added": "daily",
 }
 
 _USER_DEFAULT_CADENCES_SQL = (
@@ -1932,7 +1934,8 @@ class AlertEvent(Base):
             "'agenda_changed', 'agenda_amendment', 'topic_match', "
             "'document_added', 'document_removed', 'document_revised', "
             "'agenda_published', 'agenda_revised', 'recommended_for_study', "
-            "'important_action', 'fiscal_impact_posted')",
+            "'important_action', 'fiscal_impact_posted', "
+            "'watchlist_bill_added', 'new_bill_filed')",
             name="ck_alert_events_type",
         ),
         CheckConstraint(

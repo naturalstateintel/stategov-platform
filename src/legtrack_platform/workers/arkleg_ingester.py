@@ -84,21 +84,24 @@ from .arkleg_html_calendar import (
     normalize_document_label,
 )
 from .hearing_slug import arkleg_hearing_slug
-from .notification_router import run_notification_router
+from .notification_router import run_notification_router, run_policy_alert_router
 from .notifier import dispatch_pending_alerts
 
 logger = logging.getLogger(__name__)
 
 
 async def _run_notification_router() -> None:
-    """The unified router pass (ALERT_ROUTER_ENABLED), in its own session so it
-    commits on its own schedule. Fail-isolated: a router problem never fails
-    the poll or the legacy notifier."""
-    if not get_settings().alert_router_enabled:
-        return
+    """The unified router pass, in its own session so it commits on its own
+    schedule. With ALERT_ROUTER_ENABLED off it still runs for the policy-routed
+    alert types (a bill added to a watch list, every new bill filed), which no
+    other pass delivers. Fail-isolated: a router problem never fails the poll
+    or the legacy notifier."""
     try:
         async with session_scope() as rdb:
-            await run_notification_router(rdb)
+            if get_settings().alert_router_enabled:
+                await run_notification_router(rdb)
+            else:
+                await run_policy_alert_router(rdb)
     except Exception:
         logger.exception("notification router failed; continuing")
 
