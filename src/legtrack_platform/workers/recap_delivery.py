@@ -140,6 +140,7 @@ class _Recipient:
 class RecapResult:
     recipients: int = 0
     deliveries_created: int = 0
+    in_app_created: int = 0
     emails_sent: int = 0
     bills: list[str] = field(default_factory=list)
 
@@ -147,6 +148,7 @@ class RecapResult:
         return {
             "recipients": self.recipients,
             "deliveries_created": self.deliveries_created,
+            "in_app_created": self.in_app_created,
             "emails_sent": self.emails_sent,
             "bills": self.bills,
         }
@@ -373,6 +375,46 @@ async def deliver_recap(
         if delivery_id is not None:
             result.deliveries_created += 1
             claimed.append((delivery_id, who))
+            if "in_app" in who.channels:
+                recap_excerpt = lines[0].text[:400]
+                first_sec = lines[0].starts[0] if lines[0].starts else None
+                ping_id = (
+                    await db.execute(
+                        text(
+                            """
+                            INSERT INTO hearing_live_pings
+                                (tenant_key, user_id, hearing_key, committee_name, ping_kind,
+                                 bill_key, session_code, source, excerpt, hearing_offset_sec,
+                                 live_url, channels_sent)
+                            VALUES
+                                (:tk, :u, :hk, :cn, 'recap_ready',
+                                 NULL, :sc, 'recap', :ex, :sec,
+                                 '', CAST('["in_app"]' AS jsonb))
+                            ON CONFLICT (tenant_key, user_id, hearing_key)
+                                WHERE ping_kind = 'recap_ready' DO NOTHING
+                            RETURNING id
+                            """
+                        ),
+                        {
+                            "tk": who.tenant_key,
+                            "u": who.user_id,
+                            "hk": hearing_id,
+                            "cn": committee,
+                            "sc": session[1] if session is not None else None,
+                            "ex": recap_excerpt,
+                            "sec": first_sec,
+                        },
+                    )
+                ).scalar_one_or_none()
+                if ping_id is not None:
+                    result.in_app_created += 1
+                    await db.execute(
+                        text(
+                            "UPDATE hearing_recap_deliveries "
+                            "SET channels_sent = channels_sent || '[\"in_app\"]'::jsonb WHERE id = :id"
+                        ),
+                        {"id": delivery_id},
+                    )
     # Claimed before anything is sent: a retry of this call mails nobody twice.
     await db.commit()
 

@@ -74,6 +74,7 @@ _BILL_KEY = re.compile(r"^(\d{4}[A-Z][A-Z0-9]{0,3}):([A-Z]{1,4}\d{1,6})$")
 MAX_PING_BILLS = 200
 MAX_COVERED = 500
 RECENT_PINGS_WINDOW = timedelta(hours=24)
+RECAP_PINGS_WINDOW = timedelta(days=14)
 RECENT_PINGS_MAX = 50
 GOALS_PREVIEW = 3
 GOAL_PREVIEW_CHARS = 140
@@ -230,10 +231,16 @@ async def _monitored_lists(db: AsyncSession, ws: Workspace) -> list[dict]:
 
 
 async def _pings(
-    db: AsyncSession, ws: Workspace, since: datetime, limit: int
+    db: AsyncSession,
+    ws: Workspace,
+    since: datetime,
+    limit: int,
+    *,
+    recap_since: datetime | None = None,
 ) -> list[dict]:
     """The person's undismissed in-app pings after `since`, newest first, with
     hidden bills left out and any quote that names one blanked."""
+    recap_floor = recap_since if recap_since is not None else since
     rows = (
         await db.execute(
             text(
@@ -244,24 +251,40 @@ async def _pings(
                        p.channels_sent, p.fired_at
                   FROM hearing_live_pings p
                  WHERE p.tenant_key = :tk AND p.user_id = :u
-                   AND p.dismissed_at IS NULL AND p.fired_at > :since
+                   AND p.dismissed_at IS NULL
+                   AND (
+                       (p.ping_kind <> 'recap_ready' AND p.fired_at > :since)
+                       OR (p.ping_kind = 'recap_ready' AND p.fired_at > :recap_since)
+                   )
                    AND p.channels_sent ? 'in_app'
                    AND (p.bill_key IS NULL OR NOT bill_ref_is_hidden(p.bill_key))
                  ORDER BY p.fired_at DESC, p.id
                  LIMIT :n
                 """
             ),
-            {"tk": ws.tenant_key, "u": ws.user_id, "since": since, "n": limit},
+            {
+                "tk": ws.tenant_key,
+                "u": ws.user_id,
+                "since": since,
+                "recap_since": recap_floor,
+                "n": limit,
+            },
         )
     ).all()
     bill_rows = [r for r in rows if r.bill_key]
     quoted = [(r.bill_key.partition(":")[0], r.excerpt or "") for r in bill_rows]
     blanked = await live_bill_pings.excerpts_naming_hidden(db, quoted)
     blank = {bill_rows[i].id for i in blanked}
+    recap_rows = [r for r in rows if r.ping_kind == "recap_ready"]
+    if recap_rows:
+        recap_blanked = await live_bill_pings.excerpts_naming_hidden(
+            db, [(r.session_code or "", r.excerpt or "") for r in recap_rows]
+        )
+        blank.update(recap_rows[i].id for i in recap_blanked)
     # A topic ping is its quote and its reason: when either names a bill hidden
     # since, the ping is left out, and so is one for a list the person may no
     # longer read.
-    topic_rows = [r for r in rows if not r.bill_key]
+    topic_rows = [r for r in rows if r.ping_kind == "topic_match"]
     named = await live_bill_pings.excerpts_naming_hidden(
         db,
         [
@@ -323,7 +346,9 @@ async def list_coverage(claims: Claims, db: DbSession, response: Response) -> di
         "items": [_item(r) for r in rows],
         **await _prefs(db, ws),
         "monitored_watch_lists": await _monitored_lists(db, ws),
-        "recent_pings": await _pings(db, ws, now - RECENT_PINGS_WINDOW, RECENT_PINGS_MAX),
+        "recent_pings": await _pings(
+            db, ws, now - RECENT_PINGS_WINDOW, RECENT_PINGS_MAX, recap_since=now - RECAP_PINGS_WINDOW
+        ),
     }
 
 
@@ -437,8 +462,13 @@ async def list_pings(
     if since is not None and since.tzinfo is None:
         since = since.replace(tzinfo=UTC)
     floor = now - RECENT_PINGS_WINDOW
+    recap_floor = now - RECAP_PINGS_WINDOW
     after = max(since, floor) if since is not None else floor
-    return {"pings": await _pings(db, ws, after, limit), "server_time": now.isoformat()}
+    recap_after = max(since, recap_floor) if since is not None else recap_floor
+    return {
+        "pings": await _pings(db, ws, after, limit, recap_since=recap_after),
+        "server_time": now.isoformat(),
+    }
 
 
 @router.post("/hearing-coverage/pings/{ping_id}/dismiss")
@@ -700,6 +730,7 @@ class RecapReadyIn(BaseModel):
 class RecapReadyOut(BaseModel):
     recipients: int
     deliveries_created: int
+    in_app_created: int = 0
     emails_sent: int
     bills: list[str]
 

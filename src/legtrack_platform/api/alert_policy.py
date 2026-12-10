@@ -64,7 +64,9 @@ from ..alert_policy import (
     CHANNELS,
     EXTERNAL_CHANNELS,
     LEGACY_ROW_EVENT_TYPES,
+    POST_LEGACY_ROWS,
     PRESET_KEYS,
+    PRESETS,
     ConsentState,
     EffectiveAlertPolicy,
     LockedError,
@@ -492,8 +494,55 @@ def _doc_key(doc: dict) -> str:
     )
 
 
+def _touched_email_categories(
+    patch: dict[str, Any], after: EffectiveAlertPolicy, *, include_post_legacy: bool
+) -> set[str]:
+    """Legacy email categories explicitly touched by `patch`.
+
+    When an organization member has no policy row yet, `before` resolves from
+    the system default (Daily Brief) rather than `users.email_event_cadences`,
+    which may still hold older all-immediate values. Tracking the categories
+    the patch named ensures clicking a preset or turning documents off still
+    mirrors to `users.email_event_cadences` even when `before` and `after`
+    share the same effective cadence.
+    """
+    allowed = {
+        cat
+        for cat in LEGACY_ROW_EVENT_TYPES
+        if include_post_legacy or cat not in POST_LEGACY_ROWS
+    }
+    touched: set[str] = set()
+    if patch.get("reset"):
+        return allowed
+    preset = patch.get("preset")
+    if isinstance(preset, str) and preset in PRESETS:
+        for cat, cells in PRESETS[preset].items():
+            if cat in allowed and "email" in cells:
+                touched.add(cat)
+    rules = patch.get("rules")
+    if isinstance(rules, dict):
+        for cat, cells in rules.items():
+            if cat not in allowed:
+                continue
+            if cells is None or (isinstance(cells, dict) and "email" in cells):
+                touched.add(cat)
+    if "digest_schedule" in patch:
+        sched = patch["digest_schedule"]
+        if sched is None or (isinstance(sched, dict) and "frequency" in sched):
+            for cat in allowed:
+                if after.cell(cat, "email").cadence == "digest":
+                    touched.add(cat)
+    return touched
+
+
 async def _mirror_email_to_legacy(
-    db: AsyncSession, user: User, before: EffectiveAlertPolicy, after: EffectiveAlertPolicy
+    db: AsyncSession,
+    user: User,
+    before: EffectiveAlertPolicy,
+    after: EffectiveAlertPolicy,
+    *,
+    include_post_legacy: bool = True,
+    touched_categories: set[str] | None = None,
 ) -> None:
     """Rewrite the legacy per-type rows whose effective email cadence this write changed."""
     current = (
@@ -505,10 +554,13 @@ async def _mirror_email_to_legacy(
     updated = dict(cadences)
     frequency = after.digest_schedule["frequency"]
     for category in LEGACY_ROW_EVENT_TYPES:
+        if not include_post_legacy and category in POST_LEGACY_ROWS:
+            continue
         old = before.cell(category, "email").cadence
         new = after.cell(category, "email").cadence
         schedule_moved = new == "digest" and before.digest_schedule["frequency"] != frequency
-        if old != new or schedule_moved:
+        explicitly_touched = bool(touched_categories and category in touched_categories)
+        if old != new or schedule_moved or explicitly_touched:
             updated = legacy_cadences_with(updated, category, new, frequency)
     if updated != cadences:
         await db.execute(
@@ -761,14 +813,27 @@ async def update_user_policy(
         raise entitlements.not_entitled(
             exc.feature, "Upgrade your plan to turn on this alert channel."
         ) from exc
-    if _doc_key(new_doc) != _doc_key(doc):
-        before = resolve_alert_policy(org, doc, None)
-        after = resolve_alert_policy(org, new_doc, None)
+    before = resolve_alert_policy(org, doc, None)
+    after = resolve_alert_policy(org, new_doc, None)
+    changed = _doc_key(new_doc) != _doc_key(doc)
+    if changed:
         await _write_member_row(db, user.id, tenant_key, new_doc, user.id)
-        # The legacy per-type map is the personal workspace's email column; an
-        # organization workspace's choices stay in its own policy row.
-        if tenant_key is None:
-            await _mirror_email_to_legacy(db, user, before, after)
+    # Mirror email rules onto `users.email_event_cadences` for both personal
+    # and organization saves so legacy notifier passes (and personal-scoped
+    # committee-follow alerts) honor choices made in an org workspace. Post-
+    # legacy rows (`watchlist_additions`, `new_bills`) are already policy-
+    # routed per workspace and stay scoped to their org row.
+    include_post_legacy = tenant_key is None
+    touched = _touched_email_categories(patch, after, include_post_legacy=include_post_legacy)
+    if changed or touched:
+        await _mirror_email_to_legacy(
+            db,
+            user,
+            before,
+            after,
+            include_post_legacy=include_post_legacy,
+            touched_categories=touched,
+        )
     # Commit either way: a no-op wrote nothing and only releases the row lock.
     await db.commit()
     org, row, doc, effective, consent, facts = await _resolved_for(db, user, tenant_key)
@@ -1140,6 +1205,8 @@ async def patch_member_policy(
         raise _stale(row["revision"] if row else 0)
     doc = member_doc(row, None, ws.tenant_key)
     new_doc = apply_member_patch(doc, org, patch, actor=ACTOR_ADMIN)
+    before = resolve_alert_policy(org, doc, None)
+    after = resolve_alert_policy(org, new_doc, None)
     changes = diff_paths(json.loads(_doc_key(doc)), json.loads(_doc_key(new_doc)))
     if changes:
         await _write_member_row(db, target.id, ws.tenant_key, new_doc, actor.id)
@@ -1150,6 +1217,16 @@ async def patch_member_policy(
             target.clerk_user_id,
             changes,
             target_user_id=target.clerk_user_id,
+        )
+    touched = _touched_email_categories(patch, after, include_post_legacy=False)
+    if changes or touched:
+        await _mirror_email_to_legacy(
+            db,
+            target,
+            before,
+            after,
+            include_post_legacy=False,
+            touched_categories=touched,
         )
     # Commit either way: a no-op wrote nothing and only releases the row lock.
     await db.commit()
