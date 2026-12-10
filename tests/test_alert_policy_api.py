@@ -594,3 +594,74 @@ async def test_email_preferences_page_honours_locks_and_unsubscribe_always_works
     r = client.post(f"/api/email/unsubscribe?token={sign_email_token(email, PURPOSE_UNSUBSCRIBE)}")
     assert r.status_code == 200
     assert await _q("SELECT 1 FROM email_suppressions WHERE lower(email) = $1", email)
+
+
+@pytest.mark.asyncio
+async def test_org_patch_mirrors_email_preset_and_rules_to_legacy_map(org_ctx):
+    """Org-workspace saves still mirror the 6 legacy notifier categories onto
+    `users.email_event_cadences` — even when `before` came from system default
+    Daily Brief while the legacy column still held all-immediate values."""
+    org, member = f"org_{_run()}", f"user_om{_run()}"
+    all_immediate = {
+        "agenda_published": "immediate",
+        "agenda_revised": "immediate",
+        "agenda_changed": "immediate",
+        "hearing_scheduled": "immediate",
+        "document_added": "immediate",
+        "document_removed": "immediate",
+        "document_revised": "immediate",
+        "fiscal_impact_posted": "immediate",
+        "status_changed": "immediate",
+        "important_action": "immediate",
+        "vote_recorded": "immediate",
+        "recommended_for_study": "immediate",
+        "amendment_filed": "immediate",
+        "agenda_amendment": "immediate",
+        "topic_match": "immediate",
+    }
+    uid = await _seed_user(member, f"{member}@example.com", cadences=all_immediate)
+    org_ctx.members[member] = "editor"
+    client = org_ctx.sign_in(member, org)
+
+    # Non-email patch must leave legacy email_event_cadences untouched.
+    r = client.patch(URL_ME, json={"rules": {"documents": {"in_app": "off"}}})
+    assert r.status_code == 200, r.text
+    (row,) = await _q("SELECT email_event_cadences FROM users WHERE id = $1", uid)
+    assert json.loads(row["email_event_cadences"]) == all_immediate
+
+    # Applying Daily Brief in an org workspace mirrors documents off + others daily.
+    r = client.patch(URL_ME, json={"preset": "daily_brief"})
+    assert r.status_code == 200, r.text
+    (row,) = await _q("SELECT email_event_cadences FROM users WHERE id = $1", uid)
+    cadences = json.loads(row["email_event_cadences"])
+    assert "document_added" not in cadences
+    assert "document_revised" not in cadences
+    assert "fiscal_impact_posted" not in cadences
+    assert cadences["hearing_scheduled"] == "immediate"
+    assert cadences["status_changed"] == "daily"
+    assert cadences["agenda_published"] == "daily"
+    assert cadences["topic_match"] == "daily"
+    # Post-legacy categories stay scoped to the org policy row.
+    assert "watchlist_bill_added" not in cadences
+    assert "new_bill_filed" not in cadences
+
+
+@pytest.mark.asyncio
+async def test_admin_member_patch_mirrors_email_rule_to_legacy_map(org_ctx):
+    org, admin, member = f"org_{_run()}", f"user_a{_run()}", f"user_m{_run()}"
+    await _seed_user(admin, f"{admin}@example.com")
+    member_id = await _seed_user(
+        member,
+        f"{member}@example.com",
+        cadences={"document_added": "immediate", "document_revised": "immediate"},
+    )
+    org_ctx.members.update({admin: "admin", member: "editor"})
+    r = org_ctx.sign_in(admin, org, "org:admin").patch(
+        f"/api/org/members/{member}/alert-policy",
+        json={"rules": {"documents": {"email": "off"}}},
+    )
+    assert r.status_code == 200, r.text
+    (row,) = await _q("SELECT email_event_cadences FROM users WHERE id = $1", member_id)
+    cadences = json.loads(row["email_event_cadences"])
+    assert "document_added" not in cadences
+    assert "document_revised" not in cadences
