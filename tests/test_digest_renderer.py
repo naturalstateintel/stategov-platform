@@ -159,6 +159,8 @@ def test_group_map_and_order_are_consistent():
         "Amendments",
         "Documents",
         "Watch-term matches",
+        "Watch list additions",
+        "New bills filed",
         "Other updates",
     )
 
@@ -1083,7 +1085,7 @@ def test_text_body_carries_the_same_content_as_the_html():
     the HTML and let the text rot would be a regression for exactly the
     recipients least able to work around it."""
     items = _mixed_batch()
-    subject, html, text_body = notifier._render_digest(items, "to@example.com")
+    _subject, html, text_body = notifier._render_digest(items, "to@example.com")
 
     assert text_body.startswith("StateGov alerts")
     for section in (

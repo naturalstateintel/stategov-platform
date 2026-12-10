@@ -18,6 +18,12 @@ from sqlalchemy import delete, select, text
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from ..alert_policy import (
+    NEW_BILLS_TENANT_KEY,
+    OFF,
+    POLICY_ROUTED_EVENT_TYPES,
+    resolve_alert_policy,
+)
 from ..auth import (
     CurrentUser,
     active_org_id,
@@ -48,7 +54,7 @@ from ..watch_list_scope import allows, visible_lists
 from ..workers.list_alerts import ListAlertGate
 from ..workers.notifier import SUBSCRIBABLE_EVENT_TYPES
 from ._jurisdiction import resolve_jurisdiction
-from .alert_policy import sync_legacy_email_change
+from .alert_policy import load_member_row, load_org_policy, member_doc, sync_legacy_email_change
 from .reviews import list_comment_alerts
 
 DbSession = Annotated[AsyncSession, Depends(get_session)]
@@ -444,6 +450,12 @@ async def list_alerts(
     so they see their own alerts and nothing of the organization. Switching
     organizations switches the org alerts with the token. Read state is the
     person's own `alerts_seen_at`, for org alerts as for their own.
+
+    Two kinds follow the person's alert policy in the active workspace rather
+    than a follow. "A teammate added a bill to a watch list" is the person's
+    own row; it shows only inside the organization it came from, for a list
+    they may still read, and not when they turned that alert off in-app.
+    "Every new bill filed" shows only to someone who turned it on in-app.
     """
     limit = max(1, min(limit, MAX_ALERTS))
     user = await request_user(request, db, claims["sub"])
@@ -451,6 +463,18 @@ async def list_alerts(
     org = active_org_id(claims)
     if org:
         tenant_keys.append(f"org:{org}")
+    workspace = f"org:{org}" if org else None
+    policy = resolve_alert_policy(
+        await load_org_policy(db, workspace),
+        member_doc(
+            await load_member_row(db, user.id, workspace), user.email_event_cadences, workspace
+        ),
+        None,
+    )
+    watchlist_adds_on = policy.cell("watchlist_additions", "in_app").cadence != OFF
+    feed_keys = list(tenant_keys)
+    if policy.cell("new_bills", "in_app").cadence != OFF:
+        feed_keys.append(NEW_BILLS_TENANT_KEY)
     rows = (
         await db.execute(
             text(
@@ -507,7 +531,7 @@ async def list_alerts(
                 """
             ),
             # Room for rows a group's alert setting holds back.
-            {"uid": user.id, "tks": tenant_keys, "lim": limit * 3},
+            {"uid": user.id, "tks": feed_keys, "lim": limit * 3},
         )
     ).all()
     gate = ListAlertGate()
@@ -518,6 +542,14 @@ async def list_alerts(
     for r in rows:
         if visible is not None and r.tenant_key == f"org:{org}" and not allows(visible, r.group_id):
             continue
+        group_id, group_label = r.group_id, r.group_label
+        if r.event_type == "watchlist_bill_added":
+            added = r.payload if isinstance(r.payload, dict) else {}
+            if not watchlist_adds_on or workspace is None or added.get("workspace") != workspace:
+                continue
+            if visible is not None and not allows(visible, added.get("list_id")):
+                continue
+            group_id, group_label = added.get("list_id"), added.get("list_name")
         if r.tenant_key and r.subscription_item_id is not None:
             gate_row = types.SimpleNamespace(
                 tenant_key=r.tenant_key,
@@ -545,8 +577,8 @@ async def list_alerts(
                 meeting_id=str(r.meeting_uuid) if r.meeting_uuid else None,
                 arkleg_meeting_id=r.arkleg_meeting_id,
                 meeting_date=r.meeting_date,
-                group_id=r.group_id,
-                group_label=r.group_label,
+                group_id=group_id,
+                group_label=group_label,
             )
         )
         if len(out) >= limit:
@@ -982,6 +1014,16 @@ async def update_preferences(
                 types = sorted(set(body.email_event_types))
         if legacy_sent:
             new_cadences = legacy_to_cadences(cadence, types)
+    if new_cadences is not None:
+        # A client that predates the policy-routed types (every bill filed, a
+        # bill added to a watch list) rewrites the whole map without them.
+        # That is not turning them off: keep what is stored unless the request
+        # named the type itself.
+        named = set(body.email_event_cadences or {}) | set(body.email_event_types or [])
+        for event_type in POLICY_ROUTED_EVENT_TYPES:
+            stored = (user.email_event_cadences or {}).get(event_type)
+            if event_type not in named and stored and stored != "off":
+                new_cadences[event_type] = stored
     # Turning email on, or turning a type on (or onto a new cadence), needs a
     # plan with email alerts. Turning things off, and every other field, never does.
     widened = new_cadences is not None and any(

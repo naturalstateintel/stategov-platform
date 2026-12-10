@@ -75,9 +75,11 @@ def test_every_emittable_event_type_belongs_to_exactly_one_category():
         assert category_for(event_type) == owners[0]
 
 
-def test_no_event_type_is_listed_twice_and_categories_are_the_seven():
+def test_no_event_type_is_listed_twice_and_categories_are_the_nine():
     flat = [t for types in CATEGORY_EVENT_TYPES.values() for t in types]
     assert len(flat) == len(set(flat))
+    # The seven original categories, in their original order, then the two
+    # wave 106Q added.
     assert CATEGORY_KEYS == (
         "agendas",
         "hearings",
@@ -86,7 +88,11 @@ def test_no_event_type_is_listed_twice_and_categories_are_the_seven():
         "documents",
         "topics",
         "team",
+        "watchlist_additions",
+        "new_bills",
     )
+    assert category_for("watchlist_bill_added") == "watchlist_additions"
+    assert category_for("new_bill_filed") == "new_bills"
     assert CHANNEL_KEYS == ("in_app", "email", "sms", "push")
     assert category_for("fiscal_impact_posted") == "documents"
     assert {category_for(t) for t in TEAM_TYPES} == {"team"}
@@ -328,7 +334,9 @@ def test_quiet_preset_turns_external_channels_off_and_keeps_in_app():
     out = apply_member_patch(None, None, {"preset": "quiet"}, actor=ACTOR_USER)
     p = resolve_alert_policy(None, out, None)
     for cat in CATEGORY_KEYS:
-        assert p.cell(cat, "in_app").cadence == "immediate"
+        # Every new bill filed is opt-in: no preset turns it on, in-app included.
+        expected = "off" if cat in ap.OPT_IN_CATEGORIES else "immediate"
+        assert p.cell(cat, "in_app").cadence == expected
         for ch in ("email", "sms", "push"):
             assert p.cell(cat, ch).cadence == "off"
 

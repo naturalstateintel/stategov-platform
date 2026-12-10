@@ -92,12 +92,20 @@ WORKSPACE_TABLES = (
 # tests/test_org_deletion.py checks this list against the live schema, so a new
 # table keyed by an organization fails the suite until it is added here (or
 # named in OWNER_TABLES_EXEMPT with the reason).
+_OWNER_ALERTS = (
+    "(tenant_key = :tk OR (event_type = 'watchlist_bill_added' "
+    "AND payload ->> 'workspace' = :tk))"
+)
+
 OWNER_TABLES: tuple[tuple[str, str], ...] = (
     # The unified alert ledger goes before alert_events (it would otherwise go
     # by cascade, uncounted), then the workspace alert policy and the members'
     # policy rows for that workspace.
     ("notification_deliveries", "tenant_key = :tk"),
-    ("alert_events", "tenant_key = :tk"),
+    # A "teammate added a bill to a watch list" alert is keyed to the member
+    # it was written for and names the organization in its payload
+    # (workers/watchlist_additions.py); it is the organization's all the same.
+    ("alert_events", _OWNER_ALERTS),
     ("org_alert_policies", "tenant_key = :tk"),
     ("user_alert_policies", "tenant_key = :tk"),
     # Each member's Hot Bills pins in the workspace (api/hot_bills.py).
@@ -197,7 +205,9 @@ def _params(owner: str) -> dict[str, str | None]:
 # column. These are the digests that carried any of the owner's alerts.
 _OWNER_BATCHES = (
     "SELECT DISTINCT r.batch_id FROM alert_email_receipts r "
-    "JOIN alert_events e ON e.id = r.event_id WHERE e.tenant_key = :tk"
+    "JOIN alert_events e ON e.id = r.event_id "
+    "WHERE (e.tenant_key = :tk OR (e.event_type = 'watchlist_bill_added' "
+    "AND e.payload ->> 'workspace' = :tk))"
 )
 
 

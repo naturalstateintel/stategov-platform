@@ -47,6 +47,22 @@ pass ever re-sends one of this router's unsent batches, Resend drops the copy.
 Both new adapters run only when their provider is set up: SMS with Twilio
 configured, push with ALERT_PUSH_ENABLED. Until then their rows stay pending.
 
+Policy-routed types (wave 106Q, `alert_policy.POLICY_ROUTED_EVENT_TYPES`):
+
+   - `watchlist_bill_added` and `new_bill_filed` leave only through this
+     ledger, and do so whether or not `ALERT_ROUTER_ENABLED` is on
+     (`run_policy_alert_router`): the legacy notifier never selects them.
+   - A `watchlist_bill_added` row is one member's (workers/watchlist_additions);
+     it is routed on that member's policy in the organization the list belongs
+     to, and dropped if they or the bill left the list in the meantime.
+   - A `new_bill_filed` row is one bill's. It goes to every account whose
+     `new_bills` policy is on in any workspace (off by default), once per
+     account. A poll that files fifteen bills is one email, because their
+     immediate deliveries share one burst window.
+   - Before any of their mail leaves: an operator-hidden bill is suppressed,
+     and so is everything while ORG_MAIL_KILL is on (suppressed, not held, so
+     lifting the switch never releases a backlog).
+
 Hot Bills (P1 B-12):
 
    - SMS gate. While an account's `user_sms_channels.hot_bills_only` is TRUE
@@ -80,7 +96,9 @@ from ..alert_policy import (
     CHANNEL_FEATURES,
     DIGEST,
     IMMEDIATE,
+    NEW_BILLS_TENANT_KEY,
     OFF,
+    POLICY_ROUTED_EVENT_TYPES,
     SYSTEM_DEFAULT_SCHEDULE,
     ConsentState,
     EffectiveAlertPolicy,
@@ -107,7 +125,9 @@ from ..api.alert_policy import (
 from ..config import get_settings
 from ..email_links import normalize_email
 from ..entitlements import workspace_feature, workspace_parties
+from . import watchlist_additions
 from .list_alerts import ListAlertGate
+from .live_bill_pings import NOT_WALLED_SQL, ORG_ACTIVE_MEMBER_SQL
 from .notifier import (
     _RESEND_MIN_INTERVAL_S,
     HOT_BILL_IMMEDIATE_TYPES,
@@ -137,6 +157,10 @@ EXTERNAL_EVENT_TYPES: frozenset[str] = frozenset(SUBSCRIBABLE_EVENT_TYPES) | {
     "review_comment",
     "guest_review_comment",
     "review_nudge",
+    # Wave 106Q. Already subscribable; named here because this ledger is the
+    # only way either one ever leaves the app.
+    "watchlist_bill_added",
+    "new_bill_filed",
 }
 
 # Serializes the routing step across workers; the adapters lock row by row.
@@ -158,6 +182,13 @@ REASON_SMS_CAP = "sms_daily_cap"
 # The recipient's plan lacks the channel (alerts_email / alerts_sms), at routing
 # or again at send time after a downgrade.
 REASON_PLAN = "plan_not_entitled"
+# The event's bill is hidden by an operator (visibility.hide_bill).
+REASON_HIDDEN = "bill_hidden"
+# ORG_MAIL_KILL was on when a policy-routed email fell due.
+REASON_MAIL_KILLED = "org_mail_kill"
+# A watchlist_bill_added row whose member can no longer read the list, or
+# whose bill is no longer on it.
+REASON_NOT_WANTED = "no_longer_on_list"
 
 # A batch still `sending` this long after it fell due was interrupted mid-call.
 # SMS and push have no provider idempotency key, so it is quarantined, never
@@ -239,6 +270,7 @@ class _PolicyCache:
         self._policies: dict[tuple[uuid.UUID, str | None], EffectiveAlertPolicy] = {}
         self._hot_only: dict[uuid.UUID, bool] = {}
         self._hot: dict[tuple[uuid.UUID, str | None], frozenset[str]] = {}
+        self.new_bill_audience: list[_Recipient] | None = None
 
     async def sms_allows_bill(
         self, db: AsyncSession, user_id: uuid.UUID, tenant_key: str | None, bill_key: str | None
@@ -323,12 +355,114 @@ def _subscriber_policy(cadence: str) -> tuple[str, dict]:
     return OFF, dict(SYSTEM_DEFAULT_SCHEDULE)
 
 
+# Every (account, workspace) pair that could have `new_bills` on. The category
+# is off unless someone chose otherwise, so only a place that names it can turn
+# it on: the account's own policy row or legacy map (personal workspace), its
+# policy row in an organization, or an organization's defaults (every member).
+# An organization pair counts only for an active member who is not walled off.
+_NEW_BILL_CANDIDATES_SQL = f"""
+    SELECT u.id AS user_id, CAST(NULL AS text) AS tenant_key
+      FROM users u
+     WHERE EXISTS (
+               SELECT 1 FROM user_alert_policies p
+                WHERE p.user_id = u.id AND p.tenant_key IS NULL
+                  AND jsonb_exists(p.rules, 'new_bills'))
+        OR coalesce(u.email_event_cadences ->> 'new_bill_filed', 'off') <> 'off'
+    UNION
+    SELECT u.id, cand.tenant_key
+      FROM (
+          SELECT p.tenant_key, pu.clerk_user_id AS user_id
+            FROM user_alert_policies p JOIN users pu ON pu.id = p.user_id
+           WHERE p.tenant_key LIKE 'org:%' AND jsonb_exists(p.rules, 'new_bills')
+          UNION
+          SELECT o.tenant_key, r.user_id
+            FROM org_alert_policies o
+            JOIN org_member_roles r ON 'org:' || r.org_id = o.tenant_key
+           WHERE jsonb_exists(o.rules, 'new_bills')
+      ) cand
+      JOIN users u ON u.clerk_user_id = cand.user_id
+     WHERE {ORG_ACTIVE_MEMBER_SQL} AND {NOT_WALLED_SQL}
+     ORDER BY 1, 2
+"""
+
+_LOUDNESS = {OFF: 0, DIGEST: 1, IMMEDIATE: 2}
+
+
+def _loudness(policy: EffectiveAlertPolicy, category: str) -> tuple[int, int, int, int]:
+    """How much this workspace's policy would deliver of `category`, for ordering."""
+    email = policy.cell(category, "email")
+    in_app = policy.cell(category, "in_app")
+    return (
+        int(email.deliverable),
+        _LOUDNESS[email.cadence],
+        int(in_app.deliverable),
+        sum(_LOUDNESS[policy.cell(category, ch).cadence] for ch in ("sms", "push")),
+    )
+
+
+async def _new_bill_recipients(db: AsyncSession, cache: _PolicyCache) -> list[_Recipient]:
+    """Who hears about every new bill filed: the accounts with `new_bills` on.
+
+    Nobody follows a bill that was filed a minute ago, so there is no follow to
+    read. One entry per (account, workspace) whose policy has any channel on,
+    each account's loudest workspace first: the ledger holds one row per
+    (event, account, channel), so the first workspace to claim a channel wins
+    and a person in two workspaces is never told twice. Worked out once a pass.
+    """
+    if cache.new_bill_audience is not None:
+        return cache.new_bill_audience
+    found: list[tuple[tuple[int, int, int, int], _Recipient]] = []
+    for row in (await db.execute(text(_NEW_BILL_CANDIDATES_SQL))).all():
+        account = await cache.account(db, user_id=row.user_id)
+        if account is None:
+            continue
+        policy = await cache.policy(db, account, row.tenant_key)
+        if all(policy.cell("new_bills", ch).cadence == OFF for ch in ROUTED_CHANNELS):
+            continue
+        found.append(
+            (
+                _loudness(policy, "new_bills"),
+                _Recipient(
+                    f"user:{account.id}", account.id, None, policy, ROUTED_CHANNELS, row.tenant_key
+                ),
+            )
+        )
+    found.sort(key=lambda pair: (pair[1].key, [-n for n in pair[0]], pair[1].workspace or ""))
+    cache.new_bill_audience = [recipient for _rank, recipient in found]
+    return cache.new_bill_audience
+
+
+async def _watchlist_recipients(
+    db: AsyncSession, event: Any, cache: _PolicyCache
+) -> list[_Recipient]:
+    """The one member a watchlist_bill_added row was written for, on their
+    policy in the organization the list belongs to. Nobody when they can no
+    longer read the list or the bill is no longer on it."""
+    payload = event.payload if isinstance(event.payload, dict) else {}
+    workspace = payload.get("workspace")
+    if event.user_id is None or not isinstance(workspace, str) or not workspace.startswith("org:"):
+        return []
+    if event.id not in await watchlist_additions.still_wanted(db, [event.id]):
+        return []
+    account = await cache.account(db, user_id=event.user_id)
+    if account is None:
+        return []
+    policy = await cache.policy(db, account, workspace)
+    return [_Recipient(f"user:{account.id}", account.id, None, policy, ROUTED_CHANNELS, workspace)]
+
+
 async def _recipients(
     db: AsyncSession, event: Any, cache: _PolicyCache, gate: ListAlertGate
 ) -> list[_Recipient]:
     """Everyone the event reaches, each with the policy of the right workspace."""
     tenant_key = event.tenant_key or ""
     out: list[_Recipient] = []
+    if event.event_type == "new_bill_filed":
+        if tenant_key != NEW_BILLS_TENANT_KEY:
+            return out
+        return await _new_bill_recipients(db, cache)
+    if event.event_type == "watchlist_bill_added":
+        return await _watchlist_recipients(db, event, cache)
     if event.user_id is not None:
         account = await cache.account(db, user_id=event.user_id)
         if account:
@@ -466,7 +600,14 @@ async def _insert(
             "event": event.id,
             "uid": recipient.user_id if recipient else None,
             "sid": recipient.subscriber_id if recipient else None,
-            "tk": event.tenant_key,
+            # A policy-routed row belongs to the workspace whose policy sent
+            # it (NULL = personal), which is also whose plan is checked again
+            # at send time. Every other row keeps the event's own tenant.
+            "tk": (
+                recipient.workspace
+                if recipient is not None and event.event_type in POLICY_ROUTED_EVENT_TYPES
+                else event.tenant_key
+            ),
             "ch": channel,
             "cad": cadence,
             "status": status,
@@ -495,8 +636,17 @@ async def _marker(db: AsyncSession, event: Any, reason: str, now: datetime) -> b
     )
 
 
-async def route_pending_events(db: AsyncSession, now: datetime | None = None) -> RouteResult:
-    """Write ledger rows for every unrouted event inside the dispatch floor. Commits."""
+async def route_pending_events(
+    db: AsyncSession,
+    now: datetime | None = None,
+    *,
+    only_types: Sequence[str] | None = None,
+) -> RouteResult:
+    """Write ledger rows for every unrouted event inside the dispatch floor. Commits.
+
+    `only_types` narrows the pass to those event types (the policy-routed ones,
+    while the router as a whole is switched off); None routes everything.
+    """
     now = now or _now()
     result = RouteResult()
     locked = await db.scalar(text(f"SELECT pg_try_advisory_xact_lock({_ROUTE_LOCK})"))
@@ -508,7 +658,8 @@ async def route_pending_events(db: AsyncSession, now: datetime | None = None) ->
                 """
                 SELECT e.id, e.user_id, e.tenant_key, e.event_type, e.bill_id, e.payload,
                        e.subscription_item_id, e.created_at, b.disposition,
-                       s.code || ':' || b.bill_id AS bill_key
+                       s.code || ':' || b.bill_id AS bill_key,
+                       (e.bill_id IS NOT NULL AND bill_is_hidden(e.bill_id)) AS bill_hidden
                 FROM alert_events e
                 LEFT JOIN bills b ON b.id = e.bill_id
                 LEFT JOIN sessions s ON s.id = b.session_id
@@ -519,11 +670,17 @@ async def route_pending_events(db: AsyncSession, now: datetime | None = None) ->
                       SELECT 1 FROM notification_deliveries d WHERE d.alert_event_id = e.id)
                   AND NOT EXISTS (
                       SELECT 1 FROM alert_email_cancellations c WHERE c.event_id = e.id)
+                  AND (CAST(:only AS text[]) IS NULL OR e.event_type = ANY(CAST(:only AS text[])))
                 ORDER BY e.created_at, e.id
                 LIMIT :limit
                 """
             ),
-            {"now": now, "floor": get_settings().alert_dispatch_floor_hours, "limit": _SCAN_LIMIT},
+            {
+                "now": now,
+                "floor": get_settings().alert_dispatch_floor_hours,
+                "limit": _SCAN_LIMIT,
+                "only": list(only_types) if only_types is not None else None,
+            },
         )
     ).all()
     cache = _PolicyCache()
@@ -538,6 +695,10 @@ async def route_pending_events(db: AsyncSession, now: datetime | None = None) ->
             continue
         if category is None:
             result.markers += await _marker(db, event, REASON_UNCATEGORIZED, now)
+            continue
+        if event.bill_hidden and event.event_type in POLICY_ROUTED_EVENT_TYPES:
+            # Nobody is told about a bill an operator hid, on any channel.
+            result.markers += await _marker(db, event, REASON_HIDDEN, now)
             continue
         external = event.event_type in EXTERNAL_EVENT_TYPES and not (
             (event.disposition or "pending") != "pending"
@@ -632,21 +793,38 @@ async def route_pending_events(db: AsyncSession, now: datetime | None = None) ->
 # ── Adapters ──────────────────────────────────────────────────────────────
 
 
+# Narrows a drain to deliveries of some event types (`:only`, NULL for all).
+# The always-on pass drains the policy-routed types only, so rows of any other
+# type left in the ledger from a time the whole router was on stay where they are.
+_ONLY_TYPES_SQL = (
+    " AND (CAST(:only AS text[]) IS NULL OR EXISTS ("
+    "SELECT 1 FROM alert_events te WHERE te.id = d.alert_event_id "
+    "AND te.event_type = ANY(CAST(:only AS text[]))))"
+)
+
+
+def _only(only_types: Sequence[str] | None) -> list[str] | None:
+    return list(only_types) if only_types is not None else None
+
+
 class InAppAdapter:
     """In-app rows are delivered the moment they are due: the feed reads the ledger."""
 
     channel = "in_app"
 
+    def __init__(self, only_types: Sequence[str] | None = None) -> None:
+        self.only_types = _only(only_types)
+
     async def drain(self, db: AsyncSession, now: datetime | None = None) -> int:
         now = now or _now()
         result = await db.execute(
             text(
-                "UPDATE notification_deliveries SET status = 'sent', sent_at = :now, "
+                "UPDATE notification_deliveries d SET status = 'sent', sent_at = :now, "
                 "attempt_count = attempt_count + 1 "
-                "WHERE channel = 'in_app' AND status IN ('pending', 'failed') "
-                "AND scheduled_for <= :now"
+                "WHERE d.channel = 'in_app' AND d.status IN ('pending', 'failed') "
+                "AND d.scheduled_for <= :now" + _ONLY_TYPES_SQL
             ),
-            {"now": now},
+            {"now": now, "only": self.only_types},
         )
         await db.commit()
         return result.rowcount or 0
@@ -654,13 +832,32 @@ class InAppAdapter:
 
 _EVENT_ROWS_SQL = """
     SELECT e.*, b.bill_id AS bill_number, b.chamber, b.title, b.status,
-           b.last_action_date, b.disposition, s.code AS session_code
+           b.last_action_date, b.disposition, s.code AS session_code,
+           (e.bill_id IS NOT NULL AND bill_is_hidden(e.bill_id)) AS bill_hidden
     FROM alert_events e
     LEFT JOIN bills b ON b.id = e.bill_id
     LEFT JOIN sessions s ON s.id = b.session_id
     WHERE e.id = ANY(:ids)
     ORDER BY e.created_at, e.id
 """
+
+
+async def unwanted_events(db: AsyncSession, events: Iterable[Any]) -> dict[Any, str]:
+    """Events that must not be sent after all, by id, each with the ledger reason.
+
+    Checked when a batch is rendered, so what changed after routing still
+    counts: a bill an operator hid since (any event type), and a
+    watchlist_bill_added row whose member lost the list or whose bill left it.
+    """
+    events = list(events)
+    out: dict[Any, str] = {e.id: REASON_HIDDEN for e in events if getattr(e, "bill_hidden", False)}
+    added = [
+        e.id for e in events if e.event_type == watchlist_additions.EVENT_TYPE and e.id not in out
+    ]
+    if added:
+        wanted = await watchlist_additions.still_wanted(db, added)
+        out.update({event_id: REASON_NOT_WANTED for event_id in added if event_id not in wanted})
+    return out
 
 
 async def plan_filter(rows: list, channel: str) -> tuple[list, list, list]:
@@ -703,8 +900,9 @@ class EmailAdapter:
 
     channel = "email"
 
-    def __init__(self) -> None:
+    def __init__(self, only_types: Sequence[str] | None = None) -> None:
         self._attempts = 0
+        self.only_types = _only(only_types)
 
     async def _set(
         self, db: AsyncSession, ids: list, status: str, reason: str | None = None, **extra: Any
@@ -758,12 +956,14 @@ class EmailAdapter:
             (
                 await db.execute(
                     text(
-                        "SELECT batch_key FROM notification_deliveries "
-                        "WHERE channel = 'email' AND status IN ('pending', 'failed', 'sending') "
-                        "AND scheduled_for <= :now AND batch_key IS NOT NULL "
-                        "GROUP BY batch_key ORDER BY min(scheduled_for) LIMIT :limit"
+                        "SELECT d.batch_key FROM notification_deliveries d "
+                        "WHERE d.channel = 'email' "
+                        "AND d.status IN ('pending', 'failed', 'sending') "
+                        "AND d.scheduled_for <= :now AND d.batch_key IS NOT NULL"
+                        + _ONLY_TYPES_SQL
+                        + " GROUP BY d.batch_key ORDER BY min(d.scheduled_for) LIMIT :limit"
                     ),
-                    {"now": now, "limit": _DRAIN_LIMIT},
+                    {"now": now, "limit": _DRAIN_LIMIT, "only": self.only_types},
                 )
             ).scalars()
         )
@@ -798,16 +998,46 @@ class EmailAdapter:
                     WHERE d.batch_key = :key AND d.channel = 'email'
                       AND d.status IN ('pending', 'failed', 'sending')
                       AND d.scheduled_for <= :now
+                      """
+                    + _ONLY_TYPES_SQL
+                    + """
                     ORDER BY d.created_at, d.id
                     FOR UPDATE OF d SKIP LOCKED
                     """
                 ),
-                {"key": key, "now": now},
+                {"key": key, "now": now, "only": self.only_types},
             )
         ).all()
         if not rows:
             await db.commit()
             return
+        if settings.org_mail_kill:
+            # ORG_MAIL_KILL stops the policy-routed mail, new and retried alike.
+            killed_events = set(
+                (
+                    await db.execute(
+                        text(
+                            "SELECT id FROM alert_events WHERE id = ANY(:ids) "
+                            "AND event_type = ANY(:types)"
+                        ),
+                        {
+                            "ids": [r.alert_event_id for r in rows],
+                            "types": list(POLICY_ROUTED_EVENT_TYPES),
+                        },
+                    )
+                ).scalars()
+            )
+            killed = [r.id for r in rows if r.alert_event_id in killed_events]
+            if killed:
+                await self._set(db, killed, "suppressed", REASON_MAIL_KILLED)
+                out.suppressed += len(killed)
+                out.reasons[REASON_MAIL_KILLED] = out.reasons.get(REASON_MAIL_KILLED, 0) + len(
+                    killed
+                )
+                rows = [r for r in rows if r.alert_event_id not in killed_events]
+            if not rows:
+                await db.commit()
+                return
         # The plan again at send time: a downgrade after routing stops the mail.
         rows, denied, deferred = await plan_filter(rows, "email")
         if denied:
@@ -843,8 +1073,27 @@ class EmailAdapter:
             await db.commit()
             return
 
-        # A retry of a message already persisted: resend the same batch.
+        # A retry of a message already persisted: resend the same batch. Its
+        # body cannot be rendered again, so if anything in it must no longer
+        # go out (a bill hidden since, a member who lost the list) the whole
+        # stored message is dropped rather than sent as it was written.
         retry = [r for r in rows if r.provider_message_id]
+        if retry:
+            events = (
+                await db.execute(
+                    text(_EVENT_ROWS_SQL), {"ids": [r.alert_event_id for r in retry]}
+                )
+            ).all()
+            dropped = await unwanted_events(db, events)
+            spoiled = {r.provider_message_id for r in retry if r.alert_event_id in dropped}
+            if spoiled:
+                gone = [r for r in retry if r.provider_message_id in spoiled]
+                for r in gone:
+                    reason = dropped.get(r.alert_event_id, REASON_STALE)
+                    await self._set(db, [r.id], "suppressed", reason)
+                    out.reasons[reason] = out.reasons.get(reason, 0) + 1
+                out.suppressed += len(gone)
+                retry = [r for r in retry if r.provider_message_id not in spoiled]
         if retry:
             await self._resend(db, retry, address, out)
         fresh = [r for r in rows if not r.provider_message_id]
@@ -966,6 +1215,17 @@ class EmailAdapter:
                 await db.execute(text(_EVENT_ROWS_SQL), {"ids": [r.alert_event_id for r in live]})
             ).all()
         }
+        # A bill hidden since routing, or a watch-list add that no longer
+        # stands, is dropped before anything is rendered.
+        dropped = await unwanted_events(db, event_rows.values())
+        for reason in sorted(set(dropped.values())):
+            ids = [r.id for r in live if dropped.get(r.alert_event_id) == reason]
+            await self._set(db, ids, "suppressed", reason)
+            out.suppressed += len(ids)
+            out.reasons[reason] = out.reasons.get(reason, 0) + len(ids)
+        live = [r for r in live if r.alert_event_id not in dropped]
+        if not live:
+            return
         triage = await load_amendment_triage(db, list(event_rows.values()))
         items: list[dict] = []
         kept: list = []
@@ -1227,6 +1487,13 @@ async def _batch_lines(
             await db.execute(text(_EVENT_ROWS_SQL), {"ids": [r.alert_event_id for r in live]})
         ).all()
     }
+    dropped = await unwanted_events(db, events.values())
+    for reason in sorted(set(dropped.values())):
+        ids = [r.id for r in live if dropped.get(r.alert_event_id) == reason]
+        await set_status(db, ids, "suppressed", reason)
+        out.suppressed += len(ids)
+        out.reasons[reason] = out.reasons.get(reason, 0) + len(ids)
+    live = [r for r in live if r.alert_event_id not in dropped]
     triage = await load_amendment_triage(db, list(events.values()))
     lines: list[AlertLine] = []
     kept: list = []
@@ -1260,6 +1527,7 @@ class _LedgerAdapter:
     """Shared drain loop for the SMS and push adapters."""
 
     channel = ""
+    only_types: list[str] | None = None
 
     async def _set(
         self,
@@ -1326,11 +1594,14 @@ class _LedgerAdapter:
                     WHERE d.batch_key = :key AND d.channel = :ch
                       AND d.status IN ('pending', 'failed')
                       AND d.scheduled_for <= :now
+                      """
+                    + _ONLY_TYPES_SQL
+                    + """
                     ORDER BY d.created_at, d.id
                     FOR UPDATE OF d SKIP LOCKED
                     """
                 ),
-                {"key": key, "ch": self.channel, "now": now},
+                {"key": key, "ch": self.channel, "now": now, "only": self.only_types},
             )
         ).all()
 
@@ -1342,12 +1613,18 @@ class _LedgerAdapter:
             (
                 await db.execute(
                     text(
-                        "SELECT batch_key FROM notification_deliveries "
-                        "WHERE channel = :ch AND status IN ('pending', 'failed') "
-                        "AND scheduled_for <= :now AND batch_key IS NOT NULL "
-                        "GROUP BY batch_key ORDER BY min(scheduled_for) LIMIT :limit"
+                        "SELECT d.batch_key FROM notification_deliveries d "
+                        "WHERE d.channel = :ch AND d.status IN ('pending', 'failed') "
+                        "AND d.scheduled_for <= :now AND d.batch_key IS NOT NULL"
+                        + _ONLY_TYPES_SQL
+                        + " GROUP BY d.batch_key ORDER BY min(d.scheduled_for) LIMIT :limit"
                     ),
-                    {"ch": self.channel, "now": now, "limit": _DRAIN_LIMIT},
+                    {
+                        "ch": self.channel,
+                        "now": now,
+                        "limit": _DRAIN_LIMIT,
+                        "only": self.only_types,
+                    },
                 )
             ).scalars()
         )
@@ -1529,15 +1806,39 @@ async def run_notification_router(
     settings = get_settings()
     if not (force or settings.alert_router_enabled):
         return None
-    routed = await route_pending_events(db, now)
-    in_app = await InAppAdapter().drain(db, now)
+    return await _router_pass(db, now, only_types=None)
+
+
+async def run_policy_alert_router(db: AsyncSession, now: datetime | None = None) -> RouterPass:
+    """The slice of the router that is always on: route the policy-routed
+    types (a bill added to a watch list, every new bill filed) and drain what
+    is due. Independent of ALERT_ROUTER_ENABLED, because nothing else delivers
+    them. Rows of any other type are neither routed nor drained here."""
+    return await _router_pass(db, now, only_types=POLICY_ROUTED_EVENT_TYPES)
+
+
+async def _router_pass(
+    db: AsyncSession, now: datetime | None, *, only_types: Sequence[str] | None
+) -> RouterPass:
+    settings = get_settings()
+    routed = await route_pending_events(db, now, only_types=only_types)
+    # The drains are narrowed the same way as the routing: a pass for some
+    # types never sends a row of another type that happens to be due.
+    in_app = await InAppAdapter(only_types).drain(db, now)
     if not settings.resend_api_key or not settings.email_link_secret:
         logger.error("notification router: email disabled; Resend key or link signing key missing")
         email = DrainResult()
     else:
-        email = await EmailAdapter().drain(db, now)
-    sms = await SmsAdapter().drain(db, now) if twilio_configured() else DrainResult()
-    push = await PushAdapter().drain(db, now) if settings.alert_push_enabled else DrainResult()
+        email = await EmailAdapter(only_types).drain(db, now)
+    sms, push = DrainResult(), DrainResult()
+    if twilio_configured():
+        texts = SmsAdapter()
+        texts.only_types = _only(only_types)
+        sms = await texts.drain(db, now)
+    if settings.alert_push_enabled:
+        pushes = PushAdapter()
+        pushes.only_types = _only(only_types)
+        push = await pushes.drain(db, now)
     return RouterPass(routed, in_app, email, sms, push)
 
 
@@ -1560,4 +1861,6 @@ __all__ = [
     "render_sms",
     "route_pending_events",
     "run_notification_router",
+    "run_policy_alert_router",
+    "unwanted_events",
 ]

@@ -29,6 +29,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..action_signals import amendment_refs
+from ..alert_policy import POLICY_ROUTED_EVENT_TYPES
 from ..amendment_triage import AmendmentTriage, classify_amendment_text
 from ..arkleg_links import amendment_pdf_url
 from ..config import get_settings
@@ -67,6 +68,31 @@ def _bill_app_url(row: Any) -> str:
     if not re.fullmatch(r"20\d{2}(?:R|F|S\d+)", session):
         return ""
     return f"{get_settings().web_base_url.rstrip('/')}/bills/{quote(row.bill_number, safe='')}?session={session}"
+
+
+_LIST_ID = re.compile(r"^[A-Za-z0-9_.:-]{1,100}$")
+
+
+def watchlist_markup_path(bill_key: str, list_id: str) -> str:
+    """The in-app path that opens a bill for markup from one watch list."""
+    return f"#/bill/{quote(bill_key, safe=':')}?markup=1&from=list:{quote(list_id, safe=':')}"
+
+
+def _watchlist_markup_url(row: Any) -> str:
+    """The absolute "Open & mark up" link of a watchlist_bill_added row, or "".
+
+    Built from the bill the row is joined to and the list id in its payload,
+    never from a link stored in the payload.
+    """
+    session = getattr(row, "session_code", None) or ""
+    number = getattr(row, "bill_number", None) or ""
+    list_id = _pstr(_payload(row).get("list_id"))
+    if not re.fullmatch(r"20\d{2}(?:R|F|S\d+)", session) or not number:
+        return ""
+    if not _LIST_ID.match(list_id):
+        return ""
+    base = get_settings().web_base_url.rstrip("/")
+    return f"{base}/{watchlist_markup_path(f'{session}:{number}', list_id)}"
 
 
 def _arkleg_url(bill_id: str, session_code: str) -> str | None:
@@ -597,6 +623,13 @@ def _bill_event_parts(
             headline,
             headline,
         )
+    if event_type == "watchlist_bill_added":
+        list_name = _readable_title(payload.get("list_name"), 80) or "a watch list"
+        headline = f"{bill_number}: added to {list_name}"
+        return f"{bill_number} added to {list_name} · StateGov", headline, headline
+    if event_type == "new_bill_filed":
+        headline = f"{bill_number}: new bill filed"
+        return f"{bill_number} {chamber} · New bill filed", headline, headline
     headline = f"{bill_number}: {event_type.replace('_', ' ').capitalize()}"
     return headline, headline, headline
 
@@ -961,6 +994,14 @@ EMAILABLE_EVENT_TYPES = (
     "agenda_published",
     "agenda_revised",
     "recommended_for_study",
+    # Wave 106Q, both policy-routed (alert_policy.POLICY_ROUTED_EVENT_TYPES):
+    # emailable, but never by the passes in this module. Who hears about them
+    # is the alert policy's call, not a follow's, so they leave only through
+    # the notification ledger (workers/notification_router.py).
+    # watchlist_bill_added: a teammate put a bill on an organization watch list.
+    # new_bill_filed: a bill was filed. Opt-in only, off in every default.
+    "watchlist_bill_added",
+    "new_bill_filed",
 )
 
 # The committee-keyed interim agenda types — carried by the tenant fan-out even
@@ -1004,7 +1045,11 @@ LIVE_ONLY_EVENT_TYPES = (
 # The immediate collector batches it with other changes. These separate type
 # lists remain only to express the cadence query row shapes. (topic_match stays in EMAILABLE_EVENT_TYPES — it IS
 # emailable, just via the digest — so the allowlist guard test is unchanged.)
-_PER_EVENT_EMAILABLE = tuple(t for t in EMAILABLE_EVENT_TYPES if t != "topic_match")
+_PER_EVENT_EMAILABLE = tuple(
+    t
+    for t in EMAILABLE_EVENT_TYPES
+    if t != "topic_match" and t not in POLICY_ROUTED_EVENT_TYPES
+)
 _MEETING_PER_EVENT_EMAILABLE = tuple(
     t for t in MEETING_EMAILABLE_EVENT_TYPES if t != "topic_match"
 )
@@ -1019,6 +1064,17 @@ _MEETING_PER_EVENT_EMAILABLE = tuple(
 # clerk firehose (action_added / version_added) stays permanently excluded.
 SUBSCRIBABLE_EVENT_TYPES = tuple(
     sorted(set(EMAILABLE_EVENT_TYPES) | set(MEETING_EMAILABLE_EVENT_TYPES))
+)
+
+# What the passes in THIS module may mail: everything subscribable except the
+# policy-routed types. Those are valid cadence-map keys (the personal
+# workspace's email choice is mirrored there), but a row of theirs is never
+# selected here, so the legacy map alone can never send one.
+_LEGACY_PASS_EVENT_TYPES = tuple(
+    t for t in SUBSCRIBABLE_EVENT_TYPES if t not in POLICY_ROUTED_EVENT_TYPES
+)
+_LEGACY_PASS_EMAILABLE = tuple(
+    t for t in EMAILABLE_EVENT_TYPES if t not in POLICY_ROUTED_EVENT_TYPES
 )
 
 
@@ -1042,6 +1098,8 @@ DIGEST_GROUPS = {
     "document_revised": "Documents",
     "fiscal_impact_posted": "Documents",
     "topic_match": "Watch-term matches",
+    "watchlist_bill_added": "Watch list additions",
+    "new_bill_filed": "New bills filed",
 }
 
 DIGEST_OTHER_GROUP = "Other updates"
@@ -1055,6 +1113,8 @@ DIGEST_GROUP_ORDER = (
     "Amendments",
     "Documents",
     "Watch-term matches",
+    "Watch list additions",
+    "New bills filed",
     DIGEST_OTHER_GROUP,
 )
 
@@ -1480,9 +1540,10 @@ async def _retire_stale_events(db: AsyncSession, retention_hours: int) -> int:
     means giving the sweep two horizons; deferred, it is index residency
     rather than mail behaviour.
     """
-    sendable_types = sorted(
-        set(EMAILABLE_EVENT_TYPES) | set(MEETING_EMAILABLE_EVENT_TYPES)
-    )
+    # What this module's passes could still send. The policy-routed types are
+    # not among them (the notification ledger delivers those and never reads
+    # `dispatched_at`), so their rows retire at the horizon like the firehose.
+    sendable_types = sorted(_LEGACY_PASS_EVENT_TYPES)
     result = await db.execute(
         text(
             """
@@ -1836,10 +1897,17 @@ def _digest_item(
         amendment_pdf = _amendment_pdf_link(row)
         if amendment_pdf:
             links.append(("Read the amendment", amendment_pdf))
+        markup = _watchlist_markup_url(row) if etype == "watchlist_bill_added" else ""
+        if markup:
+            # The one thing to do with a bill a teammate just listed: open it
+            # for markup, from that list. First, so it is the primary link.
+            links.append(("Open & mark up", markup))
         if arkleg:
             links.append(("Verify on ArkLeg", arkleg))
-        if stateleg:
+        if stateleg and not markup:
             links.append(("Open in StateGov", stateleg))
+        if etype == "new_bill_filed":
+            filing_date = _parse_ts(payload.get("introduced_date"))
         meeting_at = _meeting_at(payload)
         last_action_at = _parse_ts(payload.get("vote_date") or payload.get("action_date") or payload.get("filed_date") or payload.get("last_action_date")) or getattr(row, "last_action_date", None)
         raw_action = getattr(row, "status", None) or ""
@@ -1851,8 +1919,15 @@ def _digest_item(
         context += [title] if title else []
         if trigger is not None:
             context += [f"What happened: {raw_action}", action_ts]
+        subject_override = None
+        if etype == "watchlist_bill_added":
+            added_by = _readable_title(payload.get("added_by_name"), 80)
+            if added_by:
+                context.append(f"Added by {added_by}")
+            subject_override, _, _ = _bill_event_parts(row, etype)
         return {
             "event_type": etype,
+            "subject": subject_override,
             "kind": "bill",
             "group": group,
             "headline": headline,
@@ -1880,6 +1955,11 @@ def _digest_item(
             "dedupe_key": (
                 ("bill-topic", getattr(row, "session_code", None), bill_number)
                 if etype == "topic_match"
+                else ("new-bill", getattr(row, "session_code", None), bill_number)
+                if etype == "new_bill_filed"
+                else ("watchlist-add", _pstr(payload.get("workspace")),
+                      _pstr(payload.get("list_id")), getattr(row, "session_code", None), bill_number)
+                if etype == "watchlist_bill_added"
                 else ("bill-action", getattr(row, "session_code", None), bill_number, _pstr(payload.get("action_id")))
                 if etype == "important_action" and _pstr(payload.get("action_id"))
                 else ("fiscal-impact", payload["fiscal_impact_id"], payload.get("content_hash"))
@@ -2523,17 +2603,32 @@ def _render_digest(items: list[dict], recipient: str) -> tuple[str, str, str] | 
     ordered = urgent + routine + topics
     lead = ordered[0]
     subject = _digest_subject(n, len(urgent), all_topic_match and not urgent)
-    if n == 1 and lead.get("bill_number"):
+    kinds = {it["event_type"] for it in items}
+    if n == 1 and lead.get("subject"):
+        subject = _readable_title(lead["subject"], 160)
+    elif n == 1 and lead.get("bill_number"):
         subject = lead["short_headline"]
         if lead.get("title"):
             subject += " · " + _readable_title(lead["title"], 65)
         subject = _readable_title(subject, 160)
-    footer = (
-        "You're getting this because new filings matched your watch terms."
-        if all_topic_match
-        else "You're getting this because you follow these bills, committees "
-        "and watch terms."
-    )
+    elif kinds == {"new_bill_filed"}:
+        # A heavy filing day is one email that says how many, not one per bill.
+        subject = f"{n} new bills filed · StateGov"
+    elif kinds == {"watchlist_bill_added"}:
+        lists = {_readable_title(it.get("payload", {}).get("list_name"), 80) for it in items}
+        where = lists.pop() if len(lists) == 1 else ""
+        subject = f"{n} bills added to {where or 'your watch lists'} · StateGov"
+    if kinds == {"new_bill_filed"}:
+        footer = "You're getting this because you chose to hear about every new bill filed."
+    elif kinds == {"watchlist_bill_added"}:
+        footer = "You're getting this because a teammate added a bill to a watch list you can open."
+    elif all_topic_match:
+        footer = "You're getting this because new filings matched your watch terms."
+    else:
+        footer = (
+            "You're getting this because you follow these bills, committees "
+            "and watch terms."
+        )
 
     # The inbox preview line, set rather than left to whatever text falls first.
     # The subject is counts only, so this is where the specifics go: the top
@@ -2722,7 +2817,7 @@ async def dispatch_cadence_digests(
     # not guaranteed equal.
     retention_hours = _CADENCE_RETENTION_MAX_HOURS
     query_params = {
-        "emailable_types": list(EMAILABLE_EVENT_TYPES),
+        "emailable_types": list(_LEGACY_PASS_EMAILABLE),
         "live_only_types": list(LIVE_ONLY_EVENT_TYPES),
         "per_event_types": list(_PER_EVENT_EMAILABLE),
         "meeting_types": list(_MEETING_PER_EVENT_EMAILABLE),
@@ -3239,7 +3334,7 @@ async def dispatch_immediate_digests(db: AsyncSession) -> tuple[int, int, int, i
     """),
             {
                 "floor_hours": settings.alert_dispatch_floor_hours,
-                "types": list(SUBSCRIBABLE_EVENT_TYPES),
+                "types": list(_LEGACY_PASS_EVENT_TYPES),
                 "live_types": list(LIVE_ONLY_EVENT_TYPES),
                 "hot_types": list(HOT_BILL_IMMEDIATE_TYPES),
             },

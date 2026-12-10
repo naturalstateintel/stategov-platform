@@ -31,7 +31,6 @@ from legtrack_platform.models import EmailCadence
 from legtrack_platform.workers import notifier
 from tests.conftest import TEST_DB_DSN
 
-
 _DEFAULT_EMAIL = object()
 
 
@@ -179,7 +178,7 @@ async def test_dispatch_gates_event_type_recency_and_optin(db, monkeypatch):
     """Across one run, only the qualifying + recent + opted-in event dispatches."""
     sends = _patch(monkeypatch)
     run = uuid.uuid4().hex[:8]
-    now = datetime.datetime.now(datetime.timezone.utc)
+    now = datetime.datetime.now(datetime.UTC)
     old = now - datetime.timedelta(hours=72)  # beyond the 48h floor
 
     conn = await asyncpg.connect(TEST_DB_DSN)
@@ -226,7 +225,7 @@ async def test_sweep_retires_stale_undispatched_events(db, monkeypatch):
     by the retirement sweep — and no email is attempted for it."""
     sends = _patch(monkeypatch)
     run = uuid.uuid4().hex[:8]
-    old = datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(hours=72)
+    old = datetime.datetime.now(datetime.UTC) - datetime.timedelta(hours=72)
 
     conn = await asyncpg.connect(TEST_DB_DSN)
     try:
@@ -260,7 +259,7 @@ async def test_null_email_user_not_selected(db, monkeypatch):
     pending until it ages past the floor, then the sweep retires it."""
     sends = _patch(monkeypatch)
     run = uuid.uuid4().hex[:8]
-    now = datetime.datetime.now(datetime.timezone.utc)
+    now = datetime.datetime.now(datetime.UTC)
 
     conn = await asyncpg.connect(TEST_DB_DSN)
     try:
@@ -322,6 +321,14 @@ async def test_emailable_set_matches_intent(db):
         "agenda_published",
         "agenda_revised",
         "recommended_for_study",
+        # Wave 106Q, policy-routed: emailable, but only through the
+        # notification ledger, never by this module's passes.
+        "watchlist_bill_added",
+        "new_bill_filed",
+    }
+    assert set(notifier._LEGACY_PASS_EVENT_TYPES) == set(notifier.SUBSCRIBABLE_EVENT_TYPES) - {
+        "watchlist_bill_added",
+        "new_bill_filed",
     }
     assert "action_added" not in notifier.EMAILABLE_EVENT_TYPES
     assert "version_added" not in notifier.EMAILABLE_EVENT_TYPES
@@ -335,12 +342,12 @@ async def test_tenant_fanout_resolves_optin_and_retires_empty(db, monkeypatch):
     (stamped, no send) instead of starving the batch."""
     sends = _patch(monkeypatch)
     run = uuid.uuid4().hex[:8]
-    now = datetime.datetime.now(datetime.timezone.utc)
+    now = datetime.datetime.now(datetime.UTC)
 
     conn = await asyncpg.connect(TEST_DB_DSN)
     try:
-        u_on = await _create_user(conn, f"np_tf_on_{run}", email_enabled=True)
-        u_off = await _create_user(conn, f"np_tf_off_{run}", email_enabled=False)
+        await _create_user(conn, f"np_tf_on_{run}", email_enabled=True)
+        await _create_user(conn, f"np_tf_off_{run}", email_enabled=False)
         bill = await _seed_bill(conn, f"HB{9300 + int(run, 16) % 80}")
 
         tenant_a = f"np_tf_a_{run}"   # has one opted-in + one opted-out member
@@ -394,7 +401,7 @@ async def test_live_only_events_suppressed_on_terminal_bill(db, monkeypatch):
     """
     sends = _patch(monkeypatch)
     run = uuid.uuid4().hex[:8]
-    now = datetime.datetime.now(datetime.timezone.utc)
+    now = datetime.datetime.now(datetime.UTC)
 
     conn = await asyncpg.connect(TEST_DB_DSN)
     try:
@@ -451,7 +458,7 @@ async def test_topic_match_batched_into_single_digest(db, monkeypatch):
     """
     sends = _patch(monkeypatch)
     run = uuid.uuid4().hex[:8]
-    now = datetime.datetime.now(datetime.timezone.utc)
+    now = datetime.datetime.now(datetime.UTC)
 
     conn = await asyncpg.connect(TEST_DB_DSN)
     try:
@@ -989,7 +996,7 @@ async def test_superseded_tenant_never_mails(db, monkeypatch):
     twice. Its row is left undispatched for the stale-event sweep."""
     sends = _patch(monkeypatch)
     run = uuid.uuid4().hex[:8]
-    now = datetime.datetime.now(datetime.timezone.utc)
+    now = datetime.datetime.now(datetime.UTC)
 
     conn = await asyncpg.connect(TEST_DB_DSN)
     try:

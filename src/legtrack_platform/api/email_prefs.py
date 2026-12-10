@@ -131,7 +131,20 @@ ALERT_ROWS: tuple[tuple[str, str, tuple[str, ...]], ...] = (
         "Someone brings up a topic you care about",
         ("topic_match",),
     ),
+    (
+        "watchlist_additions",
+        "A teammate adds a bill to a watch list",
+        ("watchlist_bill_added",),
+    ),
+    ("new_bills", "Every new bill filed", ("new_bill_filed",)),
 )
+
+# Rows this page neither shows nor writes. They belong to signed-in accounts
+# and are set on the alert-policy screen (api/alert_policy.py): an email-only
+# subscriber has no organization watch lists, and "every new bill filed" is
+# opt-in there, with the organization's locks applied. A save here keeps
+# whatever the map already holds for them.
+POLICY_ONLY_ROWS: frozenset[str] = frozenset({"watchlist_additions", "new_bills"})
 
 # Loudness, not cadence. "Off / Right away / Once a day / Once a week" is a
 # volume knob; "immediate / daily / weekly" is a scheduling decision, and only
@@ -407,6 +420,8 @@ def _loudness_rows(cadences: dict) -> str:
     """
     rows = []
     for row_key, label, event_types in ALERT_ROWS:
+        if row_key in POLICY_ONLY_ROWS:
+            continue
         current = _row_cadence(cadences, event_types)
         choices = "".join(
             "<label style='display:inline-block;margin:0 14px 0 0;font-size:14px;'>"
@@ -433,6 +448,10 @@ def _read_loudness_rows(form: Any, stored: dict) -> dict[str, str] | None:
     cadences: dict[str, str] = {}
     valid = {value for value, _ in SUBSCRIBER_CADENCE_CHOICES}
     for row_key, _label, event_types in ALERT_ROWS:
+        if row_key in POLICY_ONLY_ROWS:
+            # Not on this page: carried over exactly, a missing key staying missing.
+            cadences.update({t: stored[t] for t in event_types if t in (stored or {})})
+            continue
         chosen = form.get(f"row_{row_key}")
         if chosen is None:
             chosen = _row_cadence(stored, event_types)

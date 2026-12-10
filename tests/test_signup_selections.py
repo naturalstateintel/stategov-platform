@@ -771,6 +771,10 @@ def test_the_signup_defaults_match_the_pickers_shipped_defaults():
         "bill_moves": "daily",
         "amendments": "daily",
         "topics": "immediate",
+        # Account-only rows (email_prefs.POLICY_ONLY_ROWS): never on the
+        # picker, and off for an email-only subscriber.
+        "watchlist_additions": CADENCE_OFF,
+        "new_bills": CADENCE_OFF,
     }
     for row_key, _label, event_types in ALERT_ROWS:
         for event_type in event_types:

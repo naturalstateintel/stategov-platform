@@ -19,10 +19,18 @@ import uuid
 import asyncpg
 import pytest
 
+from legtrack_platform.alert_policy import POLICY_ROUTED_EVENT_TYPES
 from legtrack_platform.email_subscribers import legacy_to_cadences
 from legtrack_platform.models import USER_DEFAULT_EVENT_CADENCES
 from legtrack_platform.workers.notifier import SUBSCRIBABLE_EVENT_TYPES
 from tests.conftest import TEST_DB_DSN
+
+# The types the scalar pair could ever stand for. The policy-routed types (wave
+# 106Q) postdate it, and no migration backfills them into an existing map: a
+# missing key is off, which is exactly right for "every new bill filed".
+LEGACY_PAIR_TYPES = tuple(
+    t for t in SUBSCRIBABLE_EVENT_TYPES if t not in POLICY_ROUTED_EVENT_TYPES
+)
 
 
 def _revision(filename: str = "0044_users_event_cadences.py"):
@@ -121,7 +129,7 @@ async def test_backfill_preserves_every_existing_recipients_behavior():
         await conn.execute(_revision("20261202_bill_fiscal_impacts.py").BACKFILL_USER_CADENCES_SQL)
 
         assert await _map(conn, default) == {
-            t: "immediate" for t in SUBSCRIBABLE_EVENT_TYPES
+            t: "immediate" for t in LEGACY_PAIR_TYPES
         }
         assert await _map(conn, weekly) == {
             "status_changed": "weekly",
@@ -130,7 +138,7 @@ async def test_backfill_preserves_every_existing_recipients_behavior():
         }
         assert await _map(conn, all_off) == {}
         assert await _map(conn, mid_window) == {
-            t: "daily" for t in SUBSCRIBABLE_EVENT_TYPES
+            t: "daily" for t in LEGACY_PAIR_TYPES
         }
 
         # Clocks: only a non-immediate row has a bucket, and it keeps its time.
@@ -186,10 +194,14 @@ def test_migrations_frozen_type_list_still_matches_the_code():
     # 0044 froze thirteen types. 20261028b added important_action, and decided
     # what it means for migrated rows: it copies each row's status_changed
     # cadence. The newest frozen list is the one that must match the code.
+    # 20261214 (wave 106Q) added watchlist_bill_added and new_bill_filed and
+    # decided what they mean for rows that exist: nothing is backfilled, so a
+    # stored map reads them as off until the person chooses otherwise.
     assert set(_revision()._SUBSCRIBABLE_EVENT_TYPES) == (
-        set(SUBSCRIBABLE_EVENT_TYPES) - {"important_action", "fiscal_impact_posted"}
+        set(SUBSCRIBABLE_EVENT_TYPES)
+        - {"important_action", "fiscal_impact_posted", *POLICY_ROUTED_EVENT_TYPES}
     )
-    latest = _revision("20261202_bill_fiscal_impacts.py")
+    latest = _revision("20261214_w106q_stream_alerts.py")
     assert sorted(latest._SUBSCRIBABLE_EVENT_TYPES) == sorted(SUBSCRIBABLE_EVENT_TYPES)
 
 
