@@ -419,10 +419,12 @@ async def report_bills(
         if any(wl.list_id == scope for wl in lists) and scope not in visible:
             raise list_not_found()
         lists = [wl for wl in lists if wl.list_id in visible]
+    if scope in ("all", "every", "", None):
+        return sorted({b for wl in lists for b in wl.bills}), None
     one = next((wl for wl in lists if wl.list_id == scope), None)
     if one:
         return sorted(set(one.bills)), one.name
-    return sorted({b for wl in lists for b in wl.bills}), None
+    return [], None
 
 
 async def week_of(

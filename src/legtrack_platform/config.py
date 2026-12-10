@@ -455,6 +455,11 @@ class Settings(BaseSettings):
     # OPS_ALERT_EMAIL. ORG_MAIL_KILL stops it.
     video_sla_alert_enabled: bool = True
     video_sla_alert_to: str = ""
+    # Data-loss guardrails (docs/specs/data-loss-guardrails.md).
+    delete_guard_enabled: bool = True
+    require_delete_reason_header: bool = False
+    data_watchdog_enabled: bool = True
+    data_watchdog_alert_to: str = ""
     video_sla_hours: float = 2.0
     video_sla_repeat_hours: float = 24.0
     # Hearings older than this are never alerted on (a backlog is not news).

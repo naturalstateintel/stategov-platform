@@ -220,7 +220,7 @@ async def send_report(report_id: ReportId, body: SendIn, claims: Claims, db: DbS
     if body.bills is not None and len(body.bills) > MAX_BILLS:
         raise _too_large()
     doc = await _saved_doc(db, ws, report_id)
-    if not body.bills and doc is None:
+    if body.bills is None and doc is None:
         raise HTTPException(
             status_code=404, detail={"code": "not_found", "message": "No such report."}
         )
@@ -235,7 +235,7 @@ async def send_report(report_id: ReportId, body: SendIn, claims: Claims, db: DbS
     end = datetime.now(UTC).astimezone(jobs.CENTRAL).date()
     send_doc = (doc or {}).get("send") if isinstance((doc or {}).get("send"), dict) else {}
 
-    if body.bills:
+    if body.bills is not None:
         rows = await _drop_hidden([_bill(b) for b in body.bills], db)
         moved = [rb for rb, _o, m in rows if m]
         quiet_n = sum(1 for _rb, _o, m in rows if not m)

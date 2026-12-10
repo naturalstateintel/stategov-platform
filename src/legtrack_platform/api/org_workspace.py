@@ -54,7 +54,7 @@ from pydantic import BaseModel, ConfigDict, Field, StrictBool, model_validator
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from .. import entitlements, org_ai_settings, org_audit
+from .. import delete_guard, entitlements, org_ai_settings, org_audit
 from ..auth import get_clerk_claims, get_member_claims
 from ..db import get_session
 from ..org_roles import (
@@ -384,6 +384,11 @@ async def put_bill(ref: str, body: BillIn, ws: WS, db: DbSession) -> dict:
 @router.delete("/org/bills/{ref}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_bill(ref: str, ws: WS, db: DbSession) -> Response:
     ws.require("editor")
+    clean_ref = _check_id(ref, "bill")
+    await delete_guard.guard_org_delete(
+        db, tenant_key=ws.tenant_key, actor_id=ws.user_id, actor_role=ws.role,
+        action="bill.delete", object_type="bill", object_id=clean_ref,
+    )
     await db.execute(
         text("DELETE FROM org_bill_records WHERE tenant_key = :tk AND bill_ref = :ref"),
         {"tk": ws.tenant_key, "ref": _check_id(ref, "bill")},
@@ -591,6 +596,10 @@ async def delete_note(note_id: str, ws: WS, db: DbSession) -> Response:
                 "message": "Only the person who wrote this note, or an admin, can delete it.",
             },
         )
+    await delete_guard.guard_org_delete(
+        db, tenant_key=ws.tenant_key, actor_id=ws.user_id, actor_role=ws.role,
+        action="note.delete", object_type="note", object_id=note_id,
+    )
     await db.execute(
         text("DELETE FROM org_bill_notes WHERE tenant_key = :tk AND note_id = :id"),
         {"tk": ws.tenant_key, "id": note_id},
@@ -664,6 +673,10 @@ async def put_branding(body: DocIn, ws: WS, db: DbSession) -> dict:
 @router.delete("/org/branding", dependencies=[Depends(entitlements.require_feature("reports"))], status_code=status.HTTP_204_NO_CONTENT)
 async def delete_branding(ws: WS, db: DbSession) -> Response:
     ws.require("admin")
+    await delete_guard.guard_org_delete(
+        db, tenant_key=ws.tenant_key, actor_id=ws.user_id, actor_role=ws.role,
+        action="branding.delete", object_type="branding", object_id=None,
+    )
     await db.execute(text("DELETE FROM org_branding WHERE tenant_key = :tk"), {"tk": ws.tenant_key})
     await _audit(db, ws, "branding.delete", "branding", None)
     await db.commit()
@@ -950,6 +963,11 @@ async def put_routing(list_id: str, body: RoutingIn, ws: WS, db: DbSession) -> d
 @router.delete("/org/alert-routing/{list_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_routing(list_id: str, ws: WS, db: DbSession) -> Response:
     ws.require("editor")
+    clean_list = _check_id(list_id, "list")
+    await delete_guard.guard_org_delete(
+        db, tenant_key=ws.tenant_key, actor_id=ws.user_id, actor_role=ws.role,
+        action="alert_routing.delete", object_type="list", object_id=clean_list,
+    )
     for t in ("org_alert_routing", "org_alert_levels"):
         await db.execute(
             text(f"DELETE FROM {t} WHERE tenant_key = :tk AND list_id = :l"),
@@ -1285,9 +1303,14 @@ def _collection_routes(name: str, c: Collection) -> None:
 
     async def delete_item(item_id: str, ws: WS, db: DbSession) -> Response:
         ws.require("editor")
+        clean_id = _check_id(item_id)
+        await delete_guard.guard_org_delete(
+            db, tenant_key=ws.tenant_key, actor_id=ws.user_id, actor_role=ws.role,
+            action=f"{event}.delete", object_type=event, object_id=clean_id,
+        )
         await db.execute(
             text(f"DELETE FROM {c.table} WHERE tenant_key = :tk AND {c.key} = :id"),
-            {"tk": ws.tenant_key, "id": _check_id(item_id)},
+            {"tk": ws.tenant_key, "id": clean_id},
         )
         await _audit(db, ws, f"{event}.delete", event, item_id)
         await db.commit()
