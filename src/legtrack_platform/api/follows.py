@@ -44,7 +44,7 @@ from sqlalchemy import null, select, text
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from .. import org_audit
+from .. import delete_guard, org_audit
 from ..auth import active_org_id, get_clerk_claims, user_for_clerk_id
 from ..config import get_settings
 from ..db import get_session
@@ -907,6 +907,26 @@ async def delete_group(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail={"code": "role", "message": "Only the person who made this list, or an admin, can delete it."},
             )
+        remaining = int(
+            (
+                await db.execute(
+                    text("SELECT count(*) FROM tenant_watch_groups WHERE tenant_key = :tk"),
+                    {"tk": owner},
+                )
+            ).scalar_one()
+        )
+        await delete_guard.guard_org_delete(
+            db,
+            tenant_key=owner,
+            actor_id=claims["sub"],
+            actor_role=ws.role,
+            action="list.delete",
+            object_type="list",
+            object_id=group_id,
+            remaining_before=remaining,
+        )
+    else:
+        await delete_guard.set_archive_context(db, actor_id=claims["sub"], delete_reason=org_audit.delete_reason())
     removed = (
         await db.execute(
             text(

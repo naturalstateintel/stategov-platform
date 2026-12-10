@@ -49,7 +49,7 @@ from ..db import sessionmaker
 from ..onboarding.self_serve import dispatch_self_serve_onboarding_outbox
 from ..org_mail import jobs
 from ..org_mail.send import mode
-from . import blr_quarantine_nag, feedback_digest, review_reminders, video_sla_watch
+from . import blr_quarantine_nag, data_watchdog, feedback_digest, review_reminders, video_sla_watch
 
 logger = logging.getLogger("org_mail")
 LOCK_ID = 0x0A6E_3A11
@@ -169,6 +169,22 @@ async def policy_alerts_pass() -> dict:
         return {}
 
 
+async def data_watchdog_pass() -> dict:
+    """Check org watch-list/follow/report counts for anomalous drops and prune 90d archive. Never raises."""
+    try:
+        settings = get_settings()
+        if not settings.data_watchdog_enabled:
+            return {}
+        async with sessionmaker()() as db:
+            out = await data_watchdog.run_pass(db, settings=settings)
+        if out.get("alerted") or out.get("archive_pruned"):
+            logger.info("data watchdog pass: %s", out)
+        return out
+    except Exception:
+        logger.exception("data watchdog pass failed")
+        return {}
+
+
 async def video_sla_pass() -> dict:
     """Email the operator about hearings stuck at Video pending. Never raises."""
     try:
@@ -201,6 +217,7 @@ async def main() -> None:
             await list_notices_pass()
             await policy_alerts_pass()
             await video_sla_pass()
+            await data_watchdog_pass()
         return
     settings = get_settings()
     every = max(60, settings.org_mail_interval_seconds)
@@ -221,6 +238,7 @@ async def main() -> None:
         await feedback_digest_pass()
         await review_reminders_pass()
         await blr_quarantine_nag_pass()
+        await data_watchdog_pass()
         await asyncio.sleep(tick)
 
 

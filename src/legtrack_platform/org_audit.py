@@ -78,12 +78,21 @@ class AuditContextMiddleware:
         headers = {k.decode("latin-1"): v.decode("latin-1") for k, v in scope.get("headers") or []}
         peer = (scope.get("client") or (None,))[0]
         token = _request.set(
-            {"ip": client_ip(headers, peer), "ua": (headers.get("user-agent") or "")[:UA_MAX] or None}
+            {
+                "ip": client_ip(headers, peer),
+                "ua": (headers.get("user-agent") or "")[:UA_MAX] or None,
+                "delete_reason": (headers.get("x-sg-delete-reason") or "").strip().lower()[:40] or None,
+            }
         )
         try:
             return await self.app(scope, receive, send)
         finally:
             _request.reset(token)
+
+
+def delete_reason() -> str | None:
+    ctx = _request.get() or {}
+    return ctx.get("delete_reason")
 
 
 async def record(

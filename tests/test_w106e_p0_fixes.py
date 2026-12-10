@@ -498,6 +498,48 @@ async def test_weekly_report_covers_every_list_in_scopes(roster):
     assert "Second list" in (name or "")
 
 
+async def test_promoted_list_and_unknown_scope_never_leak_other_watch_lists(roster):
+    seed = await _seed(_run(), moved_on=date(2027, 1, 20))
+    promoted = f"list-{seed['run'][:16]}"
+    promoted_key = f"{seed['code']}:SB9"
+    lst = {"id": promoted, "name": "Promoted Team List", "bills": [promoted_key]}
+    await _sql(
+        "INSERT INTO tenant_watch_groups (tenant_key, watchlist_id, label, app_state) VALUES ($1,$2,$3,$4::jsonb)",
+        seed["tk"], promoted, "Promoted Team List", json.dumps({"v": 1, "list": lst}),
+    )
+    engine, db = await _db()
+    try:
+        got, name = await jobs.report_bills(db, seed["tk"], promoted, None)
+        missing, missing_name = await jobs.report_bills(db, seed["tk"], "list-does-not-exist", None)
+    finally:
+        await db.close()
+        await engine.dispose()
+    assert got == [promoted_key]
+    assert name == "Promoted Team List"
+    assert missing == [] and missing_name is None
+
+
+async def test_send_report_empty_bills_list_does_not_fall_back(as_caller, dry, roster):
+    seed = await _seed(_run(), moved_on=date(2027, 1, 20))
+    rid = f"rpt-empty-{seed['run']}"
+    await _sql(
+        "INSERT INTO org_saved_reports (tenant_key, report_id, title, kind, doc, created_by, updated_by) "
+        "VALUES ($1,$2,'Empty report','weekly',$3::jsonb,$4,$4)",
+        seed["tk"], rid,
+        json.dumps({"id": rid, "kind": "weekly", "scope": "all"}),
+        seed["owner"],
+    )
+    c = as_caller(seed["owner"], seed["org"], "org:admin")
+    r = c.post(
+        f"/api/me/org-mail/reports/{rid}/send",
+        json={"recipients": [{"email": f"empty-{seed['run']}@example.edu"}], "bills": []},
+    )
+    assert r.status_code == 200, r.text
+    token = r.json()["report_url"].split("?t=", 1)[1]
+    snap = c.get(f"/api/reports/public/{token}").json()
+    assert snap["moved"] == [] and snap["quiet"] == []
+
+
 # ---------------------------------------------------------------------------
 # 5. Report notes from the review desk, exhibits, agendas, official PDF
 # ---------------------------------------------------------------------------

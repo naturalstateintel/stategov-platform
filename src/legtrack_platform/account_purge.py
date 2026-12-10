@@ -169,6 +169,8 @@ OWNER_TABLES_EXEMPT: dict[str, str] = {
     "org_audit_events": "the audit log, purged on its own retention schedule (org_audit.py)",
     "org_restricted_users": "StateGov's firewall entries (auth.drop_restricted_org), not the organization's data; never exported",
     "self_serve_onboarding_enrollments": "a person's onboarding email sequence, deleted by purge_clerk_org and purge_clerk_user (_purge_self_serve_onboarding)",
+    "org_state_watermarks": "internal data-loss watchdog watermarks, purged explicitly in _purge_owner; never exported",
+    "tenant_row_archive": "internal 90-day deleted-row recovery archive, purged explicitly in _purge_owner; never exported",
 }
 
 
@@ -226,6 +228,7 @@ async def owner_footprint(db: AsyncSession, owner: str) -> dict[str, int]:
 
 async def _purge_owner(db: AsyncSession, owner: str) -> dict[str, int]:
     """Every row the owner holds, table by table: rows deleted per table."""
+    await db.execute(text("SELECT set_config('app.skip_row_archive', 'on', true)"))
     p = _params(owner)
     batches = list((await db.execute(text(_OWNER_BATCHES), p)).scalars())
     out = {
@@ -233,6 +236,11 @@ async def _purge_owner(db: AsyncSession, owner: str) -> dict[str, int]:
         for table, where in OWNER_TABLES
     }
     out["alert_email_batches"] = await _purge_batches(db, batches)
+    await db.execute(text("DELETE FROM org_state_watermarks WHERE tenant_key = :tk"), p)
+    await db.execute(
+        text("DELETE FROM tenant_row_archive WHERE tenant_key = :tk OR org_id = CAST(:org AS text)"),
+        p,
+    )
     return out
 
 

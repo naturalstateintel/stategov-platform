@@ -366,7 +366,7 @@ async def watch_lists(db: AsyncSession) -> list[WatchList]:
                 FROM tenant_watch_groups g
                 LEFT JOIN tenant_watch_group_alerts a
                   ON a.tenant_key = g.tenant_key AND a.watchlist_id = g.watchlist_id
-                WHERE g.watchlist_id LIKE 'my-%'
+                WHERE g.watchlist_id NOT LIKE 'sg1-%'
                   AND jsonb_typeof(g.app_state -> 'list') = 'object'
                 """
                 )
