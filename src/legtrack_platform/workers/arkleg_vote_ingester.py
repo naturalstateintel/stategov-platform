@@ -42,6 +42,7 @@ from .anomaly_detect import (
     detect_voted_against_own_bill,
     detect_voted_against_own_caucus,
 )
+from .notification_router import run_router_if_owned
 from .notifier import dispatch_pending_alerts
 
 logger = logging.getLogger(__name__)
@@ -326,6 +327,17 @@ async def _fetch_pending_vote(item: dict[str, Any], *, client: httpx.AsyncClient
     return item, None
 
 
+async def _run_router_if_owned() -> None:
+    """Route this poll's vote alerts now when the notification router owns
+    delivery, rather than leaving them for the ArkLeg ingester's next poll.
+    Its own session, fail-isolated like the ArkLeg ingester's router pass."""
+    try:
+        async with session_scope() as rdb:
+            await run_router_if_owned(rdb)
+    except Exception:
+        logger.exception("notification router failed; continuing")
+
+
 async def poll_once(*, include_stale_incomplete: bool | None = None) -> None:
     global _last_roster_fingerprint, _last_repair_monotonic
     now_mono = time.monotonic()
@@ -335,10 +347,7 @@ async def poll_once(*, include_stale_incomplete: bool | None = None) -> None:
             repair = _should_repair_stale_incomplete(fp, now_monotonic=now_mono)
         else:
             repair = include_stale_incomplete
-        if _last_roster_fingerprint is None:
-            _last_roster_fingerprint = fp
-            _last_repair_monotonic = now_mono
-        elif repair:
+        if _last_roster_fingerprint is None or repair:
             _last_roster_fingerprint = fp
             _last_repair_monotonic = now_mono
         pending = await _discover_pending(db, include_stale_incomplete=repair)
@@ -408,7 +417,11 @@ async def poll_once(*, include_stale_incomplete: bool | None = None) -> None:
                 )
         await db.commit()
         if inserted:
+            # The legacy notifier mails only what it owns (events outside
+            # every router window); it reads the windows, not this service's
+            # environment, so nothing needs setting here for the cutover.
             await dispatch_pending_alerts(db)
+            await _run_router_if_owned()
 
     logger.info(
         "vote ingester: inserted=%d members=%d skipped_empty=%d",
@@ -428,7 +441,7 @@ async def main(argv: list[str] | None = None) -> None:
         format="%(asctime)s %(levelname)s %(name)s: %(message)s",
     )
     if args.once:
-        await poll_once(include_stale_incomplete=True if args.repair_incomplete else False)
+        await poll_once(include_stale_incomplete=bool(args.repair_incomplete))
         return
     logger.info(
         "arkleg vote ingester starting; poll every %ss by day and %ss at night",

@@ -15,6 +15,7 @@ import os
 from collections.abc import AsyncIterator
 from pathlib import Path
 
+import asyncpg
 import pytest
 import pytest_asyncio
 from alembic.config import Config
@@ -204,6 +205,32 @@ def _meeting_alert_floor_off(monkeypatch) -> None:
     from legtrack_platform.workers import alert_events
 
     monkeypatch.setattr(alert_events, "_MEETING_ALERT_FLOOR", datetime.date(2000, 1, 1))
+
+
+@pytest_asyncio.fixture
+async def router_window() -> AsyncIterator[None]:
+    """An open alert router window that covers every event, removed afterwards.
+
+    The notification router routes an event (other than the policy-routed
+    types) only inside a window, and the legacy notifier only outside one
+    (workers/alert_router_cutover.py). Tests of the full router ask for this;
+    tests of the legacy notifier must not, and the windows are cleared after
+    each use so they never see one.
+    """
+
+    async def _run(sql: str) -> None:
+        conn = await asyncpg.connect(TEST_DB_DSN)
+        try:
+            await conn.execute(sql)
+        finally:
+            await conn.close()
+
+    await _run("DELETE FROM alert_router_windows")
+    await _run("INSERT INTO alert_router_windows (started_at) VALUES ('2000-01-01+00')")
+    try:
+        yield
+    finally:
+        await _run("DELETE FROM alert_router_windows")
 
 
 @pytest_asyncio.fixture

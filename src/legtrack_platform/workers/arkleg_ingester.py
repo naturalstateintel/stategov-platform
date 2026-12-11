@@ -40,8 +40,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import storage
 from ..action_signals import amendment_refs, classify_amendment_action
+from ..acts_register import ACT_NOTICE_PATTERN, ACTS_RULE
 from ..agenda_positions import HTML_ITEM_ORDER_OFFSET
 from ..arkleg_committees import CODE_ALIAS_PREFIX, COMMITTEES, committee_code, known_names
+from ..bill_outcome import REVIVAL_PATTERN, WITHDRAWAL_PATTERN
 from ..config import get_settings
 from ..db import session_scope
 from ..meeting_filters import real_meeting_sql
@@ -67,6 +69,7 @@ from . import (
     arkleg_html_calendar,
     blr_validator,
     cadence,
+    sos_acts_reconciler,
 )
 from .action_completeness import hold_destructive_snapshot, missing_occurrences
 from .agenda_pdf_extractor import (
@@ -75,6 +78,7 @@ from .agenda_pdf_extractor import (
     extract_text,
 )
 from .alert_events import emit_alert_events, emit_document_revised_events
+from .alert_router_cutover import CutoverConfigError, sync_router_window
 from .anomaly_detect import run_anomaly_detectors
 from .arkleg_html_calendar import (
     DocumentDiscovery,
@@ -90,12 +94,34 @@ from .notifier import dispatch_pending_alerts
 logger = logging.getLogger(__name__)
 
 
+async def _sync_alert_router_window(db: AsyncSession) -> None:
+    """Turn ALERT_ROUTER_ENABLED into the router window every sender reads
+    (workers/alert_router_cutover.py): on opens one, off closes it. Runs before
+    either sender, on the poll's session, so both see the same boundary and the
+    events this poll just wrote are on the right side of it.
+
+    This service is the only one that opens or closes a window. A cutover
+    instant that cannot be read opens nothing, so the legacy notifier keeps
+    every event; that is logged on every poll until it is fixed. A database
+    error is not caught: both senders read the same table, so neither could
+    run safely without it.
+    """
+    try:
+        await sync_router_window(db)
+    except CutoverConfigError:
+        logger.exception(
+            "alert router cutover: no window opened; the legacy notifier keeps delivering"
+        )
+
+
 async def _run_notification_router() -> None:
     """The unified router pass, in its own session so it commits on its own
     schedule. With ALERT_ROUTER_ENABLED off it still runs for the policy-routed
     alert types (a bill added to a watch list, every new bill filed), which no
-    other pass delivers. Fail-isolated: a router problem never fails the poll
-    or the legacy notifier."""
+    other pass delivers. With it on, the pass also routes every event created
+    inside the router window; the legacy notifier, which ran just before,
+    selected none of those. Fail-isolated: a router problem never fails the
+    poll or the legacy notifier."""
     try:
         async with session_scope() as rdb:
             if get_settings().alert_router_enabled:
@@ -941,12 +967,34 @@ async def _refresh_bill_disposition(
     unscoped run would clobber every MS disposition back to 'pending' each
     15-minute AR poll (MS dispositions come from LegiScan status_id via the
     MS ingester's own deriver).
+
+    Two rules read more than the latest action. A bill the official Acts
+    register lists (acts_register, filled by workers/sos_acts_reconciler) is
+    enacted even when the action feed never said so. And a bill its author
+    withdrew stays withdrawn until a later action revives it
+    (bill_outcome): a stray procedural row after the withdrawal must not put
+    a dead bill back among the moving ones. The same goes for a bill whose
+    actions say it "is now Act N".
     """
     await db.execute(
         text(
             """
             UPDATE bills b
             SET disposition = CASE
+                WHEN EXISTS (
+                    SELECT 1 FROM anomalies ar
+                    WHERE ar.rule = :acts_rule
+                      AND ar.payload->>'bill_uuid' = CAST(b.id AS text))
+                    THEN 'enacted'
+                -- An Act stays an Act. ArkLeg posts stray rows dated after
+                -- "Notification that HB1071 is now Act 159"; the latest
+                -- action alone would put the Act back among pending bills.
+                WHEN EXISTS (
+                    SELECT 1 FROM bill_actions e
+                    WHERE e.bill_id = b.id
+                      AND e.validation_status IN ('clean','approved')
+                      AND e.action_description ~* :act_notice)
+                    THEN 'enacted'
                 WHEN b.status ILIKE '%vetoed%'
                     THEN 'vetoed'
                 WHEN b.status ILIKE '%approved by the governor%'
@@ -956,8 +1004,13 @@ async def _refresh_bill_disposition(
                   OR b.status ILIKE '%becomes act %'
                   OR b.status ILIKE '%became act %'
                     THEN 'enacted'
+                -- A resolution is "READ AND ADOPTED." An amendment "read and
+                -- adopted and the bill ordered engrossed" enacts nothing.
                 WHEN b.status ILIKE '%read and adopted%'
+                 AND b.status NOT ILIKE '%amendment%'
                     THEN 'enacted'
+                WHEN b.status ~* :withdrawal
+                    THEN 'withdrawn'
                 -- "Withdrawn from Committee and placed on 2nd reading for
                 -- purpose of amendment", "Amendment #2 was withdrawn" and
                 -- "Objection Withdrawn" are not the bill being withdrawn.
@@ -976,6 +1029,20 @@ async def _refresh_bill_disposition(
                       AND b.status NOT ILIKE '%expunge%'
                       AND b.status NOT ILIKE '%reconsidera%')
                     THEN 'died_at_sine_die'
+                -- The author withdrew the bill and nothing since revived it,
+                -- whatever the latest action says.
+                WHEN EXISTS (
+                    SELECT 1 FROM bill_actions w
+                    WHERE w.bill_id = b.id
+                      AND w.validation_status IN ('clean','approved')
+                      AND w.action_description ~* :withdrawal
+                      AND NOT EXISTS (
+                          SELECT 1 FROM bill_actions r
+                          WHERE r.bill_id = b.id
+                            AND r.validation_status IN ('clean','approved')
+                            AND (r.action_date, r.sequence) > (w.action_date, w.sequence)
+                            AND r.action_description ~* :revival))
+                    THEN 'withdrawn'
                 ELSE 'pending'
             END
             FROM sessions s
@@ -985,7 +1052,14 @@ async def _refresh_bill_disposition(
                    OR s.id = ANY(CAST(:session_ids AS uuid[])))
             """
         ),
-        {"juris": jurisdiction, "session_ids": session_ids},
+        {
+            "juris": jurisdiction,
+            "session_ids": session_ids,
+            "acts_rule": ACTS_RULE,
+            "act_notice": ACT_NOTICE_PATTERN,
+            "withdrawal": WITHDRAWAL_PATTERN,
+            "revival": REVIVAL_PATTERN,
+        },
     )
     logger.info("bills: disposition refreshed (%s)", jurisdiction)
 
@@ -2409,6 +2483,11 @@ async def poll_once(*, full: bool = True) -> None:
                 logger.exception("audit retention sweep failed; continuing")
 
         await emit_alert_events(db)
+        # The delivery boundary first, then the two senders. Each event has
+        # exactly one of them as its owner: the legacy notifier selects only
+        # what is outside every router window, the router only what is inside
+        # one, so running both in a poll never mails an event twice.
+        await _sync_alert_router_window(db)
         await dispatch_pending_alerts(db)
         await _run_notification_router()
         await run_anomaly_detectors(db)
@@ -2430,6 +2509,12 @@ async def poll_once(*, full: bool = True) -> None:
                 await arkleg_fiscal_impacts.run_pass(code, _connect)
             except Exception:
                 logger.exception("fiscal impact ingest failed for %s; continuing", code)
+
+    # The official Acts register against stored bills, once a day. Outside the
+    # poll's transaction (it reads ArkLeg web pages) and never raises. A no-op
+    # unless SOS_ACTS_ENABLED.
+    if full:
+        await sos_acts_reconciler.run_if_due()
 
     # Only a poll that got this far marks the listing as seen and keeps the
     # downloads, so after a failed poll the next one sees the same files as

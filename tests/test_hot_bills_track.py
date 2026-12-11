@@ -215,6 +215,7 @@ async def test_sms_preferences_toggle_hot_bills_only(org_ctx):
 
 
 @pytest.mark.asyncio
+@pytest.mark.usefixtures("router_window")
 async def test_sms_only_for_hot_bills_and_other_channels_unchanged(rdb):
     uid, clerk, phone = await _sms_user(hot_only=True)
     org = await _org(clerk, FLOOR_RULES)
@@ -249,6 +250,7 @@ async def test_sms_only_for_hot_bills_and_other_channels_unchanged(rdb):
 
 
 @pytest.mark.asyncio
+@pytest.mark.usefixtures("router_window")
 async def test_hot_bills_only_off_texts_every_bill(rdb, org_ctx):
     _uid, clerk, phone = await _sms_user(hot_only=True)
     org = await _org(clerk, FLOOR_RULES)
@@ -270,6 +272,7 @@ async def test_hot_bills_only_off_texts_every_bill(rdb, org_ctx):
 
 
 @pytest.mark.asyncio
+@pytest.mark.usefixtures("router_window")
 async def test_personal_alerts_use_personal_pins(rdb):
     uid, _clerk, _phone_number = await _sms_user(hot_only=True)
     await _q(
@@ -316,6 +319,7 @@ async def _floor_sequence(org: str, bill: uuid.UUID, now: datetime, rdb) -> list
 
 
 @pytest.mark.asyncio
+@pytest.mark.usefixtures("router_window")
 async def test_floor_sequence_collapses_into_one_text(rdb):
     uid, clerk, phone = await _sms_user(hot_only=True)
     org = await _org(clerk, FLOOR_RULES)
@@ -342,6 +346,7 @@ async def test_floor_sequence_collapses_into_one_text(rdb):
 
 
 @pytest.mark.asyncio
+@pytest.mark.usefixtures("router_window")
 async def test_floor_sequence_collapses_into_one_push_and_one_email(rdb, monkeypatch):
     uid, clerk, _phone_number = await _sms_user(hot_only=True)
     org = await _org(clerk, FLOOR_RULES)

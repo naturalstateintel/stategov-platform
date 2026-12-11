@@ -44,6 +44,7 @@ from __future__ import annotations
 
 import copy
 import re
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, time, timedelta
 from typing import Any
@@ -1035,20 +1036,193 @@ def quiet_hours_release(schedule: dict[str, Any], now: datetime) -> datetime | N
     return release.astimezone(UTC)
 
 
+def quiet_release_all(schedules: Iterable[dict[str, Any]], when: datetime) -> datetime | None:
+    """When every quiet window holding `when` has ended (UTC), or None when none holds it.
+
+    Several schedules can each have a say (a member's own and an
+    organization's, see `resolve_personal_scoped_policy`). Leaving one quiet
+    window can land inside another, so the release is pushed forward until no
+    schedule holds it. Each schedule is read on its own clock (its `timezone`).
+    """
+    held = [s for s in schedules if (s.get("quiet_hours") or {}).get("enabled")]
+    release: datetime | None = None
+    at = when
+    # Every pass moves `at` forward to the end of a window; a handful of
+    # schedules settle in a few passes, and the bound keeps a set of windows
+    # that between them cover the whole day from looping.
+    for _ in range(4 * len(held) + 1):
+        later = [r for r in (quiet_hours_release(s, at) for s in held) if r is not None]
+        if not later:
+            break
+        at = release = max(later)
+    return release
+
+
 def scheduled_for(
-    cadence: str, channel: str, schedule: dict[str, Any], now: datetime
+    cadence: str,
+    channel: str,
+    schedule: dict[str, Any],
+    now: datetime,
+    *,
+    also_quiet: Sequence[dict[str, Any]] = (),
 ) -> tuple[datetime, str]:
     """(when, window tag) a delivery of `cadence` on `channel` falls due.
 
-    In-app is never held. External immediate deliveries wait the 60-second
-    burst window, or until quiet hours end. Digests wait for the next slot.
+    In-app is never held. Nothing external is due inside quiet hours:
+
+    - an immediate delivery waits the 60-second burst window, and when now or
+      the end of that window is inside quiet hours it waits until they end;
+    - a digest waits for the next slot, and a slot that falls inside quiet
+      hours (an hourly digest overnight, say) waits until they end too.
+
+    Quiet hours are those of `schedule` plus every schedule in `also_quiet`,
+    each on its own timezone.
     """
+    holds = (schedule, *also_quiet)
     if cadence == DIGEST:
         when = next_digest_at(schedule, now)
+        if channel != "in_app":
+            when = quiet_release_all(holds, when) or when
         return when, f"digest:{when.isoformat()}"
     if channel == "in_app":
         return now, "now"
-    release = quiet_hours_release(schedule, now)
+    burst = now + IMMEDIATE_COALESCE
+    release = quiet_release_all(holds, now) or quiet_release_all(holds, burst)
     if release is not None:
         return release, f"quiet:{release.isoformat()}"
-    return now + IMMEDIATE_COALESCE, "burst"
+    return burst, "burst"
+
+
+# ── Personal-scoped events for an organization member ─────────────────────
+
+_LOUDNESS = {OFF: 0, DIGEST: 1, IMMEDIATE: 2}
+
+
+@dataclass(frozen=True)
+class WorkspaceVoice:
+    """One workspace's say over a member's alerts.
+
+    `tenant_key` is None for the personal workspace, `org:<id>` for an
+    organization the member actively belongs to. `policy` is the member's
+    effective policy there. `saved_at` is when the member's own policy row in
+    that workspace was last saved, None when they have no row there.
+    """
+
+    tenant_key: str | None
+    policy: EffectiveAlertPolicy
+    saved_at: datetime | None = None
+
+
+def resolve_personal_scoped_policy(
+    personal: WorkspaceVoice, orgs: Sequence[WorkspaceVoice]
+) -> tuple[EffectiveAlertPolicy, tuple[dict[str, Any], ...]]:
+    """The policy for an event that belongs to a person, not to a workspace.
+
+    A bill someone tracks or a committee they follow emits events with no
+    tenant (`alert_events.tenant_key IS NULL`). Routing those on the personal
+    policy alone ignores what the person set up inside their organization,
+    which is where most members keep their alert settings. This says which
+    settings apply. Pure: same inputs, same answer.
+
+    Returns (policy, extra quiet schedules). `orgs` must hold only the
+    organizations the person actively belongs to; the caller decides that, and
+    nothing here reads any other organization.
+
+    Not a member of any organization: the personal policy, unchanged.
+
+    Otherwise, per (category, channel) cell:
+
+    1. The settings the person saved most recently win. Among the workspaces
+       where they have a policy row of their own (personal or any of their
+       organizations), the one saved last supplies every cell. A tie goes to
+       the personal workspace, then to the lowest organization key.
+    2. With no row of their own anywhere, nobody has chosen: the cell is the
+       quietest of their organizations' effective cells (off, then digest,
+       then immediate; a tie goes to the lowest organization key). Email is
+       also no louder than the legacy per-type map, when the map speaks for
+       the category, so a default never mails more than the account's
+       existing email preferences allow.
+    3. Locks always apply and only ever quieten. Every cell an organization
+       locked (for everyone, or an admin for this member) caps the result: a
+       locked cadence quieter than (or equal to) the cell replaces it and the
+       cell reports locked. A lock is never dropped because another workspace
+       supplied the cell, and never makes a personal alert louder.
+
+    Digest schedule: an organization's locked schedule wins (the lowest key
+    when several lock one); otherwise the schedule of the workspace that
+    supplied the cells in rule 1; otherwise the lowest-keyed organization's.
+
+    Quiet hours: every workspace's quiet hours hold an external delivery, not
+    only the chosen schedule's. The schedules returned second are the others
+    with quiet hours on; pass them to `scheduled_for(also_quiet=...)`.
+
+    Consent and plan gates are the personal ones: the event is the person's,
+    so their own account decides what can be delivered.
+    """
+    orgs = sorted(orgs, key=lambda v: v.tenant_key or "")
+    if not orgs:
+        return personal.policy, ()
+
+    saved = [v for v in (personal, *orgs) if v.saved_at is not None]
+    chosen: WorkspaceVoice | None = None
+    if saved:
+        chosen = min(
+            saved,
+            key=lambda v: (
+                -v.saved_at.timestamp(),  # type: ignore[union-attr]
+                v.tenant_key is not None,
+                v.tenant_key or "",
+            ),
+        )
+
+    blocks = personal.policy.channel_blocks
+    rules: dict[str, dict[str, EffectiveCell]] = {}
+    for cat in CATEGORY_KEYS:
+        row: dict[str, EffectiveCell] = {}
+        for ch in CHANNEL_KEYS:
+            if chosen is not None:
+                base = chosen.policy.cell(cat, ch)
+                cadence, source, locked = base.cadence, base.source, base.locked
+            else:
+                cells = [v.policy.cell(cat, ch) for v in orgs]
+                mine = personal.policy.cell(cat, ch)
+                if ch == "email" and mine.source != "system_default":
+                    # The legacy per-type map, read as the personal email row.
+                    cells.append(mine)
+                base = min(cells, key=lambda c: _LOUDNESS[c.cadence])
+                cadence, source, locked = base.cadence, base.source, base.locked
+            for voice in orgs:
+                cell = voice.policy.cell(cat, ch)
+                if cell.locked and _LOUDNESS[cell.cadence] <= _LOUDNESS[cadence]:
+                    if cell.cadence != cadence or not locked:
+                        source = cell.source
+                    cadence, locked = cell.cadence, True
+            blocked = blocks.get(ch)
+            row[ch] = EffectiveCell(
+                cadence=cadence,
+                source=source,
+                locked=locked,
+                deliverable=blocked is None and cadence != OFF,
+                blocked_reason=blocked,
+            )
+        rules[cat] = row
+
+    locking = next((v for v in orgs if v.policy.digest_schedule_locked), None)
+    schedule_voice = locking or chosen or orgs[0]
+    schedule = schedule_voice.policy.digest_schedule
+    also_quiet = tuple(
+        v.policy.digest_schedule
+        for v in (personal, *orgs)
+        if v is not schedule_voice
+        and (v.policy.digest_schedule.get("quiet_hours") or {}).get("enabled")
+    )
+    return (
+        EffectiveAlertPolicy(
+            rules=rules,
+            digest_schedule=copy.deepcopy(schedule),
+            digest_schedule_source=schedule_voice.policy.digest_schedule_source,
+            digest_schedule_locked=schedule_voice.policy.digest_schedule_locked,
+            channel_blocks=dict(blocks),
+        ),
+        also_quiet,
+    )

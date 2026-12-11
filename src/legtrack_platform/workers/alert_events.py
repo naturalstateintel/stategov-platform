@@ -52,6 +52,7 @@ from ..agenda_positions import agenda_rank_join
 from ..alert_policy import NEW_BILLS_TENANT_KEY
 from ..config import get_settings
 from ..editorial_overlays import event_date
+from ..hidden_bill_resurface import resurface_amended_bills
 from ..watch_terms import generic_sql
 from .editorial_events import action_keys, reconcile_editorial_events
 
@@ -219,6 +220,14 @@ async def emit_alert_events(db: AsyncSession) -> None:
     # always NULL). Tenant rows get no-backfill date gates where a fact date
     # exists; per-user rows keep their historical semantics.
     await reconcile_editorial_events(db)
+    # A bill hidden before its newest amendment comes back first, so the
+    # emitters below (which leave hidden bills out) report that amendment.
+    # Fail-isolated: a problem here must not stop the alerts.
+    try:
+        async with db.begin_nested():
+            await resurface_amended_bills(db)
+    except Exception:
+        logger.exception("hidden-bill resurface failed; continuing")
     status = (
         await db.execute(
             text(

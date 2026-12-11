@@ -27,6 +27,10 @@ from tests.conftest import TEST_DB_DSN, TEST_DB_URL
 
 CT = ZoneInfo("America/Chicago")
 
+# Every test here is of the full router, which routes an event only inside a
+# router window (workers/alert_router_cutover.py).
+pytestmark = pytest.mark.usefixtures("router_window")
+
 
 # What each test made, removed again after it so the legacy notifier's own
 # tests never see these users, subscribers or events.

@@ -29,6 +29,7 @@ from datetime import date, datetime
 from typing import Any
 from zoneinfo import ZoneInfo
 
+from ..bill_outcome import is_author_withdrawal
 from .legiscan_versions_ingester import _parse_legiscan_date
 
 # LegiScan history/vote dates are date-only. Anchor them at midnight CENTRAL
@@ -186,6 +187,7 @@ def derive_ms_disposition(
                       died_at_sine_die
       3 Enrolled   -> pending (awaiting governor even post-adjournment; a
                       later dataset refresh flips it to 4/5)
+      1/2 + "Withdrawn by author" as the last action -> withdrawn
       1/2 + sine_die -> the same died_* split (MS marks deadline deaths with
                       "Died In Committee" actions; everything else still
                       pending at adjournment died at sine die)
@@ -202,6 +204,10 @@ def derive_ms_disposition(
         return "died_in_committee" if died else "died_at_sine_die"
     if status == _STATUS_ENROLLED:
         return "pending"
+    # LegiScan has no "withdrawn" status: a bill its author pulled stays
+    # Introduced/Engrossed there. The action text says it (bill_outcome).
+    if is_author_withdrawal(last_action_text):
+        return "withdrawn"
     if sine_die:
         return "died_in_committee" if died else "died_at_sine_die"
     return "pending"

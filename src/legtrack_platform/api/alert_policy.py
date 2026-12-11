@@ -1205,8 +1205,6 @@ async def patch_member_policy(
         raise _stale(row["revision"] if row else 0)
     doc = member_doc(row, None, ws.tenant_key)
     new_doc = apply_member_patch(doc, org, patch, actor=ACTOR_ADMIN)
-    before = resolve_alert_policy(org, doc, None)
-    after = resolve_alert_policy(org, new_doc, None)
     changes = diff_paths(json.loads(_doc_key(doc)), json.loads(_doc_key(new_doc)))
     if changes:
         await _write_member_row(db, target.id, ws.tenant_key, new_doc, actor.id)
@@ -1218,16 +1216,9 @@ async def patch_member_policy(
             changes,
             target_user_id=target.clerk_user_id,
         )
-    touched = _touched_email_categories(patch, after, include_post_legacy=False)
-    if changes or touched:
-        await _mirror_email_to_legacy(
-            db,
-            target,
-            before,
-            after,
-            include_post_legacy=False,
-            touched_categories=touched,
-        )
+    # W108/B6: Do NOT mirror org-admin edits of a member's org policy into
+    # global users.email_event_cadences. Mirroring leaks org-specific policy
+    # into the member's personal tracked-bill mail and other org workspaces.
     # Commit either way: a no-op wrote nothing and only releases the row lock.
     await db.commit()
     org, row, doc, effective, consent, facts = await _resolved_for(db, target, ws.tenant_key)

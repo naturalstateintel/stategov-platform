@@ -74,6 +74,21 @@ def _explainer(rule: str, payload: dict[str, Any]) -> str:
     if rule == "blr_metadata_guard":
         kept = ", ".join(payload.get("kept_fields") or []) or "fields"
         return f"Kept the prior {kept}: the source update emptied, cut or changed it."
+    if rule == "acts_register_reconciliation":
+        approved = payload.get("approved_date")
+        return (
+            f"{payload.get('bill_id', 'A bill')} is Act {payload.get('act_number', '?')} in the "
+            "official Acts register"
+            + (f", approved {approved}" if approved else "")
+            + f". The action feed left it {payload.get('previous_disposition', 'pending')}; "
+            "it is now recorded as enacted."
+        )
+    if rule == "acts_register_conflict":
+        return (
+            f"{payload.get('bill_id', 'A bill')} is Act {payload.get('recorded_act_number', '?')} "
+            f"on record but Act {payload.get('register_act_number', '?')} in the official Acts "
+            "register. Nothing was changed."
+        )
     if rule == "source_targeted_correction":
         return (
             f"Source corrected {payload.get('missing_count', '?')} previously published "
