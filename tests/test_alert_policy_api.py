@@ -647,7 +647,7 @@ async def test_org_patch_mirrors_email_preset_and_rules_to_legacy_map(org_ctx):
 
 
 @pytest.mark.asyncio
-async def test_admin_member_patch_mirrors_email_rule_to_legacy_map(org_ctx):
+async def test_admin_member_patch_does_not_overwrite_member_global_legacy_map(org_ctx):
     org, admin, member = f"org_{_run()}", f"user_a{_run()}", f"user_m{_run()}"
     await _seed_user(admin, f"{admin}@example.com")
     member_id = await _seed_user(
@@ -663,5 +663,5 @@ async def test_admin_member_patch_mirrors_email_rule_to_legacy_map(org_ctx):
     assert r.status_code == 200, r.text
     (row,) = await _q("SELECT email_event_cadences FROM users WHERE id = $1", member_id)
     cadences = json.loads(row["email_event_cadences"])
-    assert "document_added" not in cadences
-    assert "document_revised" not in cadences
+    assert cadences.get("document_added") == "immediate"
+    assert cadences.get("document_revised") == "immediate"

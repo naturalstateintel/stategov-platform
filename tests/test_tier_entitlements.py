@@ -261,6 +261,7 @@ async def test_preferences_page_unsubscribe_is_open_and_resubscribe_needs_a_plan
 
 
 @pytest.mark.asyncio
+@pytest.mark.usefixtures("router_window")
 async def test_router_suppresses_texts_for_a_free_org(rdb, plans):
     _uid, clerk = await _user(phone=_phone())
     org = await _org_with(clerk, SMS_LOCK)
@@ -277,6 +278,7 @@ async def test_router_suppresses_texts_for_a_free_org(rdb, plans):
 
 
 @pytest.mark.asyncio
+@pytest.mark.usefixtures("router_window")
 async def test_router_suppresses_texts_after_a_downgrade(rdb, plans):
     _uid, clerk = await _user(phone=_phone())
     org = await _org_with(clerk, SMS_LOCK)
@@ -298,6 +300,7 @@ async def test_router_suppresses_texts_after_a_downgrade(rdb, plans):
 
 
 @pytest.mark.asyncio
+@pytest.mark.usefixtures("router_window")
 async def test_router_org_plan_decides_org_texts(rdb, plans):
     _uid, clerk = await _user(phone=_phone())
     org = await _org_with(clerk, SMS_LOCK)
@@ -548,6 +551,7 @@ async def test_org_outage_refuses_text_and_email_writes(org_ctx, texts, plans):
 
 
 @pytest.mark.asyncio
+@pytest.mark.usefixtures("router_window")
 async def test_org_outage_defers_texts_in_the_router(rdb, plans):
     _uid, clerk = await _user(phone=_phone())
     org = await _org_with(clerk, SMS_LOCK)
@@ -691,6 +695,7 @@ async def test_free_account_subscriber_preferences_cannot_widen(org_ctx, free_so
 
 
 @pytest.mark.asyncio
+@pytest.mark.usefixtures("router_window")
 async def test_router_suppresses_subscriber_mail_to_a_free_account(
     rdb, monkeypatch, free_solo, memberships
 ):

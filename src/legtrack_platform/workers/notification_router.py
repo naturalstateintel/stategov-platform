@@ -3,7 +3,8 @@
 Two steps, both behind `ALERT_ROUTER_ENABLED` (off by default):
 
 1. `route_pending_events` reads `alert_events` inside the dispatch floor that
-   have not been routed yet, works out who should hear about each one, resolves
+   have not been routed yet and that are this router's to deliver (see "Which
+   events" below), works out who should hear about each one, resolves
    each recipient's alert policy (`alert_policy.resolve_alert_policy`) and writes
    one `notification_deliveries` row per (event, recipient, channel):
 
@@ -27,10 +28,38 @@ Two steps, both behind `ALERT_ROUTER_ENABLED` (off by default):
      throttles to 4 requests a second, and quarantines a message still unsent
      after 23 hours (Resend keeps idempotency keys for 24).
 
-Running alongside the legacy notifier: both write the same receipts table,
-keyed (event, recipient), and each skips a pair the other already holds. The
-provider idempotency key is the batch id in the legacy format, so if the legacy
-pass ever re-sends one of this router's unsent batches, Resend drops the copy.
+Which events (wave 108, workers/alert_router_cutover.py): every event has one
+sender. The policy-routed types below are always this router's. Any other type
+is this router's only when it was created inside a router window
+(`alert_router_windows`, opened by the first poll with ALERT_ROUTER_ENABLED on
+and closed by the first poll with it off) and the legacy notifier has not
+touched the row; the legacy passes select only what is outside every window
+and not in this ledger. So turning the flag on routes nothing that already
+existed, and the two senders never mail the same event.
+
+Underneath that, both still write the same receipts table, keyed (event,
+recipient), and each skips a pair the other already holds. The provider
+idempotency key is the batch id in the legacy format, so if the legacy pass
+ever re-sent one of this router's unsent batches, Resend would drop the copy.
+
+Who is told, for the types the legacy notifier used to mail: the same people.
+An account an event belongs to; the members on a tenant's notify list
+(`notify_clerk_user_ids`), in an organization on their policy there; and the
+addresses on that list that are no account's (`notify_emails`), by email on
+the tenant's own cadence. A member who muted the bill (one tap,
+`org_bill_alert_mutes`) keeps only the in-app row. ALERT_EMAIL_ONLY_TO is
+honored at send time.
+
+An event that is a person's own (`tenant_key IS NULL`, or their `user:`
+tenant) has no workspace to take a policy from. For someone in no
+organization it is their personal policy. For an organization member it is
+`alert_policy.resolve_personal_scoped_policy`: the settings they saved most
+recently (personal or in an organization they belong to), capped by every lock
+their organizations set, held by every one of those workspaces' quiet hours.
+
+Quiet hours are enforced twice: when a delivery is scheduled, and again when
+its batch falls due (`_quiet_hold`), because a batch is sent by the first poll
+after it is due and quiet hours can be switched on in between.
 
    - `SmsAdapter` (Wave 3) texts each due batch as one message of at most 320
      characters with a link into the app. Consent is checked again at send
@@ -93,6 +122,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..alert_policy import (
     BLOCK_PLAN_REQUIRED,
+    CATEGORY_KEYS,
     CHANNEL_FEATURES,
     DIGEST,
     IMMEDIATE,
@@ -102,8 +132,12 @@ from ..alert_policy import (
     SYSTEM_DEFAULT_SCHEDULE,
     ConsentState,
     EffectiveAlertPolicy,
+    WorkspaceVoice,
     category_for,
+    quiet_release_all,
     resolve_alert_policy,
+    resolve_personal_scoped_policy,
+    schedule_body,
     scheduled_for,
 )
 from ..alert_transports import (
@@ -126,13 +160,16 @@ from ..config import get_settings
 from ..email_links import normalize_email
 from ..entitlements import workspace_feature, workspace_parties
 from . import watchlist_additions
+from .alert_router_cutover import ROUTER_OWNED_SQL, UNROUTED_SQL, open_window
 from .list_alerts import ListAlertGate
 from .live_bill_pings import NOT_WALLED_SQL, ORG_ACTIVE_MEMBER_SQL
 from .notifier import (
+    _LEGACY_PASS_EVENT_TYPES,
     _RESEND_MIN_INTERVAL_S,
     HOT_BILL_IMMEDIATE_TYPES,
     LIVE_ONLY_EVENT_TYPES,
     SUBSCRIBABLE_EVENT_TYPES,
+    _alert_email_allowed,
     _bill_app_url,
     _esc,
     _normalize_or_skip,
@@ -163,6 +200,22 @@ EXTERNAL_EVENT_TYPES: frozenset[str] = frozenset(SUBSCRIBABLE_EVENT_TYPES) | {
     "new_bill_filed",
 }
 
+# The cutover guard (wave 108). Inside a router window the legacy notifier
+# selects nothing, so every type it can mail must be one this router can mail:
+# categorized (or it is marked `uncategorized` and dropped) and external (or it
+# never leaves the app). Checked at import, so a type added to the legacy
+# lists without a category fails the deploy instead of silently losing mail.
+_UNCOVERED_LEGACY_TYPES = sorted(
+    t
+    for t in _LEGACY_PASS_EVENT_TYPES
+    if category_for(t) is None or t not in EXTERNAL_EVENT_TYPES
+)
+if _UNCOVERED_LEGACY_TYPES:
+    raise RuntimeError(
+        "the notification router cannot deliver these legacy notifier event types: "
+        f"{_UNCOVERED_LEGACY_TYPES}"
+    )
+
 # Serializes the routing step across workers; the adapters lock row by row.
 _ROUTE_LOCK = 52704322
 _SCAN_LIMIT = 1000
@@ -189,6 +242,13 @@ REASON_MAIL_KILLED = "org_mail_kill"
 # A watchlist_bill_added row whose member can no longer read the list, or
 # whose bill is no longer on it.
 REASON_NOT_WANTED = "no_longer_on_list"
+# ALERT_EMAIL_ONLY_TO is set and does not list the address (the legacy
+# notifier retires such a row unsent; this is the same gate).
+REASON_NOT_ALLOWLISTED = "not_allowlisted"
+
+# The recipient key of an address on a tenant's notify list that is no
+# account's (`tenant_watch_settings.notify_emails`): `addr:<address>`.
+_LITERAL_PREFIX = "addr:"
 
 # A batch still `sending` this long after it fell due was interrupted mid-call.
 # SMS and push have no provider idempotency key, so it is quarantined, never
@@ -222,6 +282,10 @@ class _Recipient:
     channels: tuple[str, ...] = ROUTED_CHANNELS
     # The workspace whose policy and Hot Bills apply: NULL (personal) or `org:<id>`.
     workspace: str | None = None
+    # Other schedules whose quiet hours also hold this recipient's external
+    # deliveries (alert_policy.resolve_personal_scoped_policy).
+    also_quiet: tuple[dict, ...] = ()
+    clerk_user_id: str | None = None
 
 
 @dataclass
@@ -247,6 +311,8 @@ class DrainResult:
     suppressed: int = 0
     quarantined: int = 0
     messages: int = 0
+    # Deliveries put back because they fell due inside quiet hours.
+    held: int = 0
     devices_invalidated: int = 0
     reasons: dict[str, int] = field(default_factory=dict)
 
@@ -270,6 +336,10 @@ class _PolicyCache:
         self._policies: dict[tuple[uuid.UUID, str | None], EffectiveAlertPolicy] = {}
         self._hot_only: dict[uuid.UUID, bool] = {}
         self._hot: dict[tuple[uuid.UUID, str | None], frozenset[str]] = {}
+        self._saved: dict[tuple[uuid.UUID, str | None], datetime | None] = {}
+        self._orgs: dict[uuid.UUID, tuple[str, ...]] = {}
+        self._scoped: dict[uuid.UUID, tuple[EffectiveAlertPolicy, tuple[dict, ...]]] = {}
+        self._mutes: dict[tuple[str, str], tuple[frozenset[str], frozenset[str]]] = {}
         self.new_bill_audience: list[_Recipient] | None = None
 
     async def sms_allows_bill(
@@ -343,7 +413,140 @@ class _PolicyCache:
                 consent, account.clerk_user_id, tenant_key, unknown_allows=True
             )
             self._policies[key] = resolve_alert_policy(org, doc, consent)
+            # Only rows the member saved themselves count as the member's most-recent save
+            # for personal-scoped (tenant_key IS NULL) resolution; an org admin edit still
+            # caps via org/admin locks without taking over personal alert settings.
+            member_saved = row is not None and (
+                row.get("updated_by") is None or row.get("updated_by") == account.id
+            )
+            self._saved[key] = row["updated_at"] if member_saved else None
         return self._policies[key]
+
+    async def memberships(self, db: AsyncSession, account: _Account) -> tuple[str, ...]:
+        """The organizations (`org:<id>`) this account actively belongs to, sorted.
+
+        A member row that is not an outside reviewer's, in an organization that
+        has not walled the person off. Nothing else gives an organization a say
+        over someone's personal alerts: not a policy row left behind in an
+        organization they have since left, not a notify list that names them.
+        """
+        if account.id not in self._orgs:
+            found: tuple[str, ...] = ()
+            if account.clerk_user_id:
+                rows = await db.execute(
+                    text(
+                        """
+                        SELECT 'org:' || r.org_id
+                          FROM org_member_roles r
+                         WHERE r.user_id = :clerk AND r.role <> 'outside_reviewer'
+                           AND NOT EXISTS (
+                               SELECT 1 FROM org_restricted_users ru
+                                WHERE ru.clerk_org_id = r.org_id
+                                  AND (ru.clerk_user_id = r.user_id
+                                       OR lower(ru.email) = lower(CAST(:email AS text))))
+                         ORDER BY 1
+                        """
+                    ),
+                    {"clerk": account.clerk_user_id, "email": account.email},
+                )
+                found = tuple(rows.scalars())
+            self._orgs[account.id] = found
+        return self._orgs[account.id]
+
+    async def _voice(
+        self, db: AsyncSession, account: _Account, tenant_key: str | None
+    ) -> WorkspaceVoice:
+        policy = await self.policy(db, account, tenant_key)
+        return WorkspaceVoice(tenant_key, policy, self._saved[(account.id, tenant_key)])
+
+    async def personal_scoped(
+        self, db: AsyncSession, account: _Account
+    ) -> tuple[EffectiveAlertPolicy, tuple[dict, ...]]:
+        """The policy for an event that is this person's own (no tenant, or their
+        `user:` tenant), and the other schedules whose quiet hours hold it.
+
+        Outside any organization that is the personal policy. For a member it
+        is `alert_policy.resolve_personal_scoped_policy` over the personal
+        workspace and every organization they actively belong to.
+        """
+        if account.id not in self._scoped:
+            personal = await self._voice(db, account, None)
+            orgs = [
+                await self._voice(db, account, tenant_key)
+                for tenant_key in await self.memberships(db, account)
+            ]
+            self._scoped[account.id] = resolve_personal_scoped_policy(personal, orgs)
+        return self._scoped[account.id]
+
+    async def literal_policy(
+        self, db: AsyncSession, tenant_key: str, notify_cadence: str | None, address: str
+    ) -> EffectiveAlertPolicy:
+        """The policy of an address on a tenant's notify list that is no account's.
+
+        Email only, on the tenant's own cadence (`notify_cadence`), as the
+        legacy notifier sends it. In an organization the organization's locks
+        cap it and the organization's digest schedule (with its quiet hours)
+        times it, when it has set one.
+        """
+        org = await load_org_policy(db, tenant_key)
+        cadence, schedule = _subscriber_policy(notify_cadence or IMMEDIATE)
+        org_has_schedule = schedule_body((org or {}).get("digest_schedule")) is not None
+        consent = ConsentState(
+            email_present=True,
+            email_suppressed=await is_suppressed(db, address),
+            email_enabled=True,
+        )
+        consent = await with_plan(consent, None, tenant_key, unknown_allows=True)
+        doc = {
+            "rules": {
+                cat: {"email": {"cadence": cadence, "set_by": "user"}} for cat in CATEGORY_KEYS
+            },
+            "digest_schedule": None if org_has_schedule else schedule,
+            "digest_schedule_locked_by_admin": False,
+        }
+        return resolve_alert_policy(org, doc, consent)
+
+    async def muted(
+        self, db: AsyncSession, workspace: str, bill_key: str
+    ) -> tuple[frozenset[str], frozenset[str]]:
+        """Who muted this bill in this workspace (`org_bill_alert_mutes`):
+        (Clerk user ids, their lowercased addresses)."""
+        key = (workspace, bill_key.upper())
+        if key not in self._mutes:
+            rows = (
+                await db.execute(
+                    text(
+                        "SELECT m.user_id, lower(u.email) AS email FROM org_bill_alert_mutes m "
+                        "LEFT JOIN users u ON u.clerk_user_id = m.user_id "
+                        "WHERE m.tenant_key = :tk AND upper(m.bill_key) = :k"
+                    ),
+                    {"tk": key[0], "k": key[1]},
+                )
+            ).all()
+            self._mutes[key] = (
+                frozenset(r.user_id for r in rows if r.user_id),
+                frozenset(r.email.strip() for r in rows if r.email),
+            )
+        return self._mutes[key]
+
+    async def quiet_schedules(
+        self, db: AsyncSession, user_id: uuid.UUID | None, tenant_key: str | None
+    ) -> tuple[dict, ...]:
+        """The schedules whose quiet hours hold a delivery to this recipient in
+        this workspace. Read again when a batch falls due (the adapters), so
+        quiet hours switched on after routing still hold it."""
+        org_key = tenant_key if (tenant_key or "").startswith("org:") else None
+        if user_id is None:
+            org = await load_org_policy(db, org_key)
+            body = schedule_body((org or {}).get("digest_schedule"))
+            return (body,) if body is not None else ()
+        account = await self.account(db, user_id=user_id)
+        if account is None:
+            return ()
+        if org_key is not None:
+            return ((await self.policy(db, account, org_key)).digest_schedule,)
+        policy, also_quiet = await self.personal_scoped(db, account)
+        return (policy.digest_schedule, *also_quiet)
 
 
 def _subscriber_policy(cadence: str) -> tuple[str, dict]:
@@ -464,47 +667,12 @@ async def _recipients(
     if event.event_type == "watchlist_bill_added":
         return await _watchlist_recipients(db, event, cache)
     if event.user_id is not None:
+        # The person's own event (a bill they track, a committee they follow):
+        # no tenant, so no single workspace's policy is the obvious one.
         account = await cache.account(db, user_id=event.user_id)
         if account:
-            policy = await cache.policy(db, account, None)
-            out.append(_Recipient(f"user:{account.id}", account.id, None, policy))
-        return out
-    if tenant_key.startswith("user:"):
-        if not await gate.allows(db, event):
-            return out
-        account = await cache.account(db, clerk_id=tenant_key[5:])
-        if account:
-            policy = await cache.policy(db, account, None)
-            out.append(_Recipient(f"user:{account.id}", account.id, None, policy))
-        return out
-    if tenant_key.startswith("org:"):
-        if not await gate.allows(db, event):
-            return out
-        settings_row = (
-            await db.execute(
-                text(
-                    "SELECT notify_clerk_user_ids, notify_event_types FROM tenant_watch_settings "
-                    "WHERE tenant_key = :tk AND superseded_at IS NULL"
-                ),
-                {"tk": tenant_key},
-            )
-        ).first()
-        if settings_row is None:
-            return out
-        external_ok = _type_allowed(settings_row.notify_event_types, event.event_type)
-        clerk_ids = sorted(
-            {c for c in (settings_row.notify_clerk_user_ids or []) if isinstance(c, str) and c}
-        )
-        for clerk_id in clerk_ids:
-            account = await cache.account(db, clerk_id=clerk_id)
-            if account is None:
-                continue
-            policy = await cache.policy(db, account, tenant_key)
-            channels = ROUTED_CHANNELS if external_ok else ("in_app",)
-            out.append(
-                _Recipient(f"user:{account.id}", account.id, None, policy, channels, tenant_key)
-            )
-        return out
+            out.append(await _personal_recipient(db, cache, account))
+        return await _apply_mutes(db, event, cache, out)
     if tenant_key.startswith("sub:"):
         sub = (
             await db.execute(
@@ -529,6 +697,125 @@ async def _recipients(
                 ("email",),
             )
         )
+        return out
+    if not tenant_key:
+        return out
+    # A tenant's event: an organization's (`org:`), one person's (`user:`), or
+    # an integration's own tenant id.
+    if not await gate.allows(db, event):
+        return out
+    settings_row = (
+        await db.execute(
+            text(
+                "SELECT notify_emails, notify_clerk_user_ids, notify_event_types, "
+                "notify_cadence FROM tenant_watch_settings "
+                "WHERE tenant_key = :tk AND superseded_at IS NULL"
+            ),
+            {"tk": tenant_key},
+        )
+    ).first()
+    external_ok = settings_row is not None and _type_allowed(
+        settings_row.notify_event_types, event.event_type
+    )
+    taken: set[str] = set()
+    if tenant_key.startswith("user:"):
+        account = await cache.account(db, clerk_id=tenant_key[5:])
+        if account:
+            out.append(await _personal_recipient(db, cache, account))
+            taken.add(normalize_email(account.email or ""))
+    elif settings_row is not None:
+        in_org = tenant_key.startswith("org:")
+        clerk_ids = sorted(
+            {c for c in (settings_row.notify_clerk_user_ids or []) if isinstance(c, str) and c}
+        )
+        for clerk_id in clerk_ids:
+            account = await cache.account(db, clerk_id=clerk_id)
+            if account is None:
+                continue
+            taken.add(normalize_email(account.email or ""))
+            if in_org:
+                # The member's policy in THIS organization, and no other's.
+                member = _Recipient(
+                    f"user:{account.id}",
+                    account.id,
+                    None,
+                    await cache.policy(db, account, tenant_key),
+                    ROUTED_CHANNELS,
+                    tenant_key,
+                    clerk_user_id=account.clerk_user_id,
+                )
+            else:
+                member = await _personal_recipient(db, cache, account)
+            if not external_ok:
+                member.channels = ("in_app",)
+            out.append(member)
+    # Addresses on the notify list that are no account's. The legacy notifier
+    # mails them on the tenant's cadence; so does this, by email only.
+    if settings_row is not None and external_ok:
+        for raw_address in settings_row.notify_emails or []:
+            if not isinstance(raw_address, str) or not raw_address.strip():
+                continue
+            address = normalize_email(raw_address)
+            # `|` separates the parts of a batch key, where the address is kept.
+            if address in taken or "|" in address:
+                continue
+            taken.add(address)
+            out.append(
+                _Recipient(
+                    f"{_LITERAL_PREFIX}{address}",
+                    None,
+                    None,
+                    await cache.literal_policy(
+                        db, tenant_key, settings_row.notify_cadence, address
+                    ),
+                    ("email",),
+                    tenant_key if tenant_key.startswith("org:") else None,
+                )
+            )
+    return await _apply_mutes(db, event, cache, out)
+
+
+async def _personal_recipient(
+    db: AsyncSession, cache: _PolicyCache, account: _Account
+) -> _Recipient:
+    """One account, for an event that is the person's own."""
+    policy, also_quiet = await cache.personal_scoped(db, account)
+    return _Recipient(
+        f"user:{account.id}",
+        account.id,
+        None,
+        policy,
+        also_quiet=also_quiet,
+        clerk_user_id=account.clerk_user_id,
+    )
+
+
+async def _apply_mutes(
+    db: AsyncSession, event: Any, cache: _PolicyCache, recipients: list[_Recipient]
+) -> list[_Recipient]:
+    """Drop what a one-tap bill mute silences (`org_bill_alert_mutes`).
+
+    A mute is one person's, in one workspace: the event's tenant for a tenant
+    event, their own (`user:<clerk id>`) for an event that is theirs. Someone
+    who muted the bill there hears nothing of it outside the app, exactly as
+    the legacy notifier treats them; the in-app row stays. An address on the
+    notify list that is a muting member's is dropped as well.
+    """
+    bill_key = getattr(event, "bill_key", None)
+    if not bill_key or not recipients:
+        return recipients
+    out: list[_Recipient] = []
+    for recipient in recipients:
+        if recipient.key.startswith(_LITERAL_PREFIX):
+            _ids, emails = await cache.muted(db, event.tenant_key, bill_key)
+            if recipient.key[len(_LITERAL_PREFIX) :] in emails:
+                continue
+        elif recipient.clerk_user_id:
+            workspace = event.tenant_key or f"user:{recipient.clerk_user_id}"
+            ids, _emails = await cache.muted(db, workspace, bill_key)
+            if recipient.clerk_user_id in ids:
+                recipient.channels = tuple(ch for ch in recipient.channels if ch == "in_app")
+        out.append(recipient)
     return out
 
 
@@ -642,10 +929,17 @@ async def route_pending_events(
     *,
     only_types: Sequence[str] | None = None,
 ) -> RouteResult:
-    """Write ledger rows for every unrouted event inside the dispatch floor. Commits.
+    """Write ledger rows for every unrouted event this router owns. Commits.
 
-    `only_types` narrows the pass to those event types (the policy-routed ones,
-    while the router as a whole is switched off); None routes everything.
+    An event is routed only inside the dispatch floor, and only when it is this
+    router's to deliver (workers/alert_router_cutover.py): a policy-routed
+    type always, any other type only when it was created inside a router
+    window and the legacy notifier has not touched it. With no window ever
+    opened, nothing but the policy-routed types is routed, whatever the caller
+    asks for.
+
+    `only_types` narrows the pass further to those event types; None does not
+    narrow it.
     """
     now = now or _now()
     result = RouteResult()
@@ -655,7 +949,7 @@ async def route_pending_events(
     events = (
         await db.execute(
             text(
-                """
+                f"""
                 SELECT e.id, e.user_id, e.tenant_key, e.event_type, e.bill_id, e.payload,
                        e.subscription_item_id, e.created_at, b.disposition,
                        s.code || ':' || b.bill_id AS bill_key,
@@ -663,13 +957,11 @@ async def route_pending_events(
                 FROM alert_events e
                 LEFT JOIN bills b ON b.id = e.bill_id
                 LEFT JOIN sessions s ON s.id = b.session_id
-                WHERE e.created_at >= CAST(:now AS timestamptz) - make_interval(hours => :floor)
-                  AND e.created_at >= coalesce(
-                      (SELECT started_at FROM alert_email_policy WHERE id = 1), '-infinity')
-                  AND NOT EXISTS (
-                      SELECT 1 FROM notification_deliveries d WHERE d.alert_event_id = e.id)
-                  AND NOT EXISTS (
-                      SELECT 1 FROM alert_email_cancellations c WHERE c.event_id = e.id)
+                WHERE {UNROUTED_SQL}
+                  -- The cutover boundary: a policy-routed type is always this
+                  -- router's; any other type only inside a router window, and
+                  -- never once the legacy notifier has touched the row.
+                  AND (e.event_type = ANY(CAST(:policy_types AS text[])) OR {ROUTER_OWNED_SQL})
                   AND (CAST(:only AS text[]) IS NULL OR e.event_type = ANY(CAST(:only AS text[])))
                 ORDER BY e.created_at, e.id
                 LIMIT :limit
@@ -680,6 +972,7 @@ async def route_pending_events(
                 "floor": get_settings().alert_dispatch_floor_hours,
                 "limit": _SCAN_LIMIT,
                 "only": list(only_types) if only_types is not None else None,
+                "policy_types": list(POLICY_ROUTED_EVENT_TYPES),
             },
         )
     ).all()
@@ -761,7 +1054,11 @@ async def route_pending_events(
                     written += ok
                     continue
                 when, tag = scheduled_for(
-                    cadence, channel, recipient.policy.digest_schedule, now
+                    cadence,
+                    channel,
+                    recipient.policy.digest_schedule,
+                    now,
+                    also_quiet=recipient.also_quiet,
                 )
                 if tag == "burst":
                     found = await _open_burst(db, recipient.key, channel, now)
@@ -870,7 +1167,8 @@ async def plan_filter(rows: list, channel: str) -> tuple[list, list, list]:
     an email-only subscriber are not on a plan and are kept, unless the address
     belongs to an account (`account_clerk_user_id`): then that account's plan,
     or a paying organization the person belongs to, decides, so a Free account
-    cannot get email by subscribing its own address.
+    cannot get email by subscribing its own address. A row for an address on a
+    tenant's notify list (`literal`) checks the workspace that owns the list.
     """
     feature = CHANNEL_FEATURES[channel]
     known: dict[tuple[str | None, str | None], bool | None] = {}
@@ -878,6 +1176,16 @@ async def plan_filter(rows: list, channel: str) -> tuple[list, list, list]:
     denied: list = []
     deferred: list = []
     for r in rows:
+        if r.user_id is None and getattr(r, "literal", False):
+            # An address on a tenant's notify list: the plan of the workspace
+            # that owns the list, as the legacy notifier checks it. A tenant
+            # key naming no organization or person has no plan behind it.
+            parties = workspace_parties(r.tenant_key, None)
+            if parties not in known:
+                known[parties] = await workspace_feature(r.tenant_key, None, feature)
+            answer = known[parties]
+            (kept if answer is True else denied if answer is False else deferred).append(r)
+            continue
         if r.user_id is None:
             account = getattr(r, "account_clerk_user_id", None)
             if account is None:
@@ -895,6 +1203,53 @@ async def plan_filter(rows: list, channel: str) -> tuple[list, list, list]:
     return kept, denied, deferred
 
 
+def _literal_address(batch_key: str) -> str | None:
+    """The address a batch for a notify-list address is going to, from its key
+    (`addr:<address>|email|<tag>`), or None for any other batch."""
+    if not batch_key.startswith(_LITERAL_PREFIX):
+        return None
+    return batch_key[len(_LITERAL_PREFIX) :].split("|", 1)[0] or None
+
+
+async def _quiet_hold(
+    db: AsyncSession, cache: _PolicyCache, rows: list, key: str, now: datetime
+) -> datetime | None:
+    """Put a due batch back when `now` is inside the recipient's quiet hours.
+
+    Routing already schedules around quiet hours, but a batch is sent by the
+    first poll after it falls due, which can be minutes later, and quiet hours
+    can be switched on after routing. So they are read again here, for every
+    workspace the batch's rows came from, and a batch that would leave inside
+    them is rescheduled to when they end. A held burst is re-keyed as a
+    quiet-hours batch so it leaves as one message with anything else held for
+    the same moment. Returns the new due time, or None when nothing holds it.
+    """
+    schedules: list[dict] = []
+    seen: set[tuple[Any, Any]] = set()
+    for r in rows:
+        pair = (r.user_id, r.tenant_key)
+        if pair in seen:
+            continue
+        seen.add(pair)
+        schedules.extend(await cache.quiet_schedules(db, r.user_id, r.tenant_key))
+    release = quiet_release_all(schedules, now)
+    if release is None:
+        return None
+    new_key = key
+    recipient, _, rest = key.partition("|")
+    channel, _, tag = rest.partition("|")
+    if tag.startswith("burst:"):
+        new_key = batch_key_for(recipient, channel, f"quiet:{release.isoformat()}")
+    await db.execute(
+        text(
+            "UPDATE notification_deliveries SET scheduled_for = :release, batch_key = :key "
+            "WHERE id = ANY(:ids)"
+        ),
+        {"release": release, "key": new_key, "ids": [r.id for r in rows]},
+    )
+    return release
+
+
 class EmailAdapter:
     """Sends each due email batch as one message through the existing template."""
 
@@ -903,6 +1258,7 @@ class EmailAdapter:
     def __init__(self, only_types: Sequence[str] | None = None) -> None:
         self._attempts = 0
         self.only_types = _only(only_types)
+        self._cache = _PolicyCache()
 
     async def _set(
         self, db: AsyncSession, ids: list, status: str, reason: str | None = None, **extra: Any
@@ -951,6 +1307,7 @@ class EmailAdapter:
     async def drain(self, db: AsyncSession, now: datetime | None = None) -> DrainResult:
         now = now or _now()
         out = DrainResult()
+        self._cache = _PolicyCache()
         await self._quarantine(db, out)
         keys = list(
             (
@@ -986,6 +1343,7 @@ class EmailAdapter:
                     SELECT d.id, d.alert_event_id, d.user_id, d.subscriber_id, d.status,
                            d.provider_message_id, d.tenant_key, u.clerk_user_id,
                            coalesce(u.email, sub.email) AS address,
+                           (d.user_id IS NULL AND d.subscriber_id IS NULL) AS literal,
                            u.email_enabled, sub.confirmed_at,
                            (SELECT a.clerk_user_id FROM users a
                             WHERE d.user_id IS NULL AND sub.email IS NOT NULL
@@ -1053,7 +1411,9 @@ class EmailAdapter:
             await db.commit()
             return
         ids = [r.id for r in rows]
-        address = normalize_email(rows[0].address) if rows[0].address else None
+        address = (
+            normalize_email(rows[0].address) if rows[0].address else _literal_address(key)
+        )
 
         # Consent is checked again at send time: a suppression or a switched-off
         # account that landed after routing still stops the mail.
@@ -1066,10 +1426,20 @@ class EmailAdapter:
             reason = "email_disabled"
         elif rows[0].subscriber_id is not None and rows[0].confirmed_at is None:
             reason = "unconfirmed"
+        elif not _alert_email_allowed(settings, address):
+            # ALERT_EMAIL_ONLY_TO, the same allowlist the legacy notifier honors.
+            reason = REASON_NOT_ALLOWLISTED
         if reason:
             await self._set(db, ids, "suppressed", reason)
             out.suppressed += len(ids)
             out.reasons[reason] = out.reasons.get(reason, 0) + len(ids)
+            await db.commit()
+            return
+
+        # Quiet hours, read again now that the batch is due: nothing leaves
+        # inside them, whenever it was scheduled.
+        if await _quiet_hold(db, self._cache, rows, key, now) is not None:
+            out.held += len(rows)
             await db.commit()
             return
 
@@ -1528,6 +1898,7 @@ class _LedgerAdapter:
 
     channel = ""
     only_types: list[str] | None = None
+    _cache: _PolicyCache | None = None
 
     async def _set(
         self,
@@ -1608,6 +1979,7 @@ class _LedgerAdapter:
     async def drain(self, db: AsyncSession, now: datetime | None = None) -> DrainResult:
         now = now or _now()
         out = DrainResult()
+        self._cache = _PolicyCache()
         await self._quarantine(db, now, out)
         keys = list(
             (
@@ -1631,7 +2003,10 @@ class _LedgerAdapter:
         for key in keys:
             try:
                 rows = await self._due_rows(db, key, now)
-                if rows:
+                if rows and await _quiet_hold(db, self._cache, rows, key, now) is not None:
+                    # Due inside quiet hours: put back until they end.
+                    out.held += len(rows)
+                elif rows:
                     await self._send_batch(db, rows, now, out)
                 await db.commit()
             except Exception:
@@ -1817,6 +2192,22 @@ async def run_policy_alert_router(db: AsyncSession, now: datetime | None = None)
     return await _router_pass(db, now, only_types=POLICY_ROUTED_EVENT_TYPES)
 
 
+async def run_router_if_owned(db: AsyncSession, now: datetime | None = None) -> RouterPass | None:
+    """One full router pass when a router window is open, else nothing.
+
+    For a service that emits alert events but does not own the
+    ALERT_ROUTER_ENABLED switch (the vote ingester). It reads the window the
+    ArkLeg ingester opened, so its events are delivered right away by whichever
+    sender owns them: this pass inside a window, its legacy notifier call
+    outside one. Routing is serialized across services by the route lock and
+    the adapters lock row by row, so two services running it never send twice.
+    """
+    if await open_window(db) is None:
+        await db.rollback()
+        return None
+    return await _router_pass(db, now, only_types=None)
+
+
 async def _router_pass(
     db: AsyncSession, now: datetime | None, *, only_types: Sequence[str] | None
 ) -> RouterPass:
@@ -1862,5 +2253,6 @@ __all__ = [
     "route_pending_events",
     "run_notification_router",
     "run_policy_alert_router",
+    "run_router_if_owned",
     "unwanted_events",
 ]

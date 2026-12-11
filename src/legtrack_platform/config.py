@@ -78,6 +78,20 @@ class Settings(BaseSettings):
     arkleg_fiscal_impacts_enabled: bool = True
     arkleg_fiscal_impacts_sessions: list[str] = Field(default_factory=list)
 
+    # Daily check of the official Acts register against stored bills
+    # (workers/sos_acts_reconciler.py): a bill the register lists as an Act is
+    # marked enacted even when the action feed never said so. Off by default:
+    # SOS_ACTS_ENABLED=1. It checks the current Arkansas session plus, as JSON,
+    # SOS_ACTS_SESSIONS='["2025R"]'. One request a second at most.
+    sos_acts_enabled: bool = False
+    sos_acts_sessions: list[str] = Field(default_factory=list)
+    sos_acts_interval_hours: float = 24.0
+    sos_acts_request_interval_seconds: float = 1.0
+
+    # A hidden or dismissed bill comes back when a new amendment is filed on
+    # it (hidden_bill_resurface.py). Kill switch: HIDDEN_BILL_RESURFACE_ENABLED=0.
+    hidden_bill_resurface_enabled: bool = True
+
     # ArkLeg bill versions straight from the FTPS archive
     # (workers/arkleg_versions_ingester), replacing LegiScan for AR text.
     # Kill switch, off by default: ARKLEG_VERSIONS_ENABLED=1.
@@ -475,7 +489,22 @@ class Settings(BaseSettings):
     # Unified notification router (workers/notification_router.py): writes the
     # notification_deliveries ledger and drains it through the in-app and email
     # adapters after the legacy notifier each poll. Off until cut over.
+    #
+    # Set it on the ArkLeg ingester only. Each poll turns it into a row of
+    # `alert_router_windows` (workers/alert_router_cutover.py): on opens a
+    # window, off closes it. Events created inside a window are the router's
+    # and the legacy notifier never selects them; everything else stays the
+    # legacy notifier's. Every service that runs the legacy notifier reads the
+    # rows, not this flag, so no other service needs it.
     alert_router_enabled: bool = False
+    # Optional. An ISO 8601 instant with a UTC offset ("2026-12-17T15:00:00Z").
+    # When the flag is turned on, the window starts at this instant if it is
+    # still in the future, so the flag can be set ahead of an announced time.
+    # An instant in the past is ignored (the window starts at the database
+    # clock): the router never takes events from before it was turned on. A
+    # value that cannot be read opens no window, and the legacy notifier keeps
+    # delivering.
+    alert_router_cutover_after: str = ""
 
     # Text alerts and phone verification (api/alert_channels.py, the router's
     # SmsAdapter). All three empty: nothing is texted; a verification code is

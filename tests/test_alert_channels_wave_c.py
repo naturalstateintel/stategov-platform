@@ -46,6 +46,11 @@ URL_MEMBERS = "/api/org/members/alert-policies"
 URL_WEBHOOK = "/api/webhooks/twilio/sms"
 CT = ZoneInfo("America/Chicago")
 
+# The router tests here route events of every type, which the router does only
+# inside a router window (workers/alert_router_cutover.py). Nothing in this
+# module runs the legacy notifier.
+pytestmark = pytest.mark.usefixtures("router_window")
+
 _MADE: dict[str, list] = {"runs": [], "users": [], "events": [], "bills": []}
 
 

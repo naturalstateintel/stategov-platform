@@ -10,15 +10,17 @@ from urllib.parse import quote
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, computed_field, model_validator
 from sqlalchemy import func, or_, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..acalink.client import ArkansasCodeCorpus
 from ..acalink.resolve import build_code_context
+from ..acts_register import ActRecord, acts_for_bills
 from ..ai.bill_summary import summary_for_bill
 from ..amendment_triage import AmendmentTriage, classify_amendment_text
 from ..arkleg_links import amendment_designation
+from ..bill_outcome import DISPOSITIONS, outcome_of
 from ..bill_sponsor_view import filer_entry
 from ..citation_index import matching_bill_ids
 from ..code_citations import CodeLocation, parse_code_citations, parse_code_query
@@ -194,6 +196,12 @@ class BillSummary(EditorialView):
     last_action_date: datetime | None
     status: str | None
     disposition: str
+    # The Act the bill became and the day the Governor approved it: from the
+    # official Acts register when it was reconciled there, else from the
+    # bill's own "is now Act N" action (no date). Null for a bill that is not
+    # an Act.
+    act_number: int | None = None
+    act_approved_date: date | None = None
     session_code: str
     pdf_url: str | None
     # ArkLeg's FTPDocument PDF of the bill as it stands (AR only), the same for
@@ -213,6 +221,13 @@ class BillSummary(EditorialView):
     # record ("House Management", "Joint Budget Committee"), for bills with
     # no individual sponsors. Resolve via /api/committees/resolve-alias.
     filed_by: str | None = None
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def outcome(self) -> str:
+        """open | law | dead, from `disposition` (bill_outcome). A withdrawn
+        bill is dead. Readers sort on this instead of mapping reasons."""
+        return outcome_of(self.disposition)
 
 
 class BillCodeCitationInfo(BaseModel):
@@ -255,6 +270,7 @@ def _bill_summary(
     sponsor_count: int = 0,
     primary_sponsor: str | None = None,
     fiscal_impacts: list[FiscalImpactInfo] | None = None,
+    act: ActRecord | None = None,
 ) -> BillSummary:
     # ArkLeg FTPDocument URLs only exist for AR bills. Non-AR bills get
     # pdf_url=None here — their official links come from LegiScan
@@ -272,6 +288,8 @@ def _bill_summary(
         last_action_date=bill.last_action_date,
         status=bill.status,
         disposition=bill.disposition,
+        act_number=act.act_number if act else None,
+        act_approved_date=act.approved_date if act else None,
         session_code=session_code,
         amendment_count=amendment_count,
         version_count=version_count,
@@ -370,8 +388,8 @@ async def list_bills(
         None,
         description=(
             "Filter by outcome bucket: pending | enacted | vetoed | "
-            "died_in_committee | died_at_sine_die. Comma-separate for "
-            "multiple buckets."
+            "died_in_committee | died_at_sine_die | withdrawn. Comma-separate "
+            "for multiple buckets."
         ),
     ),
     introduced_after: Annotated[date | None, Query(description="Bills introduced on/after this date (inclusive)")] = None,
@@ -397,14 +415,7 @@ async def list_bills(
         if disposition
         else []
     )
-    valid_dispositions = {
-        "pending",
-        "enacted",
-        "vetoed",
-        "died_in_committee",
-        "died_at_sine_die",
-    }
-    unknown = [v for v in dispositions if v not in valid_dispositions]
+    unknown = [v for v in dispositions if v not in DISPOSITIONS]
     if unknown:
         raise HTTPException(
             status_code=422,
@@ -555,6 +566,7 @@ async def list_bills(
     base = base.order_by(*order).limit(limit).offset(offset)
     rows = (await db.execute(base)).all()
     impacts = await _fiscal_impacts(db, [r[0].id for r in rows])
+    acts = await acts_for_bills(db, [r[0].id for r in rows])
     overlays = await load_active(db, desk, [r[0].id for r in rows]) if populated else {}
     return BillList(
         total=total,
@@ -570,6 +582,7 @@ async def list_bills(
                 sponsor_count=spon,
                 primary_sponsor=primary,
                 fiscal_impacts=impacts[b.id],
+                act=acts.get(b.id),
             ), overlays.get((sj, "bill", b.id)), sj)
             for b, code, sj, amd, ver, spon, primary in rows
         ],
@@ -870,7 +883,8 @@ async def get_bill(
             version_count=len(versions),
             sponsor_count=len(sponsor_rows),
             primary_sponsor=primary_full_names[0] if primary_full_names else None,
-        ).model_dump(),
+            act=(await acts_for_bills(db, [bill.id])).get(bill.id),
+        ).model_dump(exclude={"outcome"}),
         impacted_stakeholders=await _bill_stakeholders(db, bill, session, citations, DEFAULT_LIMIT),
         code_citations=[citations[loc] for loc in sorted(citations, key=CodeLocation.sort_key)],
         subtitle=bill.subtitle,

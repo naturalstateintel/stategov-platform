@@ -20,6 +20,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import org_audit
 from ..ai.bill_summary import latest_summary_query, summary_texts
+from ..bill_outcome import outcome_sql
 from ..config import get_settings
 from ..models import Bill, BillSummary, BillVersion
 from ..org_roles import Workspace
@@ -218,9 +219,7 @@ _PUBLIC_BILLS = text("""
     SELECT b.id AS bill_uuid, b.bill_id AS id, s.code AS session, b.title,
            b.subjects[1] AS subject, to_jsonb(b)->>'plain_caption' AS plain_caption,
            b.subtitle AS summary, b.status AS stage,
-           CASE WHEN b.disposition = 'enacted' THEN 'law'
-                WHEN b.disposition IN ('vetoed', 'died_in_committee', 'died_at_sine_die', 'withdrawn')
-                THEN 'dead' ELSE 'open' END AS state,
+           """ + outcome_sql("b.disposition") + """ AS state,
            coalesce((
                SELECT l.full_name FROM bill_sponsors sp JOIN legislators l ON l.id = sp.legislator_id
                WHERE sp.bill_id = b.id AND sp.sponsor_type = 'primary' ORDER BY l.full_name LIMIT 1

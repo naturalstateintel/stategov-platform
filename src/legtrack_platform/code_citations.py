@@ -41,6 +41,9 @@ _ACTIVE = re.compile(
     r"\b(?:(?:to\s+)(amend|enact|repeal|add)|(amends|enacts|repeals|adds))\s*$", re.I
 )
 _VERBS = {"amended": "amends", "enacted": "enacts", "repealed": "repeals", "added": "adds"}
+# How far into a "SECTION n." block its enacting clause can start (the same
+# bound acalink.parser uses for the amended target).
+_ENACTING_CLAUSE_SPAN = 200
 
 
 @dataclass(frozen=True)
@@ -115,9 +118,14 @@ def parse_code_citations(text: str) -> list[CodeCitation]:
                     locations.append(_location(member))
                     end = member.end()
             # In a numbered legislative block only the leading target(s) can
-            # enact changes. Later mentions in the proposed text are references.
+            # enact changes, and the enacting clause opens the block. Later
+            # mentions, in the proposed or the unchanged statutory text, are
+            # references whatever verb happens to follow them.
             verb = "references"
-            if first_group or (len(parts) == 1 and anchor.start() >= operative_end):
+            numbered = len(parts) > 1
+            if (first_group and (not numbered or anchor.start() <= _ENACTING_CLAUSE_SPAN)) or (
+                not numbered and anchor.start() >= operative_end
+            ):
                 verb, operative_end = _action(body, anchor.start(), end)
             first_group = False
             for location in locations:

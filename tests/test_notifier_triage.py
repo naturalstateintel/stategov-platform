@@ -507,6 +507,7 @@ AMEND_SMS = {"amendments": {"sms": {"cadence": "immediate", "locked": True}}}
 
 
 @pytest.mark.asyncio
+@pytest.mark.usefixtures("router_window")
 async def test_router_sms_carries_tag_and_free_org_is_suppressed(rdb, plans):  # noqa: F811
     conn = await asyncpg.connect(TEST_DB_DSN)
     try:

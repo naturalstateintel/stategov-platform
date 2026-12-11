@@ -64,6 +64,7 @@ async def _user_event(
 
 
 @pytest.mark.asyncio
+@pytest.mark.usefixtures("router_window")
 async def test_router_sends_hot_bill_amendments_right_away(rdb):
     uid, _clerk = await _user()
     await _personal_policy(
@@ -96,6 +97,7 @@ async def test_router_sends_hot_bill_amendments_right_away(rdb):
 
 
 @pytest.mark.asyncio
+@pytest.mark.usefixtures("router_window")
 async def test_router_hot_bill_keeps_off_and_immediate(rdb):
     uid, _clerk = await _user()
     await _personal_policy(
@@ -117,6 +119,7 @@ async def test_router_hot_bill_keeps_off_and_immediate(rdb):
 
 
 @pytest.mark.asyncio
+@pytest.mark.usefixtures("router_window")
 async def test_router_respects_an_org_locked_digest(rdb):
     uid, clerk = await _user()
     org = await _org(clerk, {"amendments": {"email": {"cadence": "digest", "locked": True}}})
@@ -129,6 +132,7 @@ async def test_router_respects_an_org_locked_digest(rdb):
 
 
 @pytest.mark.asyncio
+@pytest.mark.usefixtures("router_window")
 async def test_router_org_pin_counts_only_in_that_org(rdb):
     uid, clerk = await _user()
     org = await _org(clerk, {"amendments": {"email": {"cadence": "digest", "locked": False}}})

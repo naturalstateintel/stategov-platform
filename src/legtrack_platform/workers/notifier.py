@@ -37,6 +37,7 @@ from ..email_links import normalize_email, preferences_url, unsubscribe_url
 from ..email_subscribers import CADENCE_OFF, SUBSCRIBER_CADENCES
 from ..entitlements import workspace_feature, workspace_parties
 from ..vote_tallies import has_vote_tally
+from .alert_router_cutover import LEGACY_OWNED_SQL
 from .list_alerts import ListAlertGate
 
 logger = logging.getLogger(__name__)
@@ -1384,6 +1385,7 @@ _SUBSCRIBER_GATES = f"""
                 WHERE e.dispatched_at IS NULL
                   AND e.created_at >= (SELECT started_at FROM alert_email_policy WHERE id = 1)
                   AND NOT EXISTS (SELECT 1 FROM alert_email_cancellations c WHERE c.event_id = e.id)
+                  AND {LEGACY_OWNED_SQL}
                   AND e.tenant_key IS NOT NULL
                   AND (e.bill_id IS NULL OR NOT bill_is_hidden(e.bill_id))
                   AND sub.confirmed_at IS NOT NULL
@@ -2837,6 +2839,7 @@ async def dispatch_cadence_digests(
                 WHERE e.dispatched_at IS NULL
                   AND e.created_at >= (SELECT started_at FROM alert_email_policy WHERE id = 1)
                   AND NOT EXISTS (SELECT 1 FROM alert_email_cancellations c WHERE c.event_id = e.id)
+                  AND {LEGACY_OWNED_SQL}
                   AND e.bill_id IS NOT NULL
                   AND NOT bill_is_hidden(e.bill_id)
                   AND e.user_id IS NOT NULL
@@ -2861,7 +2864,7 @@ async def dispatch_cadence_digests(
                         AND e.event_type = ANY(:live_only_types)
                       )
     """
-    tenant_source = """
+    tenant_source = f"""
                 FROM alert_events e
                 JOIN tenant_watch_settings tws ON tws.tenant_key = e.tenant_key
                     AND tws.superseded_at IS NULL
@@ -2870,6 +2873,7 @@ async def dispatch_cadence_digests(
                 WHERE e.dispatched_at IS NULL
                   AND e.created_at >= (SELECT started_at FROM alert_email_policy WHERE id = 1)
                   AND NOT EXISTS (SELECT 1 FROM alert_email_cancellations c WHERE c.event_id = e.id)
+                  AND {LEGACY_OWNED_SQL}
                   AND e.tenant_key IS NOT NULL
                   AND (e.bill_id IS NULL OR NOT bill_is_hidden(e.bill_id))
                   AND tws.notify_cadence <> 'immediate'
@@ -3274,6 +3278,14 @@ async def dispatch_pending_alerts(db: AsyncSession) -> None:
 
     A transaction lock serializes the account, tenant and subscriber sources.
     No operator replay or historical outbox drain belongs in this path.
+
+    Every pass here selects only events the legacy notifier owns
+    (`alert_router_cutover.LEGACY_OWNED_SQL`): an event created while the
+    notification router owns delivery, or one the router's ledger already
+    holds, is never selected, so it can never be mailed twice. The rule is read
+    from the database, not from ALERT_ROUTER_ENABLED, so it holds in every
+    service that calls this (the ArkLeg ingester and the vote ingester alike).
+    While the router has never been turned on it excludes nothing.
     """
     settings = get_settings()
     locked = await db.scalar(text("SELECT pg_try_advisory_xact_lock(52704321)"))
@@ -3311,6 +3323,7 @@ async def dispatch_immediate_digests(db: AsyncSession) -> tuple[int, int, int, i
                   AND e.created_at >= (SELECT started_at FROM alert_email_policy WHERE id = 1)
                   AND NOT EXISTS (SELECT 1 FROM alert_email_cancellations c WHERE c.event_id = e.id)
           AND e.created_at >= now() - make_interval(hours => :floor_hours)
+          AND {LEGACY_OWNED_SQL}
           AND {_NOT_HIDDEN_SQL}
           AND e.event_type = ANY(:types)
           AND NOT (coalesce(b.disposition, 'pending') <> 'pending'
