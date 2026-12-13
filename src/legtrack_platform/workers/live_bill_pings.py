@@ -614,8 +614,8 @@ def app_base(settings: Settings) -> str:
 
 def hearing_url(settings: Settings, hearing_ref: str, at_sec: int | None = None) -> str:
     """The app's page for one hearing, at a second of its video when given."""
-    url = f"{app_base(settings)}/#/hearing/{quote(str(hearing_ref), safe='')}"
-    return url if at_sec is None else f"{url}?t={max(0, int(at_sec))}"
+    url = f"{app_base(settings)}/?go=/hearing/{quote(str(hearing_ref), safe='')}"
+    return url if at_sec is None else f"{url}&t={max(0, int(at_sec))}"
 
 
 def stream_url(settings: Settings, raw: str | None) -> str:

@@ -267,9 +267,9 @@ def test_send_hours_are_central_daytime():
 
 
 def test_safe_https_only_allows_plain_https():
-    assert rr.safe_https("https://app.stategov.io/review.html#abc") is not None
+    assert rr.safe_https("https://app.stategov.io/review.html?t=abc") is not None
     for bad in (
-        "http://app.stategov.io/review.html#abc",
+        "http://app.stategov.io/review.html?t=abc",
         "javascript:alert(1)",
         'https://app.stategov.io/"onmouseover=x',
         "https://user@evil.example/",
@@ -313,7 +313,7 @@ def test_pre_due_copy_is_plain_and_escaped():
         sender_name=rr.plain("Lee <b>Liaison</b> \u2014 Office"),
         bill_title=rr.plain("Housing \u2013 <script>alert(1)</script>"),
     )
-    r = rr.render_pre_due(x, "https://app.stategov.io/review.html#tok", "Org A & Co")
+    r = rr.render_pre_due(x, "https://app.stategov.io/review.html?t=tok", "Org A & Co")
     for part in (r.subject, r.text, r.html):
         assert not DASHES.search(part), part
         assert not JARGON.search(part), part
@@ -322,8 +322,8 @@ def test_pre_due_copy_is_plain_and_escaped():
     assert "Org A &amp; Co" in r.html
     assert r.subject == "Reminder: your comments on HB1001 are due Mar 12"
     assert "by the end of the day on Wednesday, Mar 12" in r.text
-    assert "https://app.stategov.io/review.html#tok" in r.text
-    assert 'href="https://app.stategov.io/review.html#tok"' in r.html
+    assert "https://app.stategov.io/review.html?t=tok" in r.text
+    assert 'href="https://app.stategov.io/review.html?t=tok"' in r.html
     assert "Unsubscribe" in r.html
 
 
@@ -405,7 +405,8 @@ async def test_live_send_carries_the_reviewers_own_link(monkeypatch):
     mine = [m for m in fake.sent if m["payload"]["to"] == [seed["people"][0]["email"]]]
     assert len(mine) == 1
     p = mine[0]["payload"]
-    link = f"{get_settings().review_page_url}#{seed['people'][0]['token']}"
+    link = f"{get_settings().review_page_url}?t={seed['people'][0]['token']}"
+    assert "#" not in link
     assert link in p["text"] and f'href="{link}"' in p["html"]
     assert p["reply_to"] == seed["sender"]
     assert p["from"].startswith("StateGov on behalf of Org A")

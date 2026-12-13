@@ -204,7 +204,7 @@ def _invalid() -> HTMLResponse:
         "<h1 style='font-size:20px;margin:0 0 12px;'>This link is not valid</h1>"
         "<p style='color:#555;margin:0;'>It may have been altered in transit or "
         "truncated by a mail client. Open the link directly from the most recent "
-        "email you received, or reply to that email and we will sort it out.</p>",
+        "email you received, or sign in at app.stategov.io to manage your email preferences.</p>",
         status_code=400,
     )
 

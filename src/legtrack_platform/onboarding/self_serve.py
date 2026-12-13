@@ -85,7 +85,7 @@ TIER_DEFER = timedelta(minutes=15)
 CLAIM_LEASE = timedelta(minutes=10)
 
 APPROVED_HOSTS = frozenset({"app.stategov.io", "stategov.io", "api.stategov.io", "staging.stategov.io"})
-DEFAULT_WORKSPACE_INVITE_URL = "https://app.stategov.io/#/settings"
+DEFAULT_WORKSPACE_INVITE_URL = "https://app.stategov.io/?go=/settings"
 
 RESEND_URL = "https://api.resend.com/emails"
 

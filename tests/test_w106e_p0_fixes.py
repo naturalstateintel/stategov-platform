@@ -115,7 +115,7 @@ async def test_review_link_sent_before_versions_loads_current_text_and_pdf(
     assert r.status_code == 201, r.text
     sent = r.json()
     assert sent["doc_id"] is None  # no version existed at send time
-    token = sent["recipients"][0]["link"].split("#", 1)[1]
+    token = sent["recipients"][0]["link"].split("?t=", 1)[1]
 
     bill = await _bill_uuid(seed["code"], seed["hb"])
     vid = uuid.uuid4()
@@ -153,7 +153,7 @@ async def test_review_link_get_is_read_only_and_scanners_do_not_open_it(
         "recipients": [{"email": "reviewer@example.org"}],
     }).json()
     rid = uuid.UUID(sent["recipients"][0]["id"])
-    token = sent["recipients"][0]["link"].split("#", 1)[1]
+    token = sent["recipients"][0]["link"].split("?t=", 1)[1]
     from legtrack_platform.auth import get_clerk_claims
     from legtrack_platform.main import app
 
@@ -459,7 +459,7 @@ def test_no_template_footer_asks_for_a_reply():
         templates.review_invitation_email(
             to="r@example.org", first_name=None, sender_name="Ann", org_name="Org Alpha",
             bill_id="HB1", bill_title="AN ACT.", question="Q?", note=None,
-            link="https://app.stategov.io/review.html#tok", expires_text="Jan 1, 2027",
+            link="https://app.stategov.io/review.html?t=tok", expires_text="Jan 1, 2027",
         ),
     ):
         assert "reply" not in f.text.lower(), f.text
@@ -939,7 +939,7 @@ async def test_hidden_bill_blocked_on_all_review_surfaces(as_caller, roster, no_
     )
     assert created.status_code == 201, created.text
     review_id = created.json()["id"]
-    token = created.json()["recipients"][0]["link"].split("#", 1)[1]
+    token = created.json()["recipients"][0]["link"].split("?t=", 1)[1]
 
     # Public GET emits Cache-Control: private, no-store.
     pub = c.get(f"/api/reviews/public/{token}")

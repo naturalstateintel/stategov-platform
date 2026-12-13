@@ -68,7 +68,9 @@ def _day(dt: datetime) -> str:
 
 
 def _link(token: str) -> str:
-    return f"{get_settings().review_page_url}#{token}"
+    base = get_settings().review_page_url
+    sep = "&" if "?" in base else "?"
+    return f"{base}{sep}t={quote(token, safe='')}"
 
 
 async def _who(db: AsyncSession, claims: dict) -> tuple[str, sources.Owner]:

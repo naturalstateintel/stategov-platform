@@ -265,7 +265,14 @@ def app_link(route: str, app_url: str = "https://app.stategov.io/") -> str | Non
     if not route or not _ROUTE.match(route):
         return None
     base = app_url.rstrip("/") + "/"
-    return safe_url(base + quote(route.lstrip("/"), safe="#/:._-?=&%~+,"))
+    clean = route.lstrip("#")
+    path, _, query = clean.partition("?")
+    path = "/" + path.lstrip("/")
+    if path == "/":
+        return safe_url(base)
+    go = quote(path, safe="/:._-%~+,")
+    qs = quote(query, safe=":._-=&%~+,/") if query else ""
+    return safe_url(f"{base}?go={go}" + (f"&{qs}" if qs else ""))
 
 
 @dataclass
