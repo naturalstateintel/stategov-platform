@@ -152,9 +152,9 @@ def safe_app_url(route: str, base: str | None = None) -> str:
     """`<base>?go=/<route>[&<query>]` for an app route such as "/bill/2027R:HB1001?x=1"."""
     if base is None:
         base = get_settings().org_mail_app_url or "https://app.stategov.io/"
-        if not base.endswith("/"):
-            base += "/"
-    route = route.strip()
+    if not base.endswith("/"):
+        base += "/"
+    route = route.strip().lstrip("#")
     path, _, query = route.partition("?")
     path = "/" + path.lstrip("/")
     if path == "/":
@@ -170,15 +170,17 @@ def _brand(org_name: str | None, what: str) -> str:
 
 def _footer_html(f: Footer) -> str:
     unsub = _unsub_link(f)
+    why = sentence(f.why)
+    label = f.change_label.rstrip(".")
     change = (
-        f'<a href="{e(f.change_url)}" style="{S["a2"]}">{e(f.change_label)}</a>'
+        f'<a href="{e(f.change_url)}" style="{S["a2"]}">{e(label)}</a>'
         if f.change_url
-        else e(f.change_label)
+        else e(label)
     )
     note = f" {e(f.change_note)}" if f.change_note else ""
     postal = get_settings().org_mail_postal_address
     return (
-        f'<p style="{S["foot"]}">Why you got this: {e(f.why)}<br>{change}.{note}<br>'
+        f'<p style="{S["foot"]}">Why you got this: {e(why)}<br>{change}.{note}<br>'
         f'<a href="{e(unsub)}" style="{S["a2"]}">Unsubscribe from StateGov email</a>'
         + (f"<br>{e(postal)}" if postal else "")
         + "</p>"
@@ -187,8 +189,9 @@ def _footer_html(f: Footer) -> str:
 
 def _footer_text(f: Footer) -> list[str]:
     postal = get_settings().org_mail_postal_address
-    out = ["", "--", f"Why you got this: {f.why}"]
-    out.append(f"{f.change_label}: {f.change_url}" if f.change_url else f"{f.change_label}.")
+    out = ["", "--", f"Why you got this: {sentence(f.why)}"]
+    label = f.change_label.rstrip(".")
+    out.append(f"{label}: {f.change_url}" if f.change_url else f"{label}.")
     if f.change_note:
         out.append(f.change_note)
     out.append(f"Unsubscribe from StateGov email: {_unsub_link(f)}")
@@ -363,7 +366,7 @@ def feedback_email(
         paras = [
             hi,
             f"A reminder from {sender_name}: they asked how {bill_id} affects your area"
-            + (f". Please answer by {due_text}." if due_text else "."),
+            + (f". Please answer by {sentence(due_text)}" if due_text else "."),
             "It takes about a minute. Pick one answer and add a comment if you have one.",
         ]
         what = "Reminder"
@@ -498,8 +501,10 @@ def signin_link_email(
     who = admin_name or "An admin of your organization"
     paras = [
         greeting(first_name),
-        f"{who} sent you a link to sign in to StateGov"
-        + (f" for {org_name}." if org_name else "."),
+        sentence(
+            f"{who} sent you a link to sign in to StateGov"
+            + (f" for {org_name}" if org_name else "")
+        ),
         f"It works once and expires in {minutes} minutes.",
         SIGNIN_CODE_LINE,
         "If you did not ask for this, you can ignore it.",
@@ -990,7 +995,7 @@ def agenda_email(
     for g in groups:
         lines.append(g.list_name.upper())
         for it in g.items:
-            lines.append(f"{it.bill_id}" + (f", {it.committee}" if it.committee else "") + ".")
+            lines.append(sentence(f"{it.bill_id}" + (f", {it.committee}" if it.committee else "")))
             if it.title:
                 lines.append(f"  {it.title}")
             meta = _agenda_meta(it)

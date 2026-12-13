@@ -166,7 +166,8 @@ def _send(c, seed, emails, **extra):
 
 
 def _token(link: str) -> str:
-    return link.split("#", 1)[1]
+    assert "#" not in link
+    return link.split("?t=", 1)[1]
 
 
 # ---------------------------------------------------------------------------
@@ -210,7 +211,8 @@ async def test_create_with_email_off_returns_links_and_sends_nothing(as_caller, 
     assert [x["email"] for x in body["recipients"]] == ["ann@example.com", "bo@example.org"]
     for x in body["recipients"]:
         assert x["status"] == "open" and x["emailed_at"] is None
-        assert x["link"].startswith(get_settings().review_page_url + "#")
+        assert x["link"].startswith(get_settings().review_page_url + "?t=")
+        assert "#" not in x["link"]
         assert len(_token(x["link"])) >= 30
     # The newest readable version is the one sent.
     assert body["doc_id"] == seed["doc"] and body["version_label"] == "Chaptered"

@@ -93,7 +93,8 @@ def _watchlist_markup_url(row: Any) -> str:
     if not _LIST_ID.match(list_id):
         return ""
     base = get_settings().web_base_url.rstrip("/")
-    return f"{base}/{watchlist_markup_path(f'{session}:{number}', list_id)}"
+    bill_key = quote(f"{session}:{number}", safe=":")
+    return f"{base}/?go=/bill/{bill_key}&markup=1&from=list:{quote(list_id, safe=':')}"
 
 
 def _arkleg_url(bill_id: str, session_code: str) -> str | None:

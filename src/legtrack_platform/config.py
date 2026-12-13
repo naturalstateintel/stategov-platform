@@ -368,11 +368,12 @@ class Settings(BaseSettings):
     # email_suppressions honored; the sender notice also needs
     # users.email_enabled). Env: REVIEW_EMAIL_ENABLED.
     review_email_enabled: bool = False
-    # Where a review link opens: the public page in StateGov One. The token
-    # rides the fragment (#...), so it is never sent to a server or a referrer.
+    # Where a review link opens: review.html?t=<token> in StateGov One. The
+    # token rides the query string, never a fragment: enterprise link rewriters
+    # (Proofpoint, SafeLinks) mangle "#", which broke review links.
     review_page_url: str = "https://app.stategov.io/review.html"
     # Where the sender reads the comments that came back.
-    review_app_url: str = "https://app.stategov.io/#/reviews"
+    review_app_url: str = "https://app.stategov.io/?go=/reviews"
     # How long a review link stays open.
     review_link_days: int = 30
     # Where a public report snapshot opens: report.html?t=<token> in StateGov
@@ -455,7 +456,7 @@ class Settings(BaseSettings):
     blr_quarantine_nag_interval_minutes: int = 20
     # The bills page, where Cmd+Shift+K or the footer Desk pill opens the
     # Operator Drawer.
-    blr_quarantine_nag_desk_url: str = "https://app.stategov.io/#/bills"
+    blr_quarantine_nag_desk_url: str = "https://app.stategov.io/?go=/bills"
     # A watch-list "new bill" email (POST /api/org/lists/{id}/notify-added)
     # waits this long and goes out only if the bill is still on the list, so
     # an add undone right away emails nobody. 0 sends at once (no wait).

@@ -369,11 +369,11 @@ def test_render_contents():
         assert "reader.a@example.org" in part
         assert "Org A" in part
         assert "The filter resets when I go back." in part
-        assert "https://app.stategov.io/#/bills" in part
+        assert "https://app.stategov.io/?go=/bills" in part
         assert "2031R:HB1001" in part
         assert ASSET.format("screen.jpg") in part.replace("&amp;", "&")
         assert "https://github.com/example-org/app/issues/100" in part
-    assert 'href="https://app.stategov.io/#/bill/2031R:HB1001"' in r.html
+    assert 'href="https://app.stategov.io/?go=/bill/2031R:HB1001"' in r.html
     for c in ("#FAFAFA", "#FFFFFF", "#09090B", "#E4E4E7"):
         assert c in r.html
 

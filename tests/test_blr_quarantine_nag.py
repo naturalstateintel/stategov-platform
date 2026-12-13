@@ -139,7 +139,7 @@ async def test_initial_send_lists_every_held_row_and_stamps(conn, held):
         assert f"{held['code']}:HB1001" in body and f"{held['code']}:SB22" in body
         assert "HB1010" in body
         assert "Read the third time and passed" in body
-        assert "https://app.stategov.io/#/bills" in body
+        assert "https://app.stategov.io/?go=/bills" in body
         assert f"?go=/bill/{held['code']}:HB1001" in body
         assert "3 h" in body
         assert not DASHES.search(body)
@@ -233,7 +233,7 @@ def test_defaults_and_helpers():
     assert s.blr_quarantine_nag_enabled is False
     assert s.blr_quarantine_nag_to == ""
     assert s.blr_quarantine_nag_interval_minutes == 20
-    assert s.blr_quarantine_nag_desk_url == "https://app.stategov.io/#/bills"
+    assert s.blr_quarantine_nag_desk_url == "https://app.stategov.io/?go=/bills"
     assert nag.age(NOW - timedelta(minutes=5), NOW) == "5 min"
     assert nag.age(NOW - timedelta(hours=26, minutes=3), NOW) == "1 d 2 h"
     rows = [{"id": "a", "notify_count": 0}, {"id": "b", "notify_count": 0}]

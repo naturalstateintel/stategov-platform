@@ -47,7 +47,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, time, timedelta
 from html import escape
 from typing import Any
-from urllib.parse import urlsplit
+from urllib.parse import quote, urlsplit
 from zoneinfo import ZoneInfo
 
 from sqlalchemy import text
@@ -561,7 +561,12 @@ async def send_pre_due(
         rid, dk = got
         try:
             token = unseal(x.token_sealed)
-            link = safe_https(f"{settings.review_page_url}#{token}") if token else None
+            sep = "&" if "?" in settings.review_page_url else "?"
+            link = (
+                safe_https(f"{settings.review_page_url}{sep}t={quote(token, safe='')}")
+                if token
+                else None
+            )
             if link is None:
                 await finish(db, rid, "skipped", error="link_unavailable")
                 counts["pre_due:skipped"] += 1

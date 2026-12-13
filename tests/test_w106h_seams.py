@@ -82,7 +82,9 @@ def _send(c, seed, bill: str | None = None, **extra):
 
 
 def _token(sent: dict) -> str:
-    return sent["recipients"][0]["link"].split("#", 1)[1]
+    link = sent["recipients"][0]["link"]
+    assert "#" not in link
+    return link.split("?t=", 1)[1]
 
 
 def _anonymous():
@@ -103,17 +105,17 @@ def test_feedback_request_and_nudge_carry_the_official_pdf():
         r = templates.feedback_email(
             kind, to="reviewer@example.org", first_name="Rae", sender_name="Sam Sender",
             org_name="Example Org", bill_id="HB1001", bill_title="An act", question=None,
-            note=None, due_text=None, link="https://app.stategov.io/review.html#tok",
+            note=None, due_text=None, link="https://app.stategov.io/review.html?t=tok",
             expires_text=None, pdf_url=pdf,
         )
         assert f"Official PDF: {pdf}" in r.text
-        assert "Open the bill and answer: https://app.stategov.io/review.html#tok" in r.text
+        assert "Open the bill and answer: https://app.stategov.io/review.html?t=tok" in r.text
         assert pdf.replace("&", "&amp;") in r.html
         assert "Bills/Detail" not in r.html + r.text
     bare = templates.feedback_email(
         "request", to="reviewer@example.org", first_name=None, sender_name="Sam Sender",
         org_name=None, bill_id="HB1001", bill_title=None, question=None, note=None,
-        due_text=None, link="https://app.stategov.io/review.html#tok", expires_text=None,
+        due_text=None, link="https://app.stategov.io/review.html?t=tok", expires_text=None,
     )
     assert "Official PDF" not in bare.text + bare.html
 
@@ -138,7 +140,8 @@ async def test_feedback_request_email_links_the_ftpdocument_pdf(
     assert r.status_code == 201, r.text
     (msg,) = seen
     assert f"Official PDF: {PDF_PREFIX}{seed['code']}%2FPublic%2F{seed['hb']}.pdf" in msg.text
-    assert "review.html#" in msg.text
+    assert "review.html?t=" in msg.text
+    assert "review.html#" not in msg.text
     assert "Bills/Detail" not in msg.text + msg.html
 
 

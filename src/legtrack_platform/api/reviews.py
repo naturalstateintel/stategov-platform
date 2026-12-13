@@ -46,6 +46,7 @@ import uuid
 from collections import defaultdict, deque
 from datetime import UTC, datetime, timedelta
 from typing import Annotated, Any
+from urllib.parse import quote
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
@@ -177,7 +178,9 @@ async def _deliver(to: str, subject: str, html: str, text_body: str) -> bool:
 
 
 def _review_link(token: str) -> str:
-    return f"{get_settings().review_page_url}#{token}"
+    base = get_settings().review_page_url
+    sep = "&" if "?" in base else "?"
+    return f"{base}{sep}t={quote(token, safe='')}"
 
 
 def _esc(value: str) -> str:
