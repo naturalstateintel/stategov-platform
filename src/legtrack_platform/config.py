@@ -586,7 +586,7 @@ class Settings(BaseSettings):
     # Origin the email footer links resolve to. This is the PLATFORM API, not
     # `web_base_url`. The unsubscribe and preferences pages are served by this
     # service (api/email_prefs.py), and the StateGov app has no such route.
-    api_public_base_url: str = "https://api.example.org"
+    api_public_base_url: str = "https://api.stategov.io"
 
     # One-click calendar connect (api/calendar_oauth.py). Each provider is
     # available only when its client ID and secret are set and
