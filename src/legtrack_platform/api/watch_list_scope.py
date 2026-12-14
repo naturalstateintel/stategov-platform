@@ -20,11 +20,12 @@ from __future__ import annotations
 import re
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Path, Response
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Path, Response
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from .. import calendar_push as cal_push
 from .. import org_audit
 from ..auth import get_clerk_claims
 from ..db import get_session
@@ -137,7 +138,13 @@ async def get_member_lists(user_id: UserId, ws: Member, db: DbSession) -> dict:
 
 
 @router.put("/org/members/{user_id}/watch-lists")
-async def put_member_lists(user_id: UserId, body: ScopeIn, ws: Member, db: DbSession) -> dict:
+async def put_member_lists(
+    user_id: UserId,
+    body: ScopeIn,
+    ws: Member,
+    db: DbSession,
+    background_tasks: BackgroundTasks,
+) -> dict:
     ws.require("admin")
     org = ws.org_id or ""
     role = await _target_role(db, ws, user_id)
@@ -186,4 +193,5 @@ async def put_member_lists(user_id: UserId, body: ScopeIn, ws: Member, db: DbSes
         },
     )
     await db.commit()
+    background_tasks.add_task(cal_push.sync_clerk_user_if_enabled, user_id)
     return _out(user_id, body.scoped, sorted(body.list_ids), role)

@@ -279,7 +279,13 @@ def test_callback_connects(api, anon, configured, prov):
 
     r = _complete(api, q["ticket"], q["flow"])
     assert r.status_code == 200, r.text
-    assert r.json() == {"connected": True, "provider": "google", "account": "reader@example.com"}
+    assert r.json() == {
+        "connected": True,
+        "provider": "google",
+        "account": "reader@example.com",
+        "can_write": False,
+        "push_enabled": False,
+    }
     assert not _q("SELECT 1 FROM calendar_oauth_tickets WHERE user_id=$1", api.user_id)
 
     (row,) = _q("SELECT * FROM user_calendar_oauth WHERE user_id=$1", api.user_id)
@@ -846,10 +852,37 @@ def test_pasting_a_link_replaces_oauth(api, anon, configured, prov, net):
     assert got["error"] is None and got["events"]
 
 
-def test_switching_provider_replaces_the_first(api, anon, configured, prov):
-    _connect(api, anon, prov, "google")
+def test_connecting_second_provider_keeps_both_and_single_delete_isolates(
+    api, anon, configured, prov
+):
+    _connect(api, anon, prov, "google", email="user@google.example")
+    _connect(api, anon, prov, "outlook", email="user@outlook.example")
+    rows = _q(
+        "SELECT id, provider, account_email FROM user_calendar_oauth WHERE user_id=$1 ORDER BY provider",
+        api.user_id,
+    )
+    assert [(r["provider"], r["account_email"]) for r in rows] == [
+        ("google", "user@google.example"),
+        ("outlook", "user@outlook.example"),
+    ]
+
+    # Reconnecting the same provider+email updates in place (no duplicate row).
+    _connect(api, anon, prov, "outlook", email="user@outlook.example")
+    rows_after = _q(
+        "SELECT id, provider, account_email FROM user_calendar_oauth WHERE user_id=$1 ORDER BY provider",
+        api.user_id,
+    )
+    assert len(rows_after) == 2
+
+    # Disconnecting one specific calendar leaves the other intact and revokes only that one.
+    google_id = next(r["id"] for r in rows_after if r["provider"] == "google")
     prov.routes[("POST", oauth.GOOGLE_REVOKE_URL)] = lambda r: httpx.Response(200)
-    _connect(api, anon, prov, "outlook", email="other@example.com")
-    (row,) = _q("SELECT provider, account_email FROM user_calendar_oauth WHERE user_id=$1", api.user_id)
-    assert (row["provider"], row["account_email"]) == ("outlook", "other@example.com")
+    assert api.delete(f"/api/me/calendar/oauth/{google_id}").status_code == 204
     assert [c for c in prov.calls if c[1] == oauth.GOOGLE_REVOKE_URL]
+    remaining = _q(
+        "SELECT provider, account_email FROM user_calendar_oauth WHERE user_id=$1",
+        api.user_id,
+    )
+    assert [(r["provider"], r["account_email"]) for r in remaining] == [
+        ("outlook", "user@outlook.example"),
+    ]

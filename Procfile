@@ -30,3 +30,4 @@ social_verify: python -m legtrack_platform.workers.social_verify
 # ORG_MAIL_MODE=dry_run until Tal turns it live; ORG_MAIL_KILL=1 stops everything.
 org_mail: python -m legtrack_platform.workers.org_mail --loop
 onboarding: python -m legtrack_platform.workers.onboarding --loop
+calendar_push: python -m legtrack_platform.workers.calendar_push --loop

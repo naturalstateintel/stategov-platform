@@ -171,6 +171,9 @@ OWNER_TABLES_EXEMPT: dict[str, str] = {
     "self_serve_onboarding_enrollments": "a person's onboarding email sequence, deleted by purge_clerk_org and purge_clerk_user (_purge_self_serve_onboarding)",
     "org_state_watermarks": "internal data-loss watchdog watermarks, purged explicitly in _purge_owner; never exported",
     "tenant_row_archive": "internal 90-day deleted-row recovery archive, purged explicitly in _purge_owner; never exported",
+    "user_calendar_links": "personal user calendar link row; org binding cleared explicitly in purge_clerk_org and remove_org_member",
+    "user_calendar_oauth": "personal user OAuth calendar row; org binding cleared explicitly in purge_clerk_org and remove_org_member",
+    "calendar_oauth_tickets": "ephemeral 5-minute OAuth handshake ticket; org_id cleared explicitly in purge_clerk_org",
 }
 
 
@@ -317,6 +320,22 @@ async def purge_clerk_user(db: AsyncSession, clerk_user_id: str) -> dict[str, in
             ),
             {"uid": clerk_user_id},
         )
+    # Best-effort remove remote StateGov secondary calendars + Google OAuth grants
+    # and clear any cached external events before cascading the `users` row.
+    uid = (
+        await db.execute(
+            text("SELECT id FROM users WHERE clerk_user_id = :uid"),
+            {"uid": clerk_user_id},
+        )
+    ).scalar_one_or_none()
+    if uid is not None:
+        from .api import calendar as calendar_api
+
+        try:
+            await calendar_api._drop_oauth(db, uid)
+        except Exception:
+            logger.warning("calendar oauth cleanup failed during user purge for %s", clerk_user_id, exc_info=True)
+        calendar_api.clear_cache(uid)
     accounts = (
         await db.execute(
             text("DELETE FROM users WHERE clerk_user_id = :uid"), {"uid": clerk_user_id}
@@ -335,6 +354,19 @@ async def purge_clerk_org(db: AsyncSession, clerk_org_id: str) -> dict[str, int]
     counts = await _purge_owner(db, f"org:{clerk_org_id}")
     # Enterprise onboarding for the workspace (counted only when there was any).
     counts.update(await _purge_self_serve_onboarding(db, "org_id", clerk_org_id))
+    # Clear any user's calendar feed/push binding to the deleted org.
+    await db.execute(
+        text("UPDATE user_calendar_links SET feed_org_id = NULL WHERE feed_org_id = :org"),
+        {"org": clerk_org_id},
+    )
+    await db.execute(
+        text("UPDATE user_calendar_oauth SET push_org_id = NULL WHERE push_org_id = :org"),
+        {"org": clerk_org_id},
+    )
+    await db.execute(
+        text("DELETE FROM calendar_oauth_tickets WHERE org_id = :org"),
+        {"org": clerk_org_id},
+    )
     return counts
 
 
@@ -379,6 +411,23 @@ async def remove_org_member(db: AsyncSession, clerk_org_id: str, clerk_user_id: 
             "AND user_id IN (SELECT id FROM users WHERE clerk_user_id = :uid)"
         ),
         {"tk": f"org:{clerk_org_id}", "uid": clerk_user_id},
+    )
+    # And any calendar feed/push binding to the firm, so org watchlists stop syncing.
+    await db.execute(
+        text(
+            "UPDATE user_calendar_links SET feed_org_id = NULL "
+            "WHERE feed_org_id = :org "
+            "AND user_id IN (SELECT id FROM users WHERE clerk_user_id = :uid)"
+        ),
+        {"org": clerk_org_id, "uid": clerk_user_id},
+    )
+    await db.execute(
+        text(
+            "UPDATE user_calendar_oauth SET push_org_id = NULL "
+            "WHERE push_org_id = :org "
+            "AND user_id IN (SELECT id FROM users WHERE clerk_user_id = :uid)"
+        ),
+        {"org": clerk_org_id, "uid": clerk_user_id},
     )
 
 

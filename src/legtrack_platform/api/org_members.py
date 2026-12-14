@@ -58,12 +58,13 @@ import uuid
 from typing import Annotated, Any, Literal
 from urllib.parse import quote
 
-from fastapi import APIRouter, Depends, HTTPException, Path, Response, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Path, Response, status
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from .. import calendar_push as cal_push
 from .. import clerk_admin, org_audit
 from ..account_purge import remove_org_member
 from ..auth import get_clerk_claims
@@ -475,7 +476,9 @@ async def change_role(
 
 
 @router.delete("/org/members/{user_id}", response_model=None)
-async def remove_member(user_id: UserId, ws: Admin, db: DbSession) -> dict | JSONResponse:
+async def remove_member(
+    user_id: UserId, ws: Admin, db: DbSession, background_tasks: BackgroundTasks
+) -> dict | JSONResponse:
     members = await _members(ws, db)
     target = _find(members, user_id)
     _not_outranked(ws, target)
@@ -491,6 +494,7 @@ async def remove_member(user_id: UserId, ws: Admin, db: DbSession) -> dict | JSO
     await remove_org_member(db, ws.org_id or "", user_id)
     await _audit(db, ws, "member.removed", "member", user_id, {"role": target["role"]})
     await db.commit()
+    background_tasks.add_task(cal_push.sync_clerk_user_if_enabled, user_id)
     return {"ok": True, "user_id": user_id}
 
 

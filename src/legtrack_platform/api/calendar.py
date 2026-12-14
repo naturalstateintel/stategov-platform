@@ -45,16 +45,18 @@ from datetime import UTC, date, datetime, timedelta
 from typing import Annotated, Literal
 from urllib.parse import urlsplit
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from fastapi.responses import JSONResponse, RedirectResponse, Response
 from pydantic import BaseModel
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, select, text
 from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import calendar_oauth as oauth
+from .. import calendar_push as push_sync
 from .. import safe_fetch
-from ..auth import CurrentUser
+from ..auth import CurrentUser, active_org_id
 from ..config import get_settings
 from ..db import get_session
 from ..editorial_overlays import EditorialView, has_active, load_active, local_desk, merge_view
@@ -108,6 +110,14 @@ EXTERNAL_MAX_SPAN_DAYS = 62
 NOT_A_CALENDAR = "not_a_calendar"
 
 _NO_STORE = {"Cache-Control": "private, no-store"}
+_SEQ_EPOCH = datetime(2025, 1, 1, tzinfo=UTC)
+_ORG_ID_RE = re.compile(r"^org_[A-Za-z0-9]{1,100}$")
+
+
+def _request_org_id(request: Request) -> str | None:
+    claims = getattr(request.state, "claims", None)
+    org = active_org_id(claims) if isinstance(claims, dict) else None
+    return org if (org and _ORG_ID_RE.match(org)) else None
 
 
 def token_hash(token: str) -> str:
@@ -140,14 +150,20 @@ async def _ensure_link(db: AsyncSession, user_id: uuid.UUID) -> UserCalendarLink
 # ---------------------------------------------------------------------------
 
 
+class FeedCreateIn(BaseModel):
+    scope: Literal["tracked", "all"] = "tracked"
+
+
 class FeedCreatedOut(BaseModel):
     url: str
     created_at: datetime
+    scope: str = "tracked"
 
 
 class FeedStatusOut(BaseModel):
     active: bool
     created_at: datetime | None
+    scope: str = "tracked"
 
 
 def feed_url(token: str) -> str:
@@ -160,18 +176,26 @@ def feed_url(token: str) -> str:
     response_model=FeedCreatedOut,
     status_code=status.HTTP_201_CREATED,
 )
-async def create_feed(db: DbSession, user: CurrentUser) -> JSONResponse:
+async def create_feed(
+    request: Request,
+    db: DbSession,
+    user: CurrentUser,
+    body: FeedCreateIn | None = None,
+) -> JSONResponse:
     """Create, or rotate, the reader's private feed URL. Shown once."""
     token = secrets.token_urlsafe(32)
+    scope = body.scope if body is not None else "tracked"
     row = await _ensure_link(db, user.id)
     row.feed_token_hash = token_hash(token)
     row.feed_created_at = _now()
+    row.feed_org_id = _request_org_id(request)
+    row.feed_scope = scope
     created = row.feed_created_at
     await db.commit()
-    body = FeedCreatedOut(url=feed_url(token), created_at=created)
+    out = FeedCreatedOut(url=feed_url(token), created_at=created, scope=scope)
     return JSONResponse(
         status_code=status.HTTP_201_CREATED,
-        content=body.model_dump(mode="json"),
+        content=out.model_dump(mode="json"),
         headers=_NO_STORE,
     )
 
@@ -180,7 +204,11 @@ async def create_feed(db: DbSession, user: CurrentUser) -> JSONResponse:
 async def feed_status(db: DbSession, user: CurrentUser) -> FeedStatusOut:
     row = await _link(db, user.id)
     active = bool(row and row.feed_token_hash)
-    return FeedStatusOut(active=active, created_at=row.feed_created_at if active else None)
+    return FeedStatusOut(
+        active=active,
+        created_at=row.feed_created_at if active else None,
+        scope=(row.feed_scope if (active and row and row.feed_scope) else "tracked"),
+    )
 
 
 @router.delete("/me/calendar/feed", status_code=status.HTTP_204_NO_CONTENT)
@@ -189,6 +217,7 @@ async def revoke_feed(db: DbSession, user: CurrentUser) -> Response:
     if row is not None:
         row.feed_token_hash = None
         row.feed_created_at = None
+        row.feed_org_id = None
         await db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
@@ -273,13 +302,236 @@ class MineMeeting:
     documents: list[HearingDocumentInfo] = field(default_factory=list)
 
 
+async def _org_watch_subscriptions(
+    db: AsyncSession, user: User, org_id: str | None
+) -> list[tuple[uuid.UUID | None, uuid.UUID | None, uuid.UUID | None]]:
+    """Shared org watchlist subscriptions this user is authorized to see.
+
+    Respects `org_restricted_users` (fail closed), `org_member_list_scope`,
+    and `watch_list_viewer_grants` so scoped viewers only ever receive
+    hearings for lists explicitly granted to them.
+    """
+    if not org_id or not _ORG_ID_RE.match(org_id):
+        return []
+    if user.email:
+        restricted_stmt = text(
+            "SELECT 1 FROM org_restricted_users r "
+            "WHERE r.clerk_org_id = :org AND ("
+            "  r.clerk_user_id = :uid OR lower(r.email) = lower(:email)"
+            ") LIMIT 1"
+        )
+        restricted_params = {"org": org_id, "uid": user.clerk_user_id, "email": user.email}
+    else:
+        restricted_stmt = text(
+            "SELECT 1 FROM org_restricted_users r "
+            "WHERE r.clerk_org_id = :org AND r.clerk_user_id = :uid LIMIT 1"
+        )
+        restricted_params = {"org": org_id, "uid": user.clerk_user_id}
+    restricted = (await db.execute(restricted_stmt, restricted_params)).first()
+    if restricted is not None:
+        return []
+    is_scoped = bool(
+        (
+            await db.execute(
+                text(
+                    "SELECT scoped FROM org_member_list_scope "
+                    "WHERE org_id = :org AND user_id = :uid LIMIT 1"
+                ),
+                {"org": org_id, "uid": user.clerk_user_id},
+            )
+        ).scalar_one_or_none()
+    )
+    org_key = f"org:{org_id}"
+    stmt = select(
+        TenantWatchSubscription.committee_id,
+        TenantWatchSubscription.scheduled_meeting_id,
+        TenantWatchSubscription.bill_id,
+    ).where(TenantWatchSubscription.tenant_key == org_key)
+    if is_scoped:
+        granted = list(
+            (
+                await db.execute(
+                    text(
+                        "SELECT list_id FROM watch_list_viewer_grants "
+                        "WHERE org_id = :org AND user_id = :uid"
+                    ),
+                    {"org": org_id, "uid": user.clerk_user_id},
+                )
+            ).scalars()
+        )
+        if not granted:
+            return []
+        stmt = stmt.where(TenantWatchSubscription.watchlist_id.in_(granted))
+    return list((await db.execute(stmt)).all())
+
+
+_COV_STOPWORDS = frozenset(
+    {
+        "and",
+        "of",
+        "the",
+        "committee",
+        "subcommittee",
+        "alc",
+        "lja",
+        "arkansas",
+        "legislative",
+        "council",
+        "joint",
+        "study",
+        "oversight",
+        "meeting",
+        "meetings",
+        "on",
+        "for",
+    }
+)
+
+_COV_SYNONYMS = {
+    "taxation": "tax",
+    "jbc": "budget",
+}
+
+
+def _cov_tokens(text_val: str) -> set[str]:
+    words = _norm(text_val).split()
+    if not words:
+        return set()
+    toks = {
+        _COV_SYNONYMS.get(w, w)
+        for w in words
+        if w and w not in _COV_STOPWORDS
+    }
+    if not toks and (
+        "alc" in words
+        or {"arkansas", "legislative", "council"}.issubset(words)
+        or {"legislative", "council"}.issubset(words)
+    ):
+        return {"alc"}
+    return toks
+
+
+async def _user_covered_hearings(
+    db: AsyncSession, user: User, org_id: str | None
+) -> list[tuple[str | None, date | None, set[str]]]:
+    """Hearings this reader tapped 'Get recap' on (`hearing_coverage`).
+
+    Strictly per-user (`user_id == user.clerk_user_id`). Reads across the
+    reader's personal workspace and any non-restricted org workspace so queued
+    recaps always sync even if the reader toggled 'Get recap' from a different
+    workspace than the one active during OAuth connect.
+    """
+    out: list[tuple[str | None, date | None, set[str]]] = []
+    if user.email:
+        restricted_orgs = set(
+            (
+                await db.execute(
+                    text(
+                        "SELECT clerk_org_id FROM org_restricted_users "
+                        "WHERE clerk_user_id = :uid OR lower(email) = lower(:email)"
+                    ),
+                    {"uid": user.clerk_user_id, "email": user.email},
+                )
+            ).scalars()
+        )
+    else:
+        restricted_orgs = set(
+            (
+                await db.execute(
+                    text(
+                        "SELECT clerk_org_id FROM org_restricted_users "
+                        "WHERE clerk_user_id = :uid"
+                    ),
+                    {"uid": user.clerk_user_id},
+                )
+            ).scalars()
+        )
+    rows = (
+        await db.execute(
+            text(
+                "SELECT tenant_key, hearing_key, committee_name, meeting_date "
+                "FROM hearing_coverage "
+                "WHERE user_id = :uid"
+            ),
+            {"uid": user.clerk_user_id},
+        )
+    ).all()
+    for tk, hk, cname, mdate in rows:
+        if isinstance(tk, str) and tk.startswith("org:") and tk[4:] in restricted_orgs:
+            continue
+        key = str(hk).strip().lower() if hk else None
+        toks = _cov_tokens(cname or "") if mdate is not None else set()
+        if key or toks:
+            out.append((key, mdate, toks))
+    return out
+
+
+def _resolve_covered_meeting_ids(
+    rows: list,
+    covered_rows: list[tuple[str | None, date | None, set[str]]],
+) -> set[uuid.UUID]:
+    """Resolve `hearing_coverage` rows to `ScheduledMeeting.id` values.
+
+    For each coverage row, exact key match (`id`, `arkleg_meeting_id`,
+    `arkleg_hearing_slug`) wins and stops further fallback (so a morning
+    hearing never leaks onto an afternoon session of the same committee).
+    Name-based fallback only runs when the key did not match, requires a
+    non-null `meeting_date`, prefers exact normalized token-set equality on
+    that day, and only accepts a subset match when strictly one meeting on
+    that day qualifies.
+    """
+    matched: set[uuid.UUID] = set()
+    if not covered_rows:
+        return matched
+    by_key: dict[str, set[uuid.UUID]] = {}
+    by_day: dict[date, list[tuple[uuid.UUID, set[str]]]] = {}
+    for m, c, _ in rows:
+        for cand in (str(m.id), m.arkleg_meeting_id, m.arkleg_hearing_slug):
+            if cand:
+                by_key.setdefault(cand.strip().lower(), set()).add(m.id)
+        m_day = m.meeting_date.astimezone(AR_TZ).date()
+        hay = _cov_tokens(f"{m.description or ''} {c.name if c else ''}")
+        if hay:
+            by_day.setdefault(m_day, []).append((m.id, hay))
+    for cov_key, cov_day, cov_toks in covered_rows:
+        if cov_key and cov_key in by_key:
+            matched.update(by_key[cov_key])
+            continue
+        if cov_day is None or not cov_toks:
+            continue
+        cands = by_day.get(cov_day)
+        if not cands:
+            continue
+        exact = [mid for mid, hay in cands if hay == cov_toks]
+        if exact:
+            matched.update(exact)
+            continue
+        subset = [mid for mid, hay in cands if cov_toks.issubset(hay)]
+        if len(subset) == 1:
+            matched.add(subset[0])
+    return matched
+
+
 async def mine_meetings(
-    db: AsyncSession, user: User, now: datetime | None = None
+    db: AsyncSession,
+    user: User,
+    now: datetime | None = None,
+    *,
+    org_id: str | None = None,
+    scope: str = "tracked",
+    past_days: int = FEED_PAST_DAYS,
+    ahead_days: int = FEED_AHEAD_DAYS,
 ) -> list[MineMeeting]:
-    """The reader's Mine meetings from 14 days back to 60 days ahead."""
+    """The reader's meetings from `past_days` back to `ahead_days` ahead.
+
+    Includes personal follows, personal legislator seats, and authorized
+    organization watchlists when `org_id` is bound. When `scope == "all"`,
+    every legislative meeting in the window is included (still tagged with
+    reasons wherever it matches tracked committees or bills).
+    """
     now = now or _now()
-    start = now - timedelta(days=FEED_PAST_DAYS)
-    stop = now + timedelta(days=FEED_AHEAD_DAYS)
+    start = now - timedelta(days=past_days)
+    stop = now + timedelta(days=ahead_days)
     owner = f"user:{user.clerk_user_id}"
 
     desk = local_desk()
@@ -310,8 +562,8 @@ async def mine_meetings(
     for s in seats:
         seats_by_session.setdefault(s.session_id, []).append(s)
 
-    # (ii) committees tracked or followed, matched by row and by ArkLeg code
-    # within the same state (a committee keeps its code across sessions).
+    # (ii) committees tracked or followed (personal + authorized org watchlists),
+    # matched by row and by ArkLeg code within the same state.
     followed_committee_ids = set(
         (
             await db.execute(
@@ -323,7 +575,7 @@ async def mine_meetings(
     followed_bill_ids = set(
         (await db.execute(select(TrackedBill.bill_id).where(TrackedBill.user_id == user.id))).scalars()
     )
-    for cid, mid, bid in (
+    personal_subs = (
         await db.execute(
             select(
                 TenantWatchSubscription.committee_id,
@@ -331,7 +583,10 @@ async def mine_meetings(
                 TenantWatchSubscription.bill_id,
             ).where(TenantWatchSubscription.tenant_key == owner)
         )
-    ).all():
+    ).all()
+    org_subs = await _org_watch_subscriptions(db, user, org_id)
+    covered_rows = await _user_covered_hearings(db, user, org_id)
+    for cid, mid, bid in (*personal_subs, *org_subs):
         if cid is not None:
             followed_committee_ids.add(cid)
         if mid is not None:
@@ -374,6 +629,8 @@ async def mine_meetings(
             agenda.setdefault(key, []).append((item, measure_label(measure)))
             targets.extend((item.id, item.bill_id))
     active = await load_active(db, desk, targets) if populated else {}
+    covered_meeting_ids = _resolve_covered_meeting_ids(rows, covered_rows)
+    include_all = scope == "all"
     out: list[MineMeeting] = []
     for m, c, _ in rows:
         reasons: list[str] = []
@@ -390,6 +647,8 @@ async def mine_meetings(
             )
         ):
             reasons.append("Following")
+        if m.id in covered_meeting_ids:
+            reasons.append("Recap queued")
         if m.committee_id is not None:
             for item, label in agenda.get((m.committee_id, m.meeting_date.astimezone(AR_TZ).date()), []):
                 overlays = [r for r in (*active.get((m.jurisdiction, "bill", item.bill_id), ()),
@@ -404,7 +663,7 @@ async def mine_meetings(
                                    f" · Official record: deferred={source.official_value}")
                     if reason not in reasons:
                         reasons.append(reason)
-        if reasons:
+        if reasons or include_all:
             projected = None
             if overlays := active.get((m.jurisdiction, "meeting", m.id)):
                 projected = merge_view(EditorialView(description=m.description, is_cancelled=m.is_cancelled),
@@ -417,41 +676,81 @@ async def mine_meetings(
     return out
 
 
+def _render_meeting_parts(item: MineMeeting, now: datetime) -> dict:
+    m, c = item.meeting, item.committee
+    projected = item.editorial or m
+    title = tidy_title(projected.description or (c.name if c else "") or "") or "Meeting"
+    known = posted_time_known(m.meeting_date)
+    link = HEARING_URL.format(id=m.id)
+    lines = list(item.reasons)
+    timestamps: list[datetime] = [m.updated_at or now]
+    if item.editorial:
+        for source in item.editorial.editorial_overlays:
+            timestamps.append(source.updated_at)
+            lines.append(f"Desk update · {source.operator_name} · {source.updated_at.isoformat()}")
+            lines.append(f"{source.field}: {source.value}")
+            if source.official_value is not None:
+                lines.append(f"Official record: {source.official_value}")
+    if not known:
+        lines.append("Time not posted")
+    if item.documents:
+        lines.append(f"Exhibits ({len(item.documents)}):")
+        for doc in item.documents[:10]:
+            lines.append(f"- {doc.label}: {doc.url}")
+        if len(item.documents) > 10:
+            lines.append(f"+{len(item.documents) - 10} more exhibits on StateGov")
+    lines.append(link)
+    modified = max(t.astimezone(UTC) for t in timestamps)
+    return {
+        "uid": f"{m.id}@stategov.io",
+        "summary": f"Cancelled: {title}" if projected.is_cancelled else title,
+        "modified": modified,
+        "start": m.meeting_date if known else m.meeting_date.astimezone(AR_TZ).date(),
+        "location": m.location,
+        "description": "\n".join(lines),
+        "url": link,
+        "cancelled": bool(projected.is_cancelled),
+    }
+
+
 def feed_events(mine: list[MineMeeting], now: datetime) -> list[FeedEvent]:
     events: list[FeedEvent] = []
     for item in mine[:FEED_MAX_EVENTS]:
-        m, c = item.meeting, item.committee
-        projected = item.editorial or m
-        title = tidy_title(projected.description or (c.name if c else "") or "") or "Meeting"
-        known = posted_time_known(m.meeting_date)
-        link = HEARING_URL.format(id=m.id)
-        lines = list(item.reasons)
-        if item.editorial:
-            for source in item.editorial.editorial_overlays:
-                lines.append(f"Desk update · {source.operator_name} · {source.updated_at.isoformat()}")
-                lines.append(f"{source.field}: {source.value}")
-                if source.official_value is not None:
-                    lines.append(f"Official record: {source.official_value}")
-        if not known:
-            lines.append("Time not posted")
-        if item.documents:
-            lines.append(f"Exhibits ({len(item.documents)}):")
-            for doc in item.documents[:10]:
-                lines.append(f"- {doc.label}: {doc.url}")
-            if len(item.documents) > 10:
-                lines.append(f"+{len(item.documents) - 10} more exhibits on StateGov")
-        lines.append(link)
+        p = _render_meeting_parts(item, now)
+        seq = max(0, int((p["modified"] - _SEQ_EPOCH).total_seconds() // 60))
         events.append(
             FeedEvent(
-                uid=f"{m.id}@stategov.io",
-                summary=f"Cancelled: {title}" if projected.is_cancelled else title,
-                dtstamp=m.updated_at or now,
-                start=m.meeting_date if known else m.meeting_date.astimezone(AR_TZ).date(),
+                uid=p["uid"],
+                summary=p["summary"],
+                dtstamp=p["modified"],
+                start=p["start"],
                 end=None,  # the record has no end time; never invent one
-                location=m.location,
-                description="\n".join(lines),
-                url=link,
-                cancelled=projected.is_cancelled,
+                location=p["location"],
+                description=p["description"],
+                url=p["url"],
+                cancelled=p["cancelled"],
+                last_modified=p["modified"],
+                sequence=seq,
+            )
+        )
+    return events
+
+
+def push_events(mine: list[MineMeeting], now: datetime) -> list[oauth.PushEvent]:
+    events: list[oauth.PushEvent] = []
+    for item in mine[:FEED_MAX_EVENTS]:
+        p = _render_meeting_parts(item, now)
+        events.append(
+            oauth.PushEvent(
+                meeting_id=item.meeting.id,
+                uid=p["uid"],
+                summary=p["summary"],
+                start=p["start"],
+                duration_minutes=60,
+                location=p["location"],
+                description=p["description"],
+                url=p["url"],
+                cancelled=p["cancelled"],
             )
         )
     return events
@@ -521,6 +820,7 @@ async def list_calendar_meetings(
 
 @router.get("/me/calendar/meetings")
 async def read_my_calendar_meetings(
+    request: Request,
     db: DbSession,
     user: CurrentUser,
     from_: Annotated[date | None, Query(alias="from")] = None,
@@ -528,7 +828,7 @@ async def read_my_calendar_meetings(
 ) -> JSONResponse:
     """The signed-in reader's Mine meetings as JSON, including exhibit counts
     and direct document links."""
-    mine = await mine_meetings(db, user)
+    mine = await mine_meetings(db, user, org_id=_request_org_id(request))
     if from_ is not None or to is not None:
         filtered: list[MineMeeting] = []
         for item in mine:
@@ -595,17 +895,29 @@ async def public_feed(token: str, db: DbSession) -> Response:
     (log_redaction.install_access_log_redaction)."""
     if not _TOKEN_RE.match(token):
         return _not_found()
-    row = (
+    pair = (
         await db.execute(
-            select(User)
+            select(User, UserCalendarLink)
             .join(UserCalendarLink, UserCalendarLink.user_id == User.id)
             .where(UserCalendarLink.feed_token_hash == token_hash(token))
         )
-    ).scalar_one_or_none()
-    if row is None:
+    ).first()
+    if pair is None:
         return _not_found()
+    row, link = pair
     now = _now()
-    body = render_calendar(feed_events(await mine_meetings(db, row, now), now))
+    body = render_calendar(
+        feed_events(
+            await mine_meetings(
+                db,
+                row,
+                now,
+                org_id=link.feed_org_id,
+                scope=link.feed_scope or "tracked",
+            ),
+            now,
+        )
+    )
     return Response(
         content=body,
         media_type="text/calendar; charset=utf-8",
@@ -719,29 +1031,63 @@ async def _cached_fetch(user_id: uuid.UUID, url: str) -> _Cached:
     return entry
 
 
-async def _oauth_row(db: AsyncSession, user_id: uuid.UUID) -> UserCalendarOAuth | None:
+MAX_OAUTH_CONNECTIONS = 5
+
+
+async def _oauth_rows(db: AsyncSession, user_id: uuid.UUID) -> list[UserCalendarOAuth]:
+    return list(
+        (
+            await db.execute(
+                select(UserCalendarOAuth)
+                .where(UserCalendarOAuth.user_id == user_id)
+                .order_by(UserCalendarOAuth.connected_at.asc(), UserCalendarOAuth.id.asc())
+            )
+        ).scalars()
+    )
+
+
+async def _oauth_row_by_id(
+    db: AsyncSession, user_id: uuid.UUID, connection_id: uuid.UUID
+) -> UserCalendarOAuth | None:
     return (
-        await db.execute(select(UserCalendarOAuth).where(UserCalendarOAuth.user_id == user_id))
+        await db.execute(
+            select(UserCalendarOAuth).where(
+                UserCalendarOAuth.id == connection_id,
+                UserCalendarOAuth.user_id == user_id,
+            )
+        )
     ).scalar_one_or_none()
 
 
-async def _drop_oauth(db: AsyncSession, user_id: uuid.UUID) -> None:
-    """Delete the reader's OAuth connection and, for Google, revoke the grant
-    (best effort). The caller commits."""
-    row = await _oauth_row(db, user_id)
-    if row is None:
-        return
+async def _drop_oauth_row(db: AsyncSession, row: UserCalendarOAuth) -> None:
+    """Delete one OAuth connection, remove its secondary StateGov calendar
+    best-effort, and for Google revoke the grant (best effort). Caller commits."""
+    await push_sync.clear_user_push_calendar(db, row, delete_calendar=True)
     provider, enc = row.provider, row.refresh_token_enc
-    await db.execute(delete(UserCalendarOAuth).where(UserCalendarOAuth.user_id == user_id))
+    await db.execute(delete(UserCalendarOAuth).where(UserCalendarOAuth.id == row.id))
     with contextlib.suppress(oauth.OAuthError):
         await oauth.revoke(provider, oauth.decrypt(enc))
+
+
+async def _drop_oauth(
+    db: AsyncSession, user_id: uuid.UUID, *, read_only_only: bool = False
+) -> None:
+    """Delete OAuth connections for a reader. When `read_only_only=True`,
+    preserves active live-push calendars (so pasting an .ics overlay link never
+    destroys Outlook/Google push sync). Caller commits."""
+    rows = await _oauth_rows(db, user_id)
+    for row in rows:
+        if read_only_only and row.push_enabled and row.can_write:
+            continue
+        await _drop_oauth_row(db, row)
 
 
 @router.put("/me/calendar/external")
 async def save_external(body: ExternalIn, db: DbSession, user: CurrentUser) -> JSONResponse:
     """Save the reader's calendar address after one guarded fetch proves it
     is an iCalendar. Errors are 422 with a detail code and never echo it.
-    A saved link replaces an OAuth connection."""
+    A saved link replaces read-only OAuth overlay connections without wiping
+    active live-push calendars."""
     try:
         url = normalize_external_url(body.url)
         fetched = await _fetch_calendar(url)
@@ -752,7 +1098,7 @@ async def save_external(body: ExternalIn, db: DbSession, user: CurrentUser) -> J
     row.external_url = url
     row.external_saved_at = _now()
     saved_at = row.external_saved_at
-    await _drop_oauth(db, user.id)
+    await _drop_oauth(db, user.id, read_only_only=True)
     await db.commit()
     clear_cache(user.id)
     _cache_put(_cache_key(user.id, url), _Cached(monotime.monotonic(), _now(), fetched, None))
@@ -769,14 +1115,40 @@ async def save_external(body: ExternalIn, db: DbSession, user: CurrentUser) -> J
 
 
 @router.delete("/me/calendar/external", status_code=status.HTTP_204_NO_CONTENT)
-async def delete_external(db: DbSession, user: CurrentUser) -> Response:
+async def delete_external(
+    db: DbSession,
+    user: CurrentUser,
+    connection_id: Annotated[uuid.UUID | None, Query(alias="id")] = None,
+    link_only: bool = False,
+) -> Response:
+    if connection_id is not None:
+        target = await _oauth_row_by_id(db, user.id, connection_id)
+        if target is not None:
+            await _drop_oauth_row(db, target)
+            await db.commit()
+            clear_cache(user.id)
+        return Response(status_code=status.HTTP_204_NO_CONTENT)
     row = await _link(db, user.id)
     if row is not None and row.external_url is not None:
         row.external_url = None
         row.external_saved_at = None
-    await _drop_oauth(db, user.id)
+    if not link_only:
+        await _drop_oauth(db, user.id)
     await db.commit()
     clear_cache(user.id)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.delete("/me/calendar/oauth/{connection_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_oauth_connection(
+    connection_id: uuid.UUID, db: DbSession, user: CurrentUser
+) -> Response:
+    """Disconnect one specific OAuth calendar without affecting others."""
+    target = await _oauth_row_by_id(db, user.id, connection_id)
+    if target is not None:
+        await _drop_oauth_row(db, target)
+        await db.commit()
+        clear_cache(user.id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
@@ -794,24 +1166,7 @@ def _event_json(e: ExternalEvent) -> dict:
 async def _oauth_access_token(db: AsyncSession, row: UserCalendarOAuth, force: bool = False) -> str:
     """A live access token for the connection, refreshed and stored when it
     has expired (or when `force`). Raises oauth.OAuthError."""
-    now = _now()
-    if (
-        not force
-        and row.access_token_enc
-        and row.access_expires_at is not None
-        and row.access_expires_at - timedelta(seconds=oauth.EXPIRY_SKEW_S) > now
-    ):
-        return oauth.decrypt(row.access_token_enc)
-    tokens = await oauth.refresh(row.provider, oauth.decrypt(row.refresh_token_enc))
-    row.access_token_enc = oauth.encrypt(tokens.access_token)
-    row.access_expires_at = tokens.expires_at
-    if tokens.refresh_token:
-        # Microsoft rotates the refresh token on every use.
-        row.refresh_token_enc = oauth.encrypt(tokens.refresh_token)
-    row.last_error = None
-    row.last_error_at = None
-    await db.commit()
-    return tokens.access_token
+    return await push_sync.get_access_token(db, row, force=force)
 
 
 async def _oauth_events(
@@ -843,12 +1198,18 @@ async def _read_oauth(
         "events": [],
         "error": None,
         "oauth": oauth.configured(),
+        "can_write": bool(row.can_write),
+        "push_enabled": bool(row.push_enabled),
+        "push_scope": row.push_scope or "tracked",
+        "last_pushed_at": row.last_pushed_at.isoformat() if row.last_pushed_at else None,
+        "last_push_error": row.last_push_error,
+        "last_push_count": row.last_push_count,
     }
     if row.last_error == oauth.RECONNECT:
         # The grant is gone; only connecting again fixes it.
         out["error"] = oauth.RECONNECT
         return out
-    key = _cache_key(user_id, f"oauth:{row.provider}:{first.isoformat()}:{last.isoformat()}")
+    key = _cache_key(user_id, f"oauth:{row.id}:{row.provider}:{first.isoformat()}:{last.isoformat()}")
     hit = _CACHE.get(key)
     if hit is not None:
         ttl = CACHE_TTL_S if hit.error is None else CACHE_ERROR_TTL_S
@@ -904,10 +1265,52 @@ async def read_external(
                 "message": f"Choose a range of at most {EXTERNAL_MAX_SPAN_DAYS} days.",
             },
         )
-    connection = await _oauth_row(db, user.id)
-    if connection is not None:
+    all_conns = await _oauth_rows(db, user.id)
+    readable = [c for c in all_conns if c.can_read]
+    if readable:
+        if len(readable) == 1:
+            single = await _read_oauth(db, user.id, readable[0], first, last)
+            single["connections"] = [
+                {
+                    "id": str(readable[0].id),
+                    "provider": readable[0].provider,
+                    "account": readable[0].account_email,
+                    "error": single.get("error"),
+                }
+            ]
+            return JSONResponse(content=single, headers=_NO_STORE)
+        parts = [await _read_oauth(db, user.id, c, first, last) for c in readable]
+        merged: list[dict] = []
+        seen_ids: set[str] = set()
+        for part in parts:
+            for ev in part.get("events") or []:
+                ev_id = str(ev.get("id") or "")
+                if ev_id and ev_id in seen_ids:
+                    continue
+                if ev_id:
+                    seen_ids.add(ev_id)
+                merged.append(ev)
+        merged.sort(key=lambda x: (str(x.get("start") or "")[:10], not x.get("all_day"), str(x.get("start") or "")))
+        primary = parts[0]
+        first_err = next((p["error"] for p in parts if p.get("error")), None)
+        latest_fetched = max((p["fetched_at"] for p in parts if p.get("fetched_at")), default=None)
         return JSONResponse(
-            content=await _read_oauth(db, user.id, connection, first, last), headers=_NO_STORE
+            content={
+                **primary,
+                "fetched_at": latest_fetched,
+                "events": merged[:1000],
+                "error": first_err,
+                "connections": [
+                    {
+                        "id": str(c.id),
+                        "provider": c.provider,
+                        "account": c.account_email,
+                        "error": p.get("error"),
+                    }
+                    for c, p in zip(readable, parts, strict=True)
+                ],
+            },
+            headers=_NO_STORE,
         )
     row = await _link(db, user.id)
     if row is None or not row.external_url:
@@ -961,6 +1364,10 @@ def _oauth_unavailable(provider: str) -> HTTPException | None:
 class OAuthStartIn(BaseModel):
     # "app": the phone apps, which get the reader back by their deep link.
     client: Literal["web", "app"] = "web"
+    # "read": narrow read-only overlay; "push" / "both": also request write
+    # permission for a dedicated secondary "StateGov" calendar.
+    mode: Literal["read", "push", "both"] = "read"
+    scope: Literal["tracked", "all"] = "tracked"
 
 
 class OAuthCompleteIn(BaseModel):
@@ -968,9 +1375,222 @@ class OAuthCompleteIn(BaseModel):
     flow: str
 
 
+class PushSettingsIn(BaseModel):
+    connection_id: uuid.UUID | None = None
+    enabled: bool | None = None
+    scope: Literal["tracked", "all"] | None = None
+
+
+class PushSyncIn(BaseModel):
+    connection_id: uuid.UUID | None = None
+
+
+def _connection_json(row: UserCalendarOAuth) -> dict:
+    return {
+        "id": str(row.id),
+        "provider": row.provider,
+        "account": row.account_email,
+        "can_read": bool(row.can_read),
+        "can_write": bool(row.can_write),
+        "enabled": bool(row.push_enabled and row.can_write),
+        "scope": row.push_scope or "tracked",
+        "calendar_id": row.push_calendar_id,
+        "last_pushed_at": row.last_pushed_at.isoformat() if row.last_pushed_at else None,
+        "last_push_error": row.last_push_error or (
+            oauth.RECONNECT if row.last_error == oauth.RECONNECT else None
+        ),
+        "event_count": row.last_push_count or 0,
+    }
+
+
+def _push_status_json(rows: list[UserCalendarOAuth]) -> dict:
+    providers = oauth.configured()
+    conns = [_connection_json(r) for r in rows]
+    # Primary summary row prefers an enabled write-capable connection, else first row.
+    primary = next((r for r in rows if r.push_enabled and r.can_write), None) or (
+        rows[0] if rows else None
+    )
+    if primary is None:
+        return {
+            "connected": False,
+            "provider": None,
+            "account": None,
+            "can_write": False,
+            "enabled": False,
+            "scope": "tracked",
+            "calendar_id": None,
+            "last_pushed_at": None,
+            "last_push_error": None,
+            "event_count": 0,
+            "connections": [],
+            "max_connections": MAX_OAUTH_CONNECTIONS,
+            "oauth": providers,
+        }
+    any_enabled = any(r.push_enabled and r.can_write for r in rows)
+    any_write = any(r.can_write for r in rows)
+    any_err = next((c["last_push_error"] for c in conns if c["last_push_error"]), None)
+    return {
+        "connected": True,
+        "provider": primary.provider,
+        "account": primary.account_email,
+        "can_write": any_write,
+        "enabled": any_enabled,
+        "scope": primary.push_scope or "tracked",
+        "calendar_id": primary.push_calendar_id,
+        "last_pushed_at": primary.last_pushed_at.isoformat() if primary.last_pushed_at else None,
+        "last_push_error": any_err,
+        "event_count": primary.last_push_count or 0,
+        "connections": conns,
+        "max_connections": MAX_OAUTH_CONNECTIONS,
+        "oauth": providers,
+    }
+
+
+async def _push_scope_counts(
+    db: AsyncSession, user: User, org_id: str | None
+) -> tuple[int, int]:
+    """(tracked_count, all_count) in the live push sync window, in one pass."""
+    items = await mine_meetings(
+        db,
+        user,
+        org_id=org_id,
+        scope="all",
+        past_days=push_sync.PUSH_PAST_DAYS,
+        ahead_days=push_sync.PUSH_AHEAD_DAYS,
+    )
+    all_n = min(len(items), push_sync.PUSH_MAX_EVENTS)
+    tracked_n = min(sum(1 for it in items if it.reasons), push_sync.PUSH_MAX_EVENTS)
+    return tracked_n, all_n
+
+
+def _best_org(request: Request, rows: list[UserCalendarOAuth]) -> str | None:
+    return _request_org_id(request) or next((r.push_org_id for r in rows if r.push_org_id), None)
+
+
+@router.get("/me/calendar/push")
+async def read_push_status(
+    request: Request, db: DbSession, user: CurrentUser
+) -> JSONResponse:
+    """Status of the reader's live StateGov -> Outlook/Google push calendars."""
+    rows = await _oauth_rows(db, user.id)
+    tracked_n, all_n = await _push_scope_counts(db, user, _best_org(request, rows))
+    out = _push_status_json(rows)
+    out["tracked_count"] = tracked_n
+    out["all_count"] = all_n
+    return JSONResponse(content=out, headers=_NO_STORE)
+
+
+@router.put("/me/calendar/push")
+async def update_push_settings(
+    request: Request,
+    body: PushSettingsIn,
+    db: DbSession,
+    user: CurrentUser,
+) -> JSONResponse:
+    """Toggle live push sync or change scope (`tracked` vs `all`) for one
+    connection (by `connection_id`) or all connected calendars."""
+    if body.connection_id is not None:
+        one = await _oauth_row_by_id(db, user.id, body.connection_id)
+        targets = [one] if one is not None else []
+    else:
+        targets = await _oauth_rows(db, user.id)
+    if not targets:
+        raise HTTPException(
+            status_code=400,
+            detail={"code": "not_connected", "message": "Connect Outlook or Google first."},
+        )
+    if body.enabled is True and not any(r.can_write for r in targets):
+        raise HTTPException(
+            status_code=400,
+            detail={
+                "code": "write_access_required",
+                "message": "Reconnect to allow StateGov to update its calendar.",
+            },
+        )
+    org_id = _request_org_id(request)
+    changed = False
+    for row in targets:
+        row_changed = False
+        if org_id is not None and row.push_org_id != org_id:
+            row.push_org_id = org_id
+            row_changed = True
+        if body.scope is not None and body.scope != row.push_scope:
+            row.push_scope = body.scope
+            row_changed = True
+        if body.enabled is not None and row.can_write and body.enabled != row.push_enabled:
+            row.push_enabled = body.enabled
+            row_changed = True
+            if not body.enabled:
+                await push_sync.clear_user_push_calendar(db, row, delete_calendar=False)
+                row.last_push_error = None
+        if row_changed:
+            row.updated_at = _now()
+            changed = True
+    if changed:
+        await db.commit()
+    sync_out = None
+    if any(r.push_enabled and r.can_write for r in targets):
+        sync_out = (
+            await push_sync.sync_user_calendar(
+                db, user.id, connection_id=body.connection_id
+            )
+        ).to_dict()
+    rows = await _oauth_rows(db, user.id)
+    out = _push_status_json(rows)
+    tracked_n, all_n = await _push_scope_counts(db, user, _best_org(request, rows))
+    out["tracked_count"] = tracked_n
+    out["all_count"] = all_n
+    if sync_out is not None:
+        out["sync"] = sync_out
+    return JSONResponse(content=out, headers=_NO_STORE)
+
+
+@router.post("/me/calendar/push/sync")
+async def trigger_push_sync(
+    request: Request,
+    db: DbSession,
+    user: CurrentUser,
+    body: PushSyncIn | None = None,
+) -> JSONResponse:
+    """Immediately reconcile one or all of the reader's StateGov calendars."""
+    conn_id = body.connection_id if body is not None else None
+    if conn_id is not None:
+        one = await _oauth_row_by_id(db, user.id, conn_id)
+        targets = [one] if one is not None else []
+    else:
+        targets = await _oauth_rows(db, user.id)
+    active = [r for r in targets if r.push_enabled and r.can_write]
+    if not active:
+        raise HTTPException(
+            status_code=400,
+            detail={"code": "push_not_enabled", "message": "Live calendar sync is not active."},
+        )
+    org_id = _request_org_id(request)
+    if org_id is not None:
+        updated_org = False
+        for row in active:
+            if row.push_org_id != org_id:
+                row.push_org_id = org_id
+                row.updated_at = _now()
+                updated_org = True
+        if updated_org:
+            await db.commit()
+    result = await push_sync.sync_user_calendar(db, user.id, connection_id=conn_id)
+    rows = await _oauth_rows(db, user.id)
+    out = _push_status_json(rows)
+    tracked_n, all_n = await _push_scope_counts(db, user, _best_org(request, rows))
+    out["tracked_count"] = tracked_n
+    out["all_count"] = all_n
+    out["sync"] = result.to_dict()
+    return JSONResponse(content=out, headers=_NO_STORE)
+
+
 @router.post("/me/calendar/oauth/{provider}/start")
 async def oauth_start(
-    provider: str, user: CurrentUser, body: OAuthStartIn | None = None
+    request: Request,
+    provider: str,
+    user: CurrentUser,
+    body: OAuthStartIn | None = None,
 ) -> JSONResponse:
     """The provider's sign-in URL for this reader, and the flow ID the app
     keeps on the device until it completes. The state inside the URL is bound
@@ -980,9 +1600,24 @@ async def oauth_start(
         raise err
     flow, flow_hash = oauth.new_flow()
     app = body is not None and body.client == "app"
-    state, challenge = oauth.make_state(user.id, provider, flow_hash, app)
+    want_push = body is not None and body.mode in ("push", "both")
+    scope = body.scope if body is not None else "tracked"
+    org_id = _request_org_id(request)
+    state, challenge = oauth.make_state(
+        user.id,
+        provider,
+        flow_hash,
+        app,
+        want_push=want_push,
+        push_scope=scope,
+        org_id=org_id,
+    )
+    mode = body.mode if body is not None else "read"
     return JSONResponse(
-        content={"url": oauth.authorize_url(provider, state, challenge), "flow": flow},
+        content={
+            "url": oauth.authorize_url(provider, state, challenge, mode=mode),
+            "flow": flow,
+        },
         headers=_NO_STORE,
     )
 
@@ -1015,18 +1650,24 @@ async def oauth_callback(
     Always a 302 to the app's calendar, never an error page; the query string
     is redacted from access logs (log_redaction)."""
     app = False
+    want_push = False
 
     def fail(reason: str) -> RedirectResponse:
         logger.info("calendar oauth callback failed: %s", reason)
         safe = reason if _SHORT_CODE.match(reason) else oauth.EXCHANGE_FAILED
-        return _back_to_app({"cal": "error", "code": safe}, app)
+        params = {"cal": "error", "code": safe}
+        if want_push:
+            params["push"] = "1"
+        return _back_to_app(params, app)
 
     if provider not in oauth.PROVIDERS:
         return fail(oauth.BAD_STATE)
     if state:
         # Only to send an error back to the apps when they started the flow.
         with contextlib.suppress(oauth.OAuthError):
-            app = oauth.read_state(state, provider).app
+            parsed = oauth.read_state(state, provider)
+            app = parsed.app
+            want_push = parsed.want_push
     if provider not in oauth.configured():
         return fail(oauth.NOT_CONFIGURED)
     if error:
@@ -1035,12 +1676,15 @@ async def oauth_callback(
         return fail(oauth.BAD_STATE)
     try:
         st = oauth.read_state(state, provider)
+        want_push = st.want_push
     except oauth.OAuthError as exc:
         return fail(exc.code)
     if (await db.execute(select(User.id).where(User.id == st.user_id))).scalar_one_or_none() is None:
         return fail(oauth.BAD_STATE)
     try:
-        tokens = await oauth.exchange_code(provider, code, st.verifier)
+        tokens = await oauth.exchange_code(
+            provider, code, st.verifier, want_write=st.want_push
+        )
     except oauth.OAuthError as exc:
         return fail(exc.code)
 
@@ -1054,15 +1698,26 @@ async def oauth_callback(
             provider=provider,
             flow_hash=st.flow_hash,
             tokens_enc=oauth.seal_tokens(tokens),
+            want_push=st.want_push,
+            push_scope=st.push_scope,
+            org_id=st.org_id,
             expires_at=now + timedelta(seconds=oauth.TICKET_TTL_S),
         )
     )
     await db.commit()
-    return _back_to_app({"cal": "done", "provider": provider, "ticket": ticket}, app)
+    params = {"cal": "done", "provider": provider, "ticket": ticket}
+    if st.want_push:
+        params["push"] = "1"
+    return _back_to_app(params, app)
 
 
 @router.post("/me/calendar/oauth/complete")
-async def oauth_complete(body: OAuthCompleteIn, db: DbSession, user: CurrentUser) -> JSONResponse:
+async def oauth_complete(
+    request: Request,
+    body: OAuthCompleteIn,
+    db: DbSession,
+    user: CurrentUser,
+) -> JSONResponse:
     """Save the connection a callback parked. The ticket is spent on the first
     try, right or wrong. It must be unexpired, must belong to this reader (the
     one who started the flow) and must come with the flow ID that start gave
@@ -1099,41 +1754,154 @@ async def oauth_complete(body: OAuthCompleteIn, db: DbSession, user: CurrentUser
         # reader already has. Only an explicit disconnect revokes.
         code = {"expired": oauth.EXPIRED, "not configured": oauth.NOT_CONFIGURED}.get(why)
         raise refuse(code or oauth.BAD_TICKET, why)
-    await _save_oauth(db, user.id, parked.provider, tokens)
-    return JSONResponse(
-        content={"connected": True, "provider": parked.provider, "account": tokens.email},
-        headers=_NO_STORE,
+    enable_push = bool(parked.want_push and tokens.can_write)
+    org_id = _request_org_id(request) or parked.org_id
+    saved = await _save_oauth(
+        db,
+        user.id,
+        parked.provider,
+        tokens,
+        enable_push=enable_push,
+        push_scope=parked.push_scope or "tracked",
+        org_id=org_id,
     )
+    effective_push = bool(saved.push_enabled and saved.can_write)
+    sync_out = None
+    if effective_push:
+        sync_out = (
+            await push_sync.sync_user_calendar(db, user.id, connection_id=saved.id)
+        ).to_dict()
+    content: dict = {
+        "connected": True,
+        "provider": parked.provider,
+        "account": tokens.email,
+        "can_write": bool(saved.can_write),
+        "push_enabled": effective_push,
+    }
+    if sync_out is not None:
+        content["sync"] = sync_out
+    return JSONResponse(content=content, headers=_NO_STORE)
 
 
 async def _save_oauth(
-    db: AsyncSession, user_id: uuid.UUID, provider: str, tokens: oauth.Tokens
-) -> None:
-    """Store the reader's connection, replacing any other calendar."""
+    db: AsyncSession,
+    user_id: uuid.UUID,
+    provider: str,
+    tokens: oauth.Tokens,
+    *,
+    enable_push: bool = False,
+    push_scope: str = "tracked",
+    org_id: str | None = None,
+) -> UserCalendarOAuth:
+    """Store or update one OAuth calendar connection for the reader.
+
+    Reconnecting the same (provider, account_email) updates that row in place;
+    connecting a different provider or account adds another calendar (up to
+    MAX_OAUTH_CONNECTIONS) so a reader can sync Outlook and Google together.
+    """
     now = _now()
-    existing = await _oauth_row(db, user_id)
-    if existing is not None and existing.provider != provider:
-        # Switching providers: let go of the old grant first.
-        await _drop_oauth(db, user_id)
-    values = {
-        "provider": provider,
-        "account_email": tokens.email,
-        "refresh_token_enc": oauth.encrypt(tokens.refresh_token or ""),
-        "access_token_enc": oauth.encrypt(tokens.access_token),
-        "access_expires_at": tokens.expires_at,
-        "connected_at": now,
-        "last_error": None,
-        "last_error_at": None,
-        "updated_at": now,
-    }
-    await db.execute(
-        pg_insert(UserCalendarOAuth)
-        .values(user_id=user_id, **values)
-        .on_conflict_do_update(index_elements=["user_id"], set_=values)
+    existing_rows = await _oauth_rows(db, user_id)
+    email_key = tokens.email.lower() if tokens.email else None
+    matched = next(
+        (
+            r
+            for r in existing_rows
+            if r.provider == provider
+            and (
+                (email_key is not None and (r.account_email or "").lower() == email_key)
+                or (email_key is None and r.account_email is None)
+            )
+        ),
+        None,
     )
-    link = await _link(db, user_id)
-    if link is not None and link.external_url is not None:
-        link.external_url = None
-        link.external_saved_at = None
-    await db.commit()
+    if matched is None and len(existing_rows) >= MAX_OAUTH_CONNECTIONS:
+        raise HTTPException(
+            status_code=400,
+            detail={
+                "code": "max_calendars_reached",
+                "message": f"You can connect up to {MAX_OAUTH_CONNECTIONS} calendars.",
+            },
+        )
+    if matched is not None:
+        if matched.can_write and matched.push_calendar_id and not tokens.can_write:
+            # Narrower re-consent lost write access: tear down the remote
+            # secondary calendar with the old write token before overwriting.
+            await push_sync.clear_user_push_calendar(db, matched, delete_calendar=True)
+        matched.account_email = tokens.email
+        if tokens.refresh_token:
+            matched.refresh_token_enc = oauth.encrypt(tokens.refresh_token)
+        matched.access_token_enc = oauth.encrypt(tokens.access_token)
+        matched.access_expires_at = tokens.expires_at
+        matched.connected_at = now
+        matched.last_error = None
+        matched.last_error_at = None
+        matched.can_read = bool(tokens.can_read)
+        matched.can_write = bool(tokens.can_write)
+        matched.push_enabled = bool(
+            enable_push or (matched.push_enabled and tokens.can_write)
+        )
+        if enable_push:
+            matched.push_scope = push_scope
+        if org_id is not None:
+            matched.push_org_id = org_id
+        matched.last_push_error = None
+        matched.updated_at = now
+        saved = matched
+    else:
+        saved = UserCalendarOAuth(
+            id=uuid.uuid4(),
+            user_id=user_id,
+            provider=provider,
+            account_email=tokens.email,
+            refresh_token_enc=oauth.encrypt(tokens.refresh_token or ""),
+            access_token_enc=oauth.encrypt(tokens.access_token),
+            access_expires_at=tokens.expires_at,
+            connected_at=now,
+            last_error=None,
+            last_error_at=None,
+            can_read=bool(tokens.can_read),
+            can_write=bool(tokens.can_write),
+            push_enabled=bool(enable_push),
+            push_calendar_id=None,
+            push_org_id=org_id,
+            push_scope=push_scope,
+            last_push_error=None,
+            updated_at=now,
+        )
+        db.add(saved)
+    if saved.can_read:
+        link = await _link(db, user_id)
+        if link is not None and link.external_url is not None:
+            link.external_url = None
+            link.external_saved_at = None
+    try:
+        await db.commit()
+    except IntegrityError:
+        # Concurrent complete for the same (user, provider, email): roll back
+        # and update the winning row cleanly instead of returning 500.
+        await db.rollback()
+        existing_rows = await _oauth_rows(db, user_id)
+        winner = next(
+            (
+                r
+                for r in existing_rows
+                if r.provider == provider
+                and email_key is not None
+                and (r.account_email or "").lower() == email_key
+            ),
+            None,
+        )
+        if winner is None:
+            raise
+        if tokens.refresh_token:
+            winner.refresh_token_enc = oauth.encrypt(tokens.refresh_token)
+        winner.access_token_enc = oauth.encrypt(tokens.access_token)
+        winner.access_expires_at = tokens.expires_at
+        winner.can_read = bool(tokens.can_read)
+        winner.can_write = bool(tokens.can_write)
+        winner.push_enabled = bool(enable_push or (winner.push_enabled and tokens.can_write))
+        winner.updated_at = now
+        await db.commit()
+        saved = winner
     clear_cache(user_id)
+    return saved

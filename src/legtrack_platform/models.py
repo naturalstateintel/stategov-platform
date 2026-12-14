@@ -1575,6 +1575,10 @@ class UserCalendarLink(Base):
         UniqueConstraint(
             "feed_token_hash", name="uq_user_calendar_links_feed_token_hash"
         ),
+        CheckConstraint(
+            "feed_scope IN ('tracked', 'all')",
+            name="ck_user_calendar_links_feed_scope",
+        ),
     )
 
     user_id: Mapped[uuid.UUID] = mapped_column(
@@ -1583,6 +1587,10 @@ class UserCalendarLink(Base):
     feed_token_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
     feed_created_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
+    )
+    feed_org_id: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    feed_scope: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="tracked", server_default="tracked"
     )
     external_url: Mapped[str | None] = mapped_column(Text, nullable=True)
     external_saved_at: Mapped[datetime | None] = mapped_column(
@@ -1593,9 +1601,9 @@ class UserCalendarLink(Base):
 
 
 class UserCalendarOAuth(Base):
-    """A reader's calendar connected by OAuth (Microsoft or Google), one row
-    per account. A reader has one external calendar: connecting here clears
-    user_calendar_links.external_url, and saving a pasted link deletes this row.
+    """One OAuth calendar connection for a reader (Microsoft Outlook or Google
+    Calendar). A reader may connect multiple calendars simultaneously (e.g.
+    work Outlook + personal Google).
 
     refresh_token_enc and access_token_enc are Fernet ciphertext under
     CALENDAR_TOKEN_KEY. Tokens are never logged and never returned.
@@ -1606,10 +1614,20 @@ class UserCalendarOAuth(Base):
         CheckConstraint(
             "provider IN ('outlook', 'google')", name="ck_user_calendar_oauth_provider"
         ),
+        CheckConstraint(
+            "push_scope IN ('tracked', 'all')", name="ck_user_calendar_oauth_push_scope"
+        ),
+        Index("ix_user_calendar_oauth_user_id", "user_id"),
     )
 
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        primary_key=True,
+        default=uuid.uuid4,
+        server_default=text("gen_random_uuid()"),
+    )
     user_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False
     )
     provider: Mapped[str] = mapped_column(String(16), nullable=False)
     account_email: Mapped[str | None] = mapped_column(Text, nullable=True)
@@ -1623,6 +1641,25 @@ class UserCalendarOAuth(Base):
     last_error_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
+    can_read: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=True, server_default=text("true")
+    )
+    can_write: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=text("false")
+    )
+    push_enabled: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=text("false")
+    )
+    push_calendar_id: Mapped[str | None] = mapped_column(Text, nullable=True)
+    push_org_id: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    push_scope: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="tracked", server_default="tracked"
+    )
+    last_pushed_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    last_push_error: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    last_push_count: Mapped[int | None] = mapped_column(Integer, nullable=True)
     created_at: Mapped[datetime] = _created_at()
     updated_at: Mapped[datetime] = _updated_at()
 
@@ -1644,8 +1681,49 @@ class CalendarOAuthTicket(Base):
     provider: Mapped[str] = mapped_column(String(16), nullable=False)
     flow_hash: Mapped[str] = mapped_column(String(64), nullable=False)
     tokens_enc: Mapped[str] = mapped_column(Text, nullable=False)
+    want_push: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=text("false")
+    )
+    push_scope: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="tracked", server_default="tracked"
+    )
+    org_id: Mapped[str | None] = mapped_column(String(128), nullable=True)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     created_at: Mapped[datetime] = _created_at()
+
+
+class UserCalendarPushEvent(Base):
+    """One StateGov meeting synced into a reader's dedicated secondary
+    "StateGov" calendar on Google or Outlook. `content_hash` is the SHA-256 of
+    the last pushed event payload so unchanged meetings never trigger writes."""
+
+    __tablename__ = "user_calendar_push_events"
+    __table_args__ = (
+        PrimaryKeyConstraint(
+            "connection_id", "meeting_id", name="pk_user_calendar_push_events"
+        ),
+        CheckConstraint(
+            "provider IN ('outlook', 'google')",
+            name="ck_user_calendar_push_events_provider",
+        ),
+        Index("ix_user_calendar_push_events_user_cal", "user_id", "calendar_id"),
+        Index("ix_user_calendar_push_events_conn_cal", "connection_id", "calendar_id"),
+    )
+
+    connection_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("user_calendar_oauth.id", ondelete="CASCADE"), nullable=False
+    )
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    meeting_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
+    provider: Mapped[str] = mapped_column(String(16), nullable=False)
+    calendar_id: Mapped[str] = mapped_column(Text, nullable=False)
+    external_event_id: Mapped[str] = mapped_column(Text, nullable=False)
+    content_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    synced_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=text("now()")
+    )
 
 
 class TrackedBill(Base):

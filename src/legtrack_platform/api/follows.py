@@ -38,12 +38,13 @@ from datetime import datetime
 from typing import Annotated, Any, Literal
 
 import httpx
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Response, status
 from pydantic import BaseModel, Field
 from sqlalchemy import null, select, text
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from .. import calendar_push as cal_push
 from .. import delete_guard, org_audit
 from ..auth import active_org_id, get_clerk_claims, user_for_clerk_id
 from ..config import get_settings
@@ -790,6 +791,7 @@ async def put_group(
     body: GroupIn,
     claims: Claims,
     db: DbSession,
+    background_tasks: BackgroundTasks,
     scope: Scope = "user",
 ) -> GroupWriteOut:
     """Replace one group's follows. Rows not in the payload are removed."""
@@ -882,12 +884,20 @@ async def put_group(
             origin=body.origin,
         )
     await db.commit()
+    if scope == "org" and owner.startswith("org:"):
+        background_tasks.add_task(cal_push.sync_org_if_enabled, owner[4:])
+    else:
+        background_tasks.add_task(cal_push.sync_clerk_user_if_enabled, writer)
     return GroupWriteOut(accepted=len(keep), removed=removed, unresolved=unresolved)
 
 
 @router.delete("/follows/groups/{group_id}", response_model=GroupWriteOut)
 async def delete_group(
-    group_id: str, claims: Claims, db: DbSession, scope: Scope = "user"
+    group_id: str,
+    claims: Claims,
+    db: DbSession,
+    background_tasks: BackgroundTasks,
+    scope: Scope = "user",
 ) -> GroupWriteOut:
     _check_group_id(group_id)
     owner = owner_for(claims, scope)
@@ -956,6 +966,10 @@ async def delete_group(
         object_type="list", object_id=group_id, detail={"follows": removed},
     )
     await db.commit()
+    if scope == "org" and owner.startswith("org:"):
+        background_tasks.add_task(cal_push.sync_org_if_enabled, owner[4:])
+    else:
+        background_tasks.add_task(cal_push.sync_clerk_user_if_enabled, claims["sub"])
     return GroupWriteOut(accepted=0, removed=removed, unresolved=[])
 
 
@@ -1010,7 +1024,11 @@ async def _new_org_group_id(db: AsyncSession, owner: str) -> str:
 
 @router.post("/follows/groups/{group_id}/promote", response_model=PromoteOut)
 async def promote_group(
-    group_id: str, body: PromoteIn, claims: Claims, db: DbSession
+    group_id: str,
+    body: PromoteIn,
+    claims: Claims,
+    db: DbSession,
+    background_tasks: BackgroundTasks,
 ) -> PromoteOut:
     """Copy one of the caller's own lists into their active organization.
 
@@ -1187,6 +1205,9 @@ async def promote_group(
         actor_name=lambda: _member_name(target, writer),
     )
     await db.commit()
+    background_tasks.add_task(cal_push.sync_clerk_user_if_enabled, writer)
+    if target.startswith("org:"):
+        background_tasks.add_task(cal_push.sync_org_if_enabled, target[4:])
     return PromoteOut(
         group_id=new_gid, label=label, item_count=len(copied), deleted_source=body.delete_source
     )

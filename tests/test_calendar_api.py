@@ -174,12 +174,17 @@ def _token(url: str) -> str:
 
 
 def test_feed_create_use_rotate_revoke(api, anon):
-    assert api.get("/api/me/calendar/feed").json() == {"active": False, "created_at": None}
+    assert api.get("/api/me/calendar/feed").json() == {
+        "active": False,
+        "created_at": None,
+        "scope": "tracked",
+    }
 
     r = api.post("/api/me/calendar/feed")
     assert r.status_code == 201, r.text
     body = r.json()
-    assert set(body) == {"url", "created_at"}
+    assert set(body) == {"url", "created_at", "scope"}
+    assert body["scope"] == "tracked"
     assert "/api/calendar/" in body["url"]
     assert r.headers["cache-control"] == "private, no-store"
     first = _token(body["url"])
@@ -211,7 +216,11 @@ def test_feed_create_use_rotate_revoke(api, anon):
     gone = anon.get(f"/api/calendar/{second}.ics")
     assert gone.status_code == 404
     assert gone.headers["content-type"].startswith("text/plain")
-    assert api.get("/api/me/calendar/feed").json() == {"active": False, "created_at": None}
+    assert api.get("/api/me/calendar/feed").json() == {
+        "active": False,
+        "created_at": None,
+        "scope": "tracked",
+    }
     # Revoking twice is fine.
     assert api.delete("/api/me/calendar/feed").status_code == 204
 

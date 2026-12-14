@@ -1,14 +1,17 @@
-"""One-click calendar connect: OAuth with Microsoft and Google, read only.
+"""One-click calendar connect: OAuth with Microsoft and Google (read overlay
+and live write sync into a dedicated secondary "StateGov" calendar).
 
 The reader's calendar comes in one of two ways: a pasted private ICS address
 (api/calendar.py) or an OAuth connection made here. This module holds the
-provider details, the signed state, the token calls and the mapping from each
-provider's event shape to the `ExternalEvent` the ICS path returns, so the app
-sees one shape whichever way the calendar came in.
+provider details, the signed state, the token calls, the read mapping to
+`ExternalEvent`, and the write calls that create and keep a dedicated
+secondary "StateGov" calendar up to date without ever editing or deleting the
+reader's own events.
 
 Outlook is Microsoft Graph on the `common` tenant, so work, school and
-personal Microsoft accounts all work. Google is Calendar API v3 on the
-reader's primary calendar. Both use the authorization code flow with PKCE.
+personal Microsoft accounts all work. Google is Calendar API v3 (primary
+read-only via `calendar.events.owned.readonly`, plus secondary app-created
+calendar write via `calendar.app.created`). Both use authorization code + PKCE.
 
 Secrets: the refresh token and the cached access token are stored as Fernet
 ciphertext under CALENDAR_TOKEN_KEY. The PKCE verifier rides inside the state,
@@ -87,10 +90,18 @@ class Provider:
     host: str
     authorize_url: str
     token_url: str
+    # Narrow read-only scope (used when only overlaying the reader's calendar).
     scope: str
+    # Push-only scope: creates and manages StateGov's dedicated secondary
+    # "StateGov" calendar. For Google this is strictly non-sensitive
+    # (`calendar.app.created`), avoiding the unverified sensitive-scope prompt.
+    push_scope: str
+    # Combined read + push scope.
+    write_scope: str
     auth_params: tuple[tuple[str, str], ...]
-    # The grant must include this scope (Google lets the reader untick it).
+    # The grant must include at least one of calendar_scope / write_calendar_scope.
     calendar_scope: str
+    write_calendar_scope: str
 
 
 PROVIDERS: dict[str, Provider] = {
@@ -100,8 +111,11 @@ PROVIDERS: dict[str, Provider] = {
         authorize_url="https://login.microsoftonline.com/common/oauth2/v2.0/authorize",
         token_url="https://login.microsoftonline.com/common/oauth2/v2.0/token",
         scope="offline_access Calendars.Read User.Read openid email",
+        push_scope="offline_access Calendars.ReadWrite User.Read openid email",
+        write_scope="offline_access Calendars.ReadWrite User.Read openid email",
         auth_params=(("response_mode", "query"), ("prompt", "select_account")),
         calendar_scope="calendars.read",
+        write_calendar_scope="calendars.readwrite",
     ),
     "google": Provider(
         name="google",
@@ -109,17 +123,27 @@ PROVIDERS: dict[str, Provider] = {
         authorize_url="https://accounts.google.com/o/oauth2/v2/auth",
         token_url="https://oauth2.googleapis.com/token",
         scope="openid email https://www.googleapis.com/auth/calendar.events.owned.readonly",
+        push_scope="openid email https://www.googleapis.com/auth/calendar.app.created",
+        write_scope=(
+            "openid email "
+            "https://www.googleapis.com/auth/calendar.events.owned.readonly "
+            "https://www.googleapis.com/auth/calendar.app.created"
+        ),
         auth_params=(
             ("access_type", "offline"),
             ("prompt", "consent"),
             ("include_granted_scopes", "true"),
         ),
         calendar_scope="https://www.googleapis.com/auth/calendar.events.owned.readonly",
+        write_calendar_scope="https://www.googleapis.com/auth/calendar.app.created",
     ),
 }
 GOOGLE_REVOKE_URL = "https://oauth2.googleapis.com/revoke"
 GRAPH_CALENDAR_VIEW = "https://graph.microsoft.com/v1.0/me/calendarView"
+GRAPH_CALENDARS = "https://graph.microsoft.com/v1.0/me/calendars"
 GOOGLE_EVENTS = "https://www.googleapis.com/calendar/v3/calendars/primary/events"
+GOOGLE_CALENDARS = "https://www.googleapis.com/calendar/v3/calendars"
+SECONDARY_CALENDAR_NAME = "StateGov"
 
 
 class OAuthError(Exception):
@@ -130,6 +154,14 @@ class OAuthError(Exception):
 
 class UnauthorizedError(Exception):
     """The provider refused the access token (401); refresh and try once more."""
+
+
+class CalendarNotFoundError(Exception):
+    """The secondary StateGov calendar was deleted by the user; recreate it."""
+
+
+class EventNotFoundError(Exception):
+    """A previously pushed event was deleted by the user; recreate it."""
 
 
 # ---------------------------------------------------------------------------
@@ -230,6 +262,9 @@ class State:
     verifier: str
     flow_hash: str
     app: bool
+    want_push: bool = False
+    push_scope: str = "tracked"
+    org_id: str | None = None
 
 
 def make_state(
@@ -238,26 +273,33 @@ def make_state(
     flow_hash: str = "",
     app: bool = False,
     now: float | None = None,
+    *,
+    want_push: bool = False,
+    push_scope: str = "tracked",
+    org_id: str | None = None,
 ) -> tuple[str, str]:
     """(state, code_challenge). The state carries the user, the provider, the
-    PKCE verifier, the flow digest and where to return, encrypted and signed;
-    it opens for STATE_TTL_S."""
+    PKCE verifier, the flow digest, push intent and where to return, encrypted
+    and signed; it opens for STATE_TTL_S."""
     f = fernet()
     if f is None:
         raise OAuthError(NOT_CONFIGURED)
     verifier = secrets.token_urlsafe(64)
-    payload = json.dumps(
-        {
-            "k": "cal-oauth",
-            "u": str(user_id),
-            "p": name,
-            "v": verifier,
-            "f": flow_hash,
-            "a": 1 if app else 0,
-            "n": secrets.token_hex(8),
-        },
-        separators=(",", ":"),
-    ).encode("utf-8")
+    data: dict[str, object] = {
+        "k": "cal-oauth",
+        "u": str(user_id),
+        "p": name,
+        "v": verifier,
+        "f": flow_hash,
+        "a": 1 if app else 0,
+        "n": secrets.token_hex(8),
+    }
+    if want_push:
+        data["w"] = 1
+        data["s"] = "all" if push_scope == "all" else "tracked"
+    if org_id:
+        data["o"] = org_id
+    payload = json.dumps(data, separators=(",", ":")).encode("utf-8")
     token = f.encrypt_at_time(payload, int(now if now is not None else time.time()))
     return token.decode("ascii"), _challenge(verifier)
 
@@ -281,26 +323,46 @@ def read_state(state: str, name: str, now: float | None = None) -> State:
     if not isinstance(payload, dict) or payload.get("k") != "cal-oauth" or payload.get("p") != name:
         raise OAuthError(BAD_STATE)
     try:
+        raw_scope = payload.get("s")
+        raw_org = payload.get("o")
         return State(
             user_id=uuid.UUID(str(payload["u"])),
             verifier=str(payload["v"]),
             flow_hash=str(payload["f"]),
             app=payload.get("a") == 1,
+            want_push=payload.get("w") == 1,
+            push_scope="all" if raw_scope == "all" else "tracked",
+            org_id=str(raw_org) if isinstance(raw_org, str) and raw_org else None,
         )
     except (KeyError, ValueError):
         raise OAuthError(BAD_STATE) from None
 
 
-def authorize_url(name: str, state: str, challenge: str) -> str:
+def authorize_url(
+    name: str,
+    state: str,
+    challenge: str,
+    *,
+    write: bool = False,
+    mode: str | None = None,
+) -> str:
     p = PROVIDERS[name]
     creds = credentials(name)
     if creds is None:
         raise OAuthError(NOT_CONFIGURED)
+    effective_mode = mode or ("both" if write else "read")
+    chosen_scope = (
+        p.push_scope
+        if effective_mode == "push"
+        else p.write_scope
+        if effective_mode == "both"
+        else p.scope
+    )
     params = {
         "client_id": creds[0],
         "response_type": "code",
         "redirect_uri": redirect_uri(name),
-        "scope": p.scope,
+        "scope": chosen_scope,
         "state": state,
         "code_challenge": challenge,
         "code_challenge_method": "S256",
@@ -328,6 +390,8 @@ class Tokens:
     expires_at: datetime
     refresh_token: str | None
     email: str | None
+    can_read: bool = True
+    can_write: bool = False
 
 
 def _email_from_id_token(id_token: str | None) -> str | None:
@@ -400,6 +464,8 @@ def seal_tokens(tokens: Tokens) -> str:
                 "x": tokens.expires_at.isoformat(),
                 "r": tokens.refresh_token,
                 "e": tokens.email,
+                "rd": bool(tokens.can_read),
+                "w": bool(tokens.can_write),
             }
         )
     )
@@ -412,10 +478,18 @@ def open_tokens(sealed: str) -> Tokens:
         expires_at=datetime.fromisoformat(raw["x"]),
         refresh_token=raw["r"],
         email=raw["e"],
+        can_read=bool(raw.get("rd", True)),
+        can_write=bool(raw.get("w", False)),
     )
 
 
-async def exchange_code(name: str, code: str, verifier: str) -> Tokens:
+def _has_scope(granted: str, target: str) -> bool:
+    return any(t == target or t.endswith("/" + target) for t in granted.lower().split())
+
+
+async def exchange_code(
+    name: str, code: str, verifier: str, *, want_write: bool = False
+) -> Tokens:
     try:
         body = await _token_call(
             name,
@@ -431,14 +505,24 @@ async def exchange_code(name: str, code: str, verifier: str) -> Tokens:
         # a failed exchange, not a lost connection.
         raise OAuthError(EXCHANGE_FAILED if exc.code == RECONNECT else exc.code) from None
     granted = body.get("scope")
-    want = PROVIDERS[name].calendar_scope
-    # Microsoft may name a scope by its full resource URL.
-    if isinstance(granted, str) and not any(
-        t == want or t.endswith("/" + want) for t in granted.lower().split()
-    ):
-        logger.info("calendar oauth: %s grant has no calendar scope", name)
-        raise OAuthError(NO_CALENDAR_ACCESS)
+    p = PROVIDERS[name]
+    can_read = True
+    can_write = False
+    if isinstance(granted, str):
+        has_read = _has_scope(granted, p.calendar_scope)
+        has_write = _has_scope(granted, p.write_calendar_scope)
+        # Outlook Calendars.ReadWrite implies read access too; Google's
+        # calendar.app.created is write-only on StateGov's secondary calendar.
+        if not (has_read or has_write):
+            logger.info("calendar oauth: %s grant has no calendar scope", name)
+            raise OAuthError(NO_CALENDAR_ACCESS)
+        can_write = has_write
+        can_read = has_read or (name == "outlook" and has_write)
+    else:
+        can_write = want_write
     tokens = _tokens(body, datetime.now(UTC))
+    tokens.can_read = can_read
+    tokens.can_write = can_write
     if tokens.refresh_token is None:
         # Without a refresh token the connection dies within the hour.
         logger.info("calendar oauth: %s returned no refresh token", name)
@@ -446,14 +530,21 @@ async def exchange_code(name: str, code: str, verifier: str) -> Tokens:
     return tokens
 
 
-async def refresh(name: str, refresh_token: str) -> Tokens:
+async def refresh(name: str, refresh_token: str, *, write: bool = False) -> Tokens:
     """New access token. Raises OAuthError(RECONNECT) on invalid_grant (the
     reader revoked access or the grant expired)."""
     form = {"grant_type": "refresh_token", "refresh_token": refresh_token}
     if name == "outlook":
-        form["scope"] = PROVIDERS[name].scope
+        p = PROVIDERS[name]
+        form["scope"] = p.write_scope if write else p.scope
     body = await _token_call(name, form)
-    return _tokens(body, datetime.now(UTC))
+    tokens = _tokens(body, datetime.now(UTC))
+    granted = body.get("scope")
+    if isinstance(granted, str):
+        tokens.can_write = _has_scope(granted, PROVIDERS[name].write_calendar_scope)
+    else:
+        tokens.can_write = write
+    return tokens
 
 
 async def revoke(name: str, token: str) -> None:
@@ -712,3 +803,408 @@ async def list_events(name: str, access_token: str, start: datetime, stop: datet
         else:
             raise OAuthError(NOT_CONFIGURED)
     return finish(out)
+
+
+# ---------------------------------------------------------------------------
+# Push sync (write to a dedicated secondary "StateGov" calendar)
+# ---------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class PushEvent:
+    """One StateGov meeting rendered for push into Outlook or Google."""
+
+    meeting_id: uuid.UUID
+    uid: str
+    summary: str
+    # Aware datetime for a posted clock time, or local Arkansas date when untimed.
+    start: datetime | date
+    duration_minutes: int = 60
+    location: str | None = None
+    description: str = ""
+    url: str | None = None
+    cancelled: bool = False
+
+    def content_hash(self) -> str:
+        """Deterministic SHA-256 of every synced field so unchanged meetings
+        never trigger provider API writes."""
+        start_val = (
+            self.start.astimezone(AR_TZ).isoformat()
+            if isinstance(self.start, datetime)
+            else self.start.isoformat()
+        )
+        raw = json.dumps(
+            {
+                "s": undash(self.summary),
+                "t": start_val,
+                "d": self.duration_minutes if isinstance(self.start, datetime) else 0,
+                "l": undash(self.location or ""),
+                "b": undash(self.description),
+                "u": self.url or "",
+                "c": self.cancelled,
+            },
+            sort_keys=True,
+            separators=(",", ":"),
+        )
+        return hashlib.sha256(raw.encode("utf-8")).hexdigest()
+
+
+def _provider_url_quote(value: str) -> str:
+    from urllib.parse import quote
+
+    return quote(value, safe="")
+
+
+async def _write_request(
+    client: httpx.AsyncClient,
+    method: str,
+    url: str,
+    token: str,
+    *,
+    json_body: dict | None = None,
+    params: dict | None = None,
+    not_found_exc: type[Exception] | None = None,
+    conflict_exc: type[Exception] | None = None,
+) -> dict:
+    headers = {"Authorization": f"Bearer {token}", "Accept": "application/json"}
+    if json_body is not None:
+        headers["Content-Type"] = "application/json"
+    try:
+        r = await client.request(method, url, headers=headers, json=json_body, params=params)
+    except httpx.HTTPError:
+        raise OAuthError(UNREACHABLE) from None
+    if r.status_code == 401:
+        raise UnauthorizedError
+    if r.status_code == 409 and conflict_exc is not None:
+        raise conflict_exc
+    if r.status_code in (404, 410):
+        if not_found_exc is not None:
+            raise not_found_exc
+        return {}
+    if r.status_code == 429 or r.status_code >= 500:
+        raise OAuthError(UNREACHABLE)
+    if r.status_code in (400, 403):
+        quota = r.status_code == 403 and _is_quota(r)
+        logger.info(
+            "calendar oauth: write %s refused: %s%s",
+            method,
+            r.status_code,
+            " (quota)" if quota else "",
+        )
+        raise OAuthError(RECONNECT if r.status_code == 403 and not quota else UNREACHABLE)
+    if r.status_code >= 300:
+        raise OAuthError(UNREACHABLE)
+    if r.status_code == 204 or not r.content:
+        return {}
+    try:
+        body = r.json()
+    except ValueError:
+        return {}
+    return body if isinstance(body, dict) else {}
+
+
+def _graph_event_body(ev: PushEvent) -> dict:
+    summary = undash(ev.summary)
+    desc = undash(ev.description)
+    body: dict[str, object] = {
+        "subject": summary,
+        "body": {"contentType": "text", "content": desc},
+        "showAs": "free" if (ev.cancelled or not isinstance(ev.start, datetime)) else "busy",
+        "isReminderOn": not ev.cancelled,
+        "transactionId": f"stategov-{ev.meeting_id}",
+    }
+    if ev.location:
+        body["location"] = {"displayName": undash(ev.location)}
+    else:
+        body["location"] = {"displayName": ""}
+    if isinstance(ev.start, datetime):
+        s_local = ev.start.astimezone(AR_TZ)
+        e_local = s_local + timedelta(minutes=max(15, ev.duration_minutes))
+        body["isAllDay"] = False
+        body["start"] = {
+            "dateTime": s_local.strftime("%Y-%m-%dT%H:%M:%S"),
+            "timeZone": "America/Chicago",
+        }
+        body["end"] = {
+            "dateTime": e_local.strftime("%Y-%m-%dT%H:%M:%S"),
+            "timeZone": "America/Chicago",
+        }
+    else:
+        next_day = ev.start + timedelta(days=1)
+        body["isAllDay"] = True
+        body["start"] = {
+            "dateTime": f"{ev.start.isoformat()}T00:00:00",
+            "timeZone": "America/Chicago",
+        }
+        body["end"] = {
+            "dateTime": f"{next_day.isoformat()}T00:00:00",
+            "timeZone": "America/Chicago",
+        }
+    return body
+
+
+def _google_event_id(meeting_id: uuid.UUID) -> str:
+    """Deterministic Google Calendar v3 event ID (lowercase base32hex `[a-v0-9]`,
+    34 chars) so duplicate/retried POSTs return 409 instead of creating orphans."""
+    return f"sg{meeting_id.hex}"
+
+
+def _google_event_body(ev: PushEvent, *, include_id: bool = False) -> dict:
+    summary = undash(ev.summary)
+    desc = undash(ev.description)
+    body: dict[str, object] = {
+        "summary": summary,
+        "description": desc,
+        "location": undash(ev.location or ""),
+        "transparency": (
+            "transparent"
+            if (ev.cancelled or not isinstance(ev.start, datetime))
+            else "opaque"
+        ),
+        "extendedProperties": {
+            "private": {"stategov_meeting_id": str(ev.meeting_id)},
+        },
+    }
+    if include_id:
+        body["id"] = _google_event_id(ev.meeting_id)
+    if ev.url:
+        body["source"] = {"title": "StateGov", "url": ev.url}
+    if isinstance(ev.start, datetime):
+        s_local = ev.start.astimezone(AR_TZ)
+        e_local = s_local + timedelta(minutes=max(15, ev.duration_minutes))
+        body["start"] = {"dateTime": s_local.isoformat(), "timeZone": "America/Chicago"}
+        body["end"] = {"dateTime": e_local.isoformat(), "timeZone": "America/Chicago"}
+    else:
+        next_day = ev.start + timedelta(days=1)
+        body["start"] = {"date": ev.start.isoformat()}
+        body["end"] = {"date": next_day.isoformat()}
+    return body
+
+
+async def ensure_secondary_calendar(
+    name: str,
+    access_token: str,
+    existing_id: str | None = None,
+    *,
+    calendar_name: str = SECONDARY_CALENDAR_NAME,
+) -> str:
+    """Return the provider ID of the reader's dedicated secondary "StateGov"
+    calendar, verifying `existing_id` or creating it if missing."""
+    async with http_client() as client:
+        if name == "outlook":
+            if existing_id:
+                try:
+                    await _write_request(
+                        client,
+                        "GET",
+                        f"{GRAPH_CALENDARS}/{_provider_url_quote(existing_id)}",
+                        access_token,
+                        params={"$select": "id,name"},
+                        not_found_exc=CalendarNotFoundError,
+                    )
+                    return existing_id
+                except CalendarNotFoundError:
+                    pass
+            # Reuse an existing secondary calendar with our name if one exists
+            # (e.g. after reconnect) so we never spawn duplicate "StateGov" calendars.
+            listing = await _write_request(
+                client,
+                "GET",
+                GRAPH_CALENDARS,
+                access_token,
+                params={"$select": "id,name,isDefaultCalendar", "$top": "50"},
+            )
+            for cal in listing.get("value") or []:
+                if (
+                    isinstance(cal, dict)
+                    and not cal.get("isDefaultCalendar")
+                    and str(cal.get("name") or "").strip().lower() == calendar_name.lower()
+                    and cal.get("id")
+                ):
+                    return str(cal["id"])
+            created = await _write_request(
+                client,
+                "POST",
+                GRAPH_CALENDARS,
+                access_token,
+                json_body={"name": calendar_name},
+            )
+            cal_id = created.get("id")
+            if not isinstance(cal_id, str) or not cal_id:
+                raise OAuthError(UNREACHABLE)
+            return cal_id
+
+        if name == "google":
+            if existing_id:
+                try:
+                    await _write_request(
+                        client,
+                        "GET",
+                        f"{GOOGLE_CALENDARS}/{_provider_url_quote(existing_id)}",
+                        access_token,
+                        not_found_exc=CalendarNotFoundError,
+                    )
+                    return existing_id
+                except CalendarNotFoundError:
+                    pass
+            created = await _write_request(
+                client,
+                "POST",
+                GOOGLE_CALENDARS,
+                access_token,
+                json_body={
+                    "summary": calendar_name,
+                    "description": "Legislative hearings and agendas synced by StateGov.",
+                    "timeZone": "America/Chicago",
+                },
+            )
+            cal_id = created.get("id")
+            if not isinstance(cal_id, str) or not cal_id:
+                raise OAuthError(UNREACHABLE)
+            return cal_id
+
+        raise OAuthError(NOT_CONFIGURED)
+
+
+async def upsert_event(
+    name: str,
+    access_token: str,
+    calendar_id: str,
+    external_event_id: str | None,
+    ev: PushEvent,
+) -> str:
+    """Create or patch one event inside the dedicated secondary calendar.
+    Returns the provider's event ID."""
+    qcal = _provider_url_quote(calendar_id)
+    async with http_client() as client:
+        if name == "outlook":
+            payload = _graph_event_body(ev)
+            if external_event_id:
+                # Graph does not allow changing transactionId on PATCH.
+                patch_payload = {k: v for k, v in payload.items() if k != "transactionId"}
+                try:
+                    updated = await _write_request(
+                        client,
+                        "PATCH",
+                        f"{GRAPH_CALENDARS}/{qcal}/events/{_provider_url_quote(external_event_id)}",
+                        access_token,
+                        json_body=patch_payload,
+                        not_found_exc=EventNotFoundError,
+                    )
+                    return str(updated.get("id") or external_event_id)
+                except EventNotFoundError:
+                    pass
+            created = await _write_request(
+                client,
+                "POST",
+                f"{GRAPH_CALENDARS}/{qcal}/events",
+                access_token,
+                json_body=payload,
+                not_found_exc=CalendarNotFoundError,
+            )
+            ev_id = created.get("id")
+            if not isinstance(ev_id, str) or not ev_id:
+                raise OAuthError(UNREACHABLE)
+            return ev_id
+
+        if name == "google":
+            payload = _google_event_body(ev)
+            if external_event_id:
+                try:
+                    updated = await _write_request(
+                        client,
+                        "PATCH",
+                        f"{GOOGLE_CALENDARS}/{qcal}/events/{_provider_url_quote(external_event_id)}",
+                        access_token,
+                        json_body=payload,
+                        not_found_exc=EventNotFoundError,
+                    )
+                    return str(updated.get("id") or external_event_id)
+                except EventNotFoundError:
+                    pass
+            det_id = _google_event_id(ev.meeting_id)
+            create_payload = _google_event_body(ev, include_id=True)
+            try:
+                created = await _write_request(
+                    client,
+                    "POST",
+                    f"{GOOGLE_CALENDARS}/{qcal}/events",
+                    access_token,
+                    json_body=create_payload,
+                    not_found_exc=CalendarNotFoundError,
+                    conflict_exc=EventNotFoundError,
+                )
+            except EventNotFoundError:
+                # 409: deterministic event ID already exists (retry or prior
+                # interrupted sync) — patch it in place instead of duplicating.
+                updated = await _write_request(
+                    client,
+                    "PATCH",
+                    f"{GOOGLE_CALENDARS}/{qcal}/events/{_provider_url_quote(det_id)}",
+                    access_token,
+                    json_body=payload,
+                    not_found_exc=CalendarNotFoundError,
+                )
+                return str(updated.get("id") or det_id)
+            ev_id = created.get("id")
+            if not isinstance(ev_id, str) or not ev_id:
+                raise OAuthError(UNREACHABLE)
+            return ev_id
+
+        raise OAuthError(NOT_CONFIGURED)
+
+
+async def delete_event(
+    name: str,
+    access_token: str,
+    calendar_id: str,
+    external_event_id: str,
+) -> None:
+    """Delete one event from the dedicated secondary calendar (idempotent on 404/410)."""
+    qcal = _provider_url_quote(calendar_id)
+    qev = _provider_url_quote(external_event_id)
+    async with http_client() as client:
+        if name == "outlook":
+            await _write_request(
+                client,
+                "DELETE",
+                f"{GRAPH_CALENDARS}/{qcal}/events/{qev}",
+                access_token,
+            )
+            return
+        if name == "google":
+            await _write_request(
+                client,
+                "DELETE",
+                f"{GOOGLE_CALENDARS}/{qcal}/events/{qev}",
+                access_token,
+            )
+            return
+        raise OAuthError(NOT_CONFIGURED)
+
+
+async def delete_secondary_calendar(
+    name: str,
+    access_token: str,
+    calendar_id: str,
+) -> None:
+    """Delete StateGov's secondary calendar on disconnect (idempotent on 404/410)."""
+    qcal = _provider_url_quote(calendar_id)
+    async with http_client() as client:
+        if name == "outlook":
+            await _write_request(
+                client,
+                "DELETE",
+                f"{GRAPH_CALENDARS}/{qcal}",
+                access_token,
+            )
+            return
+        if name == "google":
+            await _write_request(
+                client,
+                "DELETE",
+                f"{GOOGLE_CALENDARS}/{qcal}",
+                access_token,
+            )
+            return
+        raise OAuthError(NOT_CONFIGURED)

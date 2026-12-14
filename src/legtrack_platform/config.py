@@ -605,6 +605,10 @@ class Settings(BaseSettings):
     # callback sends the reader back to <base>/#/calendar. Not web_base_url,
     # which the validator above pins to the Floor host. Env: OAUTH_REDIRECT_BASE.
     oauth_redirect_base: str = "https://app.stategov.io"
+    # Live calendar push sync worker (workers/calendar_push.py). Reconciles
+    # dedicated "StateGov" calendars in connected Outlook & Google accounts.
+    calendar_push_enabled: bool = True
+    calendar_push_interval_s: int = Field(default=120, ge=30)
 
     # Shared secret for the StateGov app's server-to-server calls
     # (PUT /api/tenants/{key}/watch-subscriptions, GET .../alerts).

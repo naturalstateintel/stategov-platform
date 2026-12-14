@@ -34,7 +34,16 @@ import hmac
 import re
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response, status
+from fastapi import (
+    APIRouter,
+    BackgroundTasks,
+    Depends,
+    Header,
+    HTTPException,
+    Request,
+    Response,
+    status,
+)
 from fastapi.responses import JSONResponse
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -174,20 +183,29 @@ async def service_get_follows(
 
 @router.put("/service/follows/groups/{group_id}", response_model=GroupWriteOut)
 async def service_put_group(
-    group_id: str, body: GroupIn, claims: ActingUser, db: DbSession, denial: OrgDenial
+    group_id: str,
+    body: GroupIn,
+    claims: ActingUser,
+    db: DbSession,
+    denial: OrgDenial,
+    background_tasks: BackgroundTasks,
 ) -> GroupWriteOut | JSONResponse:
     if denial is not None:
         return denial
-    return await put_group(group_id, body, claims, db, scope="user")
+    return await put_group(group_id, body, claims, db, background_tasks, scope="user")
 
 
 @router.delete("/service/follows/groups/{group_id}", response_model=GroupWriteOut)
 async def service_delete_group(
-    group_id: str, claims: ActingUser, db: DbSession, denial: OrgDenial
+    group_id: str,
+    claims: ActingUser,
+    db: DbSession,
+    denial: OrgDenial,
+    background_tasks: BackgroundTasks,
 ) -> GroupWriteOut | JSONResponse:
     if denial is not None:
         return denial
-    return await delete_group(group_id, claims, db, scope="user")
+    return await delete_group(group_id, claims, db, background_tasks, scope="user")
 
 
 @router.put("/service/follows/groups/{group_id}/alerts", response_model=GroupAlertsOut)

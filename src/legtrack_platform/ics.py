@@ -87,6 +87,8 @@ class FeedEvent:
     description: str | None = None
     url: str | None = None
     cancelled: bool = False
+    last_modified: datetime | None = None
+    sequence: int | None = None
 
 
 def _prop(name: str, value: str) -> str:
@@ -109,6 +111,10 @@ def render_calendar(events: list[FeedEvent]) -> str:
         lines.append("BEGIN:VEVENT")
         lines.append(_prop("UID", ev.uid))
         lines.append(f"DTSTAMP:{fmt_utc(ev.dtstamp)}")
+        if ev.last_modified is not None:
+            lines.append(f"LAST-MODIFIED:{fmt_utc(ev.last_modified)}")
+        if ev.sequence is not None:
+            lines.append(f"SEQUENCE:{max(0, int(ev.sequence))}")
         if isinstance(ev.start, datetime):
             lines.append(f"DTSTART:{fmt_utc(ev.start)}")
             if ev.end is not None:
