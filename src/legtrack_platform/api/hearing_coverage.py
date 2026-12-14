@@ -44,11 +44,12 @@ import uuid
 from datetime import UTC, date, datetime, timedelta
 from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Response, status
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from .. import calendar_push as cal_push
 from .. import org_audit
 from ..auth import get_clerk_claims
 from ..db import get_session
@@ -495,7 +496,12 @@ async def dismiss_ping(
 
 @router.put("/hearing-coverage/{hearing_key}")
 async def put_coverage(
-    hearing_key: str, body: CoverageIn, claims: Claims, db: DbSession, response: Response
+    hearing_key: str,
+    body: CoverageIn,
+    claims: Claims,
+    db: DbSession,
+    response: Response,
+    background_tasks: BackgroundTasks,
 ) -> dict:
     response.headers.update(NO_STORE)
     key = check_hearing_key(hearing_key)
@@ -574,12 +580,17 @@ async def put_coverage(
         )
     ).one()
     await db.commit()
+    background_tasks.add_task(cal_push.sync_clerk_user_if_enabled, ws.user_id)
     return _item(row)
 
 
 @router.delete("/hearing-coverage/{hearing_key}")
 async def delete_coverage(
-    hearing_key: str, claims: Claims, db: DbSession, response: Response
+    hearing_key: str,
+    claims: Claims,
+    db: DbSession,
+    response: Response,
+    background_tasks: BackgroundTasks,
 ) -> dict:
     response.headers.update(NO_STORE)
     key = check_hearing_key(hearing_key)
@@ -592,6 +603,7 @@ async def delete_coverage(
         {"tk": ws.tenant_key, "u": ws.user_id, "hk": key},
     )
     await db.commit()
+    background_tasks.add_task(cal_push.sync_clerk_user_if_enabled, ws.user_id)
     return {"ok": True, "hearing_key": key}
 
 

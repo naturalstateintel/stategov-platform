@@ -12,12 +12,13 @@ from datetime import datetime
 from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, status
 from pydantic import BaseModel, Field
 from sqlalchemy import delete, select, text
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from .. import calendar_push as cal_push
 from ..alert_policy import (
     NEW_BILLS_TENANT_KEY,
     OFF,
@@ -159,6 +160,7 @@ async def track_bill(
     body: TrackBillIn,
     db: DbSession,
     user: CurrentUser,
+    background_tasks: BackgroundTasks,
 ) -> TrackedBillOut:
     bill, session = await _resolve_bill_uuid(
         db, body.bill_id, body.session_code, body.jurisdiction
@@ -174,6 +176,7 @@ async def track_bill(
 
     # The database trigger baselines every new watch, including direct SQL.
     await db.commit()
+    background_tasks.add_task(cal_push.sync_clerk_user_if_enabled, user.clerk_user_id)
 
     result = await db.execute(
         select(TrackedBill.created_at, TrackedBill.tag).where(
@@ -252,6 +255,7 @@ async def untrack_bill(
     bill_id: str,
     db: DbSession,
     user: CurrentUser,
+    background_tasks: BackgroundTasks,
     session_code: str | None = None,
     jurisdiction: str | None = None,
 ) -> None:
@@ -262,6 +266,7 @@ async def untrack_bill(
         )
     )
     await db.commit()
+    background_tasks.add_task(cal_push.sync_clerk_user_if_enabled, user.clerk_user_id)
 
 
 # ---------------------------------------------------------------------------
@@ -338,6 +343,7 @@ async def track_committee(
     body: TrackCommitteeIn,
     db: DbSession,
     user: CurrentUser,
+    background_tasks: BackgroundTasks,
 ) -> TrackedCommitteeOut:
     committee = await _resolve_committee_uuid(db, body.committee_id)
     stmt = (
@@ -347,6 +353,7 @@ async def track_committee(
     )
     await db.execute(stmt)
     await db.commit()
+    background_tasks.add_task(cal_push.sync_clerk_user_if_enabled, user.clerk_user_id)
 
     tracked_at = (
         await db.execute(
@@ -374,6 +381,7 @@ async def untrack_committee(
     committee_id: str,
     db: DbSession,
     user: CurrentUser,
+    background_tasks: BackgroundTasks,
 ) -> None:
     committee = await _resolve_committee_uuid(db, committee_id)
     await db.execute(
@@ -383,6 +391,7 @@ async def untrack_committee(
         )
     )
     await db.commit()
+    background_tasks.add_task(cal_push.sync_clerk_user_if_enabled, user.clerk_user_id)
 
 
 # ---------------------------------------------------------------------------
@@ -925,6 +934,7 @@ async def update_preferences(
     db: DbSession,
     user: CurrentUser,
     claims: OptionalClaims,
+    background_tasks: BackgroundTasks,
 ) -> PreferencesOut:
     """Set the account email opt-in and the per-type cadence map.
 
@@ -1084,4 +1094,6 @@ async def update_preferences(
         user.legislator_id = body.legislator_id
     await db.commit()
     await db.refresh(user)
+    if "legislator_id" in fields:
+        background_tasks.add_task(cal_push.sync_clerk_user_if_enabled, user.clerk_user_id)
     return _preferences_out(user)
