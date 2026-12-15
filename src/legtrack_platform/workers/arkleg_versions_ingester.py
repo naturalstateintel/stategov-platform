@@ -24,8 +24,11 @@ One pass, per target session:
 5. Cross-check up to ARKLEG_VERSIONS_CROSSCHECK_MAX amended bills against the
    PreviousVersions web page; disagreements are recorded and reported, never
    fatal.
-6. Write a heartbeat row (local_heartbeats: "arkleg-versions", and
+6. On scheduled runs, write a heartbeat row (local_heartbeats: "arkleg-versions", and
    "arkleg-versions-full" after a full pass).
+
+Bare `once` runs one scheduled tick for Railway cron. Any override runs a
+manual pass (default "changed") without touching scheduled heartbeats.
 
 Cadence: a full pass when the last one is ARKLEG_VERSIONS_FULL_INTERVAL_S old
 (weekly), otherwise a changed pass over open sessions, every
@@ -961,6 +964,8 @@ async def tick(now: datetime | None = None) -> tuple[str, dict[str, Any], int]:
             note = f"{mode}; see report"
     except Exception as exc:
         status, note = "failed", f"{mode}: {type(exc).__name__}"
+        # The loop retries, but cron must see a nonzero exit after the heartbeat.
+        stats = {"mode": mode, "status": status}
         logger.exception("arkleg versions: pass failed")
     wait = (
         s.arkleg_versions_session_interval_s
@@ -1153,7 +1158,7 @@ def main(argv: list[str] | None = None) -> None:
     )
     sub = parser.add_subparsers(dest="cmd")
     once = sub.add_parser("once", help="one pass, then exit")
-    once.add_argument("--mode", choices=[FULL, CHANGED], default=CHANGED)
+    once.add_argument("--mode", choices=[FULL, CHANGED])
     once.add_argument("--session", action="append", default=None)
     once.add_argument("--bill", action="append", default=None)
     once.add_argument("--no-crosscheck", action="store_true")
@@ -1182,15 +1187,25 @@ def main(argv: list[str] | None = None) -> None:
             raise SystemExit("ARKLEG_VERSIONS_ENABLED is off")
         if not _ftp_ready():
             raise SystemExit("ARKLEG_FTP_PASSWORD or ARKLEG_FTP_TLS_SPKI_PIN unset")
-        stats = asyncio.run(
-            run_pass(
-                mode=args.mode,
-                sessions=args.session,
-                bills=set(args.bill) if args.bill else None,
-                crosscheck=not args.no_crosscheck,
+        if args.mode or args.session or args.bill or args.no_crosscheck:
+            stats = asyncio.run(
+                run_pass(
+                    mode=args.mode or CHANGED,
+                    sessions=args.session,
+                    bills=set(args.bill) if args.bill else None,
+                    crosscheck=not args.no_crosscheck,
+                )
             )
-        )
+        else:
+            try:
+                _mode, stats, _wait = asyncio.run(tick())
+            except Exception:
+                # A schedule lookup can fail before tick has a pass to record.
+                logger.exception("arkleg versions: scheduled tick failed")
+                stats = {"status": "failed"}
         print(json.dumps(stats, indent=2, default=str))
+        if stats.get("status") == "failed":
+            raise SystemExit(1)
         return
     asyncio.run(loop())
 

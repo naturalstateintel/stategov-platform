@@ -63,6 +63,14 @@ async def visible_lists(db: AsyncSession, ws: Workspace) -> frozenset[str] | Non
     return frozenset(grants) if scoped else None
 
 
+async def require_assignment(db: AsyncSession, ws: Workspace, list_id: str) -> None:
+    """Read-all defaults, notification addresses and inactive grants confer no write rights."""
+    granted = await visible_lists(db, ws)
+    if (not ws.is_org or not ws.membership_verified or ws.role != "viewer"
+            or not granted or list_id not in granted):
+        raise HTTPException(status_code=403, detail="This list is not assigned to you.")
+
+
 async def scoped_viewers(
     db: AsyncSession, org_id: str, members: Iterable[dict]
 ) -> dict[str, frozenset[str]]:
