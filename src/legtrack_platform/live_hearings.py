@@ -12,7 +12,7 @@ the media module and the VPS capture already use:
     meeting's SLIQ content id, at most every 5 minutes;
   - `GetNewData` per content id for status and agenda, at most every 20
     seconds, and only for meetings that have not ended;
-  - the PowerBrowserV2 page once per live meeting, for the stream the page
+  - the PowerBrowserV2 page every five minutes per live meeting, for the stream the page
     itself marks `IsLive` (the same `availableStreams` signal the VPS capture
     reads to defer live recordings).
 
@@ -28,6 +28,7 @@ import asyncio
 import contextlib
 import json
 import logging
+import math
 import re
 import time
 from dataclasses import dataclass, field
@@ -110,7 +111,7 @@ def parse_status(slot0: Any) -> str:
         n = float(raw)
     except ValueError:
         return "unknown"
-    if n > 0:
+    if math.isfinite(n) and n > 0:
         return "live"
     if n == 0:
         return "not-started"
@@ -427,7 +428,13 @@ class LiveReader:
                     failures += 1
                     continue
                 try:
-                    parsed = parse_get_new_data(res.json())
+                    payload = res.json()
+                    parsed = parse_get_new_data(payload)
+                    if parsed["status"] != "unknown":
+                        reported = payload[0].get("id")
+                        if reported is not None and str(reported) != link.sliq_content_id:
+                            failures += 1
+                            continue
                 except ValueError:
                     failures += 1
                     continue
@@ -474,17 +481,13 @@ class LiveReader:
         return rows, ok, at
 
     async def _streams_for(self, client: httpx.AsyncClient, live: list[VideoLink]) -> None:
-        """Read each live meeting's page once for its live stream; retry a
-        miss at most every few minutes."""
+        """Re-resolve live URLs and retry missing streams every five minutes."""
         now = time.monotonic()
         want = [
             link
             for link in live
             if link.sliq_content_id not in self.streams
-            or (
-                self.streams[link.sliq_content_id][1] is None
-                and now - self.streams[link.sliq_content_id][0] >= STREAM_RETRY_S
-            )
+            or now - self.streams[link.sliq_content_id][0] >= STREAM_RETRY_S
         ]
         if not want:
             return
@@ -492,6 +495,8 @@ class LiveReader:
             *(self._get(client, link.page_url) for link in want), return_exceptions=True
         )
         for link, page in zip(want, pages, strict=True):
+            if isinstance(page, BaseException) and link.sliq_content_id in self.streams:
+                continue
             url = None if isinstance(page, BaseException) else pick_live_stream(page.text)
             self.streams[link.sliq_content_id] = (now, url)
 

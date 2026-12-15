@@ -8,12 +8,13 @@ import uuid
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
+from zoneinfo import ZoneInfo
 
 import asyncpg
 import httpx
 import pytest
 
-from legtrack_platform import live_hearings
+from legtrack_platform import live_activity, live_hearings
 from legtrack_platform.api.live import _chamber
 from legtrack_platform.live_hearings import (
     LiveReader,
@@ -261,6 +262,11 @@ async def test_reader_reads_stream_once_and_stops_polling_ended(
     assert [c for c in calls if "GetNewData" in c] == [live_hearings.get_new_data_url("31800")]
     assert not any("PowerBrowserV2" in c for c in calls)
 
+    reader.streams["31800"] = (time.monotonic() - live_hearings.STREAM_RETRY_S, "old")
+    async with httpx.AsyncClient() as client:
+        await reader._streams_for(client, [LINKS[0]])
+    assert reader.stream_url("31800").endswith("/playlist.m3u8")
+
 
 async def test_reader_skips_meetings_it_is_told_to(monkeypatch: pytest.MonkeyPatch) -> None:
     async def links(day: Any, **_: Any) -> list[VideoLink]:
@@ -399,6 +405,12 @@ async def test_endpoint_lists_live_hearing_with_its_meeting(
     run = uuid.uuid4().hex[:6]
     mid_live, mid_off, mid_next = f"91{run}", f"92{run}", f"93{run}"
     now = datetime.now(UTC)
+    ct_midnight = (
+        now.astimezone(ZoneInfo("America/Chicago"))
+        .replace(hour=0, minute=0, second=0, microsecond=0)
+        .astimezone(UTC)
+    )
+    meet_live_at = max(now - timedelta(minutes=30), ct_midnight)
     sess, comm = uuid.uuid4(), uuid.uuid4()
     meet_live, meet_next = uuid.uuid4(), uuid.uuid4()
     conn = await asyncpg.connect(TEST_DB_DSN)
@@ -427,7 +439,7 @@ async def test_endpoint_lists_live_hearing_with_its_meeting(
             meet_live,
             mid_live,
             comm,
-            now - timedelta(minutes=30),
+            meet_live_at,
             "Room B, MAC",
             "PUBLIC HEALTH - HOUSE HEALTH SERVICES SUBCOMMITTEE",
             True,
@@ -470,6 +482,10 @@ async def test_endpoint_lists_live_hearing_with_its_meeting(
     )
     monkeypatch.setattr(live_hearings, "reader", reader)
 
+    async def observations():
+        return {"41800": evidence(now.timestamp(), speech_at=now.timestamp())}
+
+    monkeypatch.setattr(live_activity, "observations", observations)
     resp = endpoint_client.get("/api/live/hearings")
     assert resp.status_code == 200
     body = resp.json()
@@ -483,3 +499,56 @@ async def test_endpoint_lists_live_hearing_with_its_meeting(
     assert hearing["stream"]["hls_url"].endswith("smil:RoomB/playlist.m3u8")
     assert hearing["stream"]["page_url"].endswith("41800?viewMode=1")
     assert any(n["scheduled_meeting_id"] == str(meet_next) for n in body["next"])
+
+    async def blank():
+        return {"41800": evidence(now.timestamp())}
+
+    monkeypatch.setattr(live_activity, "observations", blank)
+    body = endpoint_client.get("/api/live/hearings").json()
+    assert body["live"] == []
+    assert body["pending"][0]["status"] == "likely_ended"
+    assert body["pending"][0]["provider_status"] == "live"
+    assert body["pending"][0]["stream"]["page_url"].endswith("41800?viewMode=1")
+    assert body["ended_ids"] == []
+
+    reader.status["41800"].parsed["status"] = "unknown"
+    body = endpoint_client.get("/api/live/hearings").json()
+    assert body["unavailable_ids"] == [str(meet_live)]
+    assert body["ended_ids"] == []
+    reader.status["41800"].parsed["status"] = "ended"
+    body = endpoint_client.get("/api/live/hearings").json()
+    assert body["live"] == body["pending"] == []
+    assert body["ended_ids"] == [str(meet_live)]
+
+
+def evidence(t, **changes):
+    return dict({"source_at": t - 1, "speech_at": t - 23400, "agenda_at": 0,
+                 "closing": True, "health": "blank", "media_at": t - 5, "samples": 11,
+                 "picture_at": 0, "sound_at": 0, "blank_since": t - 310}, **changes)
+
+
+def test_december_14_activity_decisions():
+    now = datetime.fromisoformat("2026-12-14T22:21:19-06:00")
+    t = now.timestamp()
+    current = {"start_time": "2026-12-14T15:50:48.483"}
+
+    def decision(**changes):
+        return live_activity.decide(evidence(t, **changes), current, now)
+
+    assert decision().status == "likely_ended"
+    assert decision().last_speech_at == datetime.fromisoformat("2026-12-14T15:51:19-06:00")
+    assert decision(speech_at=t - 1).status == "live"
+    assert decision(sound_at=t - 2).status == "live"
+    assert decision(agenda_at=t - 3).status == "live"
+    assert decision(health="active", picture_at=t - 5, closing=False).status == "live"
+    assert decision(health="stalled").status == "uncertain"
+    assert decision(health="unavailable").status == "uncertain"
+    assert decision(source_at=t - 45).status == "uncertain"
+    assert decision(media_at=t - 80).status == "uncertain"
+    assert decision(samples=1).status == "uncertain"
+    assert decision(blank_since=t - 302).status == "uncertain"
+    assert decision(closing=False).status == "uncertain"
+    assert live_activity.decide(None, current, now).status == "uncertain"
+    assert live_activity.decide({}, current, now).status == "uncertain"
+    current["start_time"] = "2026-12-14T22:21:17"
+    assert decision().status == "live"
