@@ -5,9 +5,9 @@
                       lists when not scoped), and on the bills of those lists
                       marks up bills and amendments, writes notes, records
                       reviews (also offline ones), sends outside review links
-                      and sets "Done marking up". Never adds, removes or
-                      suggests bills on a watch list: every list write needs an
-                      editor, as before.
+                      and sets "Done marking up". May decide a goal match and save a dated
+                      report on an explicitly granted list only. List editing
+                      still requires an editor.
     outside_reviewer  no account: a review link (api/reviews.py) to read one bill
                       and comment. Listed read-only on the admin's team page
                       (api/org_members.py, guest_reviewers).

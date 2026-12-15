@@ -62,7 +62,7 @@ from sqlalchemy import bindparam, text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from .. import org_audit, org_review_routing, review_baseline
+from .. import entitlements, org_audit, org_review_routing, review_baseline
 from ..auth import active_org_id, get_clerk_claims
 from ..bill_sponsor_view import LEAD_SPONSOR_JOIN, SPONSOR_SQL
 from ..config import get_settings
@@ -762,6 +762,37 @@ async def get_desk(who: Who, db: DbSession, session: str | None = None) -> dict:
     return await _view(db, desk, bills, who)
 
 
+@router.get("/org/review/actions", dependencies=[Depends(entitlements.require_feature("reports"))])
+async def meeting_actions(who: Who, db: DbSession, start: date, end: date) -> dict:
+    """Decisions in the selected Central calendar days, including changed and cleared calls.
+    Project only adopted actions, never the full audit record or personal review material.
+    """
+    if not who.can("editor"):
+        raise _refuse(403, "role", "Only staff can view organization decisions.")
+    if end < start or (end - start).days > 30:
+        raise _bad("Choose up to 31 days.")
+    rows = (await db.execute(text("""
+        SELECT at, action, object_id, detail FROM org_audit_events
+        WHERE tenant_key=:tk AND object_type='bill'
+          AND action IN ('desk.position.set', 'desk.referral.set')
+          AND at >= CAST(:start AS date)::timestamp AT TIME ZONE 'America/Chicago'
+          AND at < (CAST(:end AS date) + 1)::timestamp AT TIME ZONE 'America/Chicago'
+          AND NOT bill_ref_is_hidden(object_id)
+        ORDER BY at, id
+    """), {"tk": who.tenant_key, "start": start, "end": end})).mappings()
+    actions = []
+    for row in rows:
+        detail = row["detail"] or {}
+        item = {"key": row["object_id"], "at": _iso(row["at"])}
+        if row["action"] == "desk.position.set":
+            item["position"] = detail.get("position")
+        else:
+            item.update(sections=detail.get("sections", []), kind=detail.get("kind"),
+                        respondBy=detail.get("respondBy"))
+        actions.append(item)
+    return {"actions": actions}
+
+
 @router.put("/org/review/config")
 async def put_config(who: Who, db: DbSession, body: Annotated[dict, Body()]) -> dict:
     admin_only(who)
@@ -977,7 +1008,8 @@ async def put_referral(session: str, bill: str, who: Who, db: DbSession, body: A
         .bindparams(bindparam("r", type_=JSONB)),
         {"o": who.org_id, "k": key, "r": referral},
     )
-    await _audit(db, who, "desk.referral.set", key, sections=(referral or {}).get("sections") or [])
+    await _audit(db, who, "desk.referral.set", key, sections=(referral or {}).get("sections") or [],
+                 kind=(referral or {}).get("kind"), respondBy=(referral or {}).get("respondBy"))
     return await _bill_out(db, who, key)
 
 

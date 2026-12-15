@@ -446,3 +446,26 @@ def test_me_with_no_role_reads_as_viewer():
     assert m.me()["role"] == "org:viewer" and m.me()["level"] == "viewer"
     assert org_review.Member(ADMIN, "org_x", "org:admin", "A").me()["role"] == "org:admin"
     assert org_review.Member(READER, "org_x", "org:member", "R").me()["role"] == "org:member"
+
+
+def test_meeting_actions_use_decision_history_and_staff_scope(as_caller):
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+
+    org = _org()
+    c = as_caller(ADMIN, org, "org:admin")
+    c.put("/api/org/review/sections", json={"sections": _sections()})
+    url = "/api/org/review/bills/2027R/SB12/"
+    for pos in ("support", "oppose", None):
+        assert c.put(url + "position", json={"position": pos, "basis": "Committee vote"}).status_code == 200
+    assert c.put(url + "referral", json={"sections": ["tax"], "kind": "comment", "respondBy": "2027-01-20"}).status_code == 200
+    assert c.put(url + "referral", json={"sections": []}).status_code == 200
+    day = datetime.now(ZoneInfo("America/Chicago")).date()
+    path = f"/api/org/review/actions?start={day}&end={day}"
+    actions = c.get(path).json()["actions"]
+    assert [a["position"] for a in actions if "position" in a] == ["support", "oppose", None]
+    assert actions[3]["sections"] == ["tax"] and actions[3]["respondBy"] == "2027-01-20"
+    assert actions[4]["sections"] == [] and all("actor_id" not in a and "detail" not in a for a in actions)
+    assert c.get("/api/org/review/actions?start=2026-01-01&end=2026-01-02").json()["actions"] == []
+    assert as_caller(ADMIN, _org(), "org:admin").get(path).json()["actions"] == []
+    assert as_caller(OTHER, org, "org:viewer").get(path).status_code == 403

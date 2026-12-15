@@ -45,7 +45,7 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import calendar_push as cal_push
-from .. import delete_guard, org_audit
+from .. import delete_guard, entitlements, org_audit, watch_terms
 from ..auth import active_org_id, get_clerk_claims, user_for_clerk_id
 from ..config import get_settings
 from ..db import get_session
@@ -63,7 +63,7 @@ from ..models import (
 from ..org_ai_settings import connector_denial
 from ..org_roles import clerk_org_members, require_org_role, workspace_for
 from ..visibility import all_hidden_refs
-from ..watch_list_scope import allows, visible_lists
+from ..watch_list_scope import allows, require_assignment, visible_lists
 from ..workers import watchlist_additions
 from ..workers.list_alerts import STAGES, clean_names
 from ..workers.notifier import SUBSCRIBABLE_EVENT_TYPES
@@ -488,6 +488,7 @@ class GroupAlertsOut(BaseModel):
 
 
 class GroupOut(BaseModel):
+    assigned: bool = False
     id: str
     label: str | None
     items: list[FollowOut]
@@ -509,6 +510,7 @@ class FollowSettingsOut(BaseModel):
 
 
 class FollowsOut(BaseModel):
+    session_starts: dict[str, str] = Field(default_factory=dict)
     owner: str
     groups: list[GroupOut]
     settings: FollowSettingsOut
@@ -624,9 +626,17 @@ async def get_follows(
     out = await _read_follows(db, owner_for(claims, scope))
     if scope == "org":
         # A viewer an admin scoped reads only the lists granted to them.
-        visible = await visible_lists(db, await workspace_for(claims))
+        ws = await workspace_for(claims)
+        visible = await visible_lists(db, ws)
         if visible is not None:
             out.groups = [g for g in out.groups if allows(visible, g.id)]
+            for group in out.groups:
+                group.assigned = ws.membership_verified and group.id in visible
+    else:
+        dates = await db.execute(select(Session.code, Session.start_date).where(
+            Session.jurisdiction == "AR", Session.start_date.is_not(None)
+        ))
+        out.session_starts = {code: day.isoformat() for code, day in dates}
     return out
 
 
@@ -889,6 +899,142 @@ async def put_group(
     else:
         background_tasks.add_task(cal_push.sync_clerk_user_if_enabled, writer)
     return GroupWriteOut(accepted=len(keep), removed=removed, unresolved=unresolved)
+
+
+# Individual decisions on an assigned list never accept a replacement list body.
+_DIGIT = re.compile(
+    r"(?:hey,?\s+)?(?:(?:add|suggest|track|include)\s+)?(?:(?:all|every|each|any)\s+)?"
+    r"bills?\s+(?:(?:that|which)\s+)?(?:ends?|ending)\s+(?:in|with)\s+(?:the\s+digit\s+)?([0-9])[.!]?",
+    re.I,
+)
+_NAMED = re.compile(r"\b([HS])\.?\s*(B|JR|R|CR|MR)\.?\s*-?\s*(\d{1,9})\b", re.I)
+
+
+# Mirror the browser's watch-list tokenization, including muted plural forms.
+_GOAL_STOP = frozenset({
+    "a", "about", "act", "acts", "affect", "affecting", "affects", "after", "against", "all", "allow",
+    "allows", "also", "amend", "amended", "amending", "amendment", "amendments", "among", "an", "and",
+    "any", "anything", "are", "arkansas", "around", "as", "assembly", "at", "authorize", "authorizes",
+    "be", "been", "before", "between", "bill", "bills", "by", "can", "certain", "change", "changes",
+    "changing", "code", "concerning", "could", "create", "creates", "creating", "did", "do", "does",
+    "during", "each", "establish", "established", "establishes", "every", "everything", "eye", "eyes",
+    "find", "follow", "following", "for", "from", "general", "goal", "goals", "here", "how", "i",
+    "impact", "impacts", "in", "into", "is", "issue", "issues", "it", "its", "keep", "law", "laws",
+    "like", "look", "looking", "made", "make", "makes", "matter", "matters", "may", "me", "might",
+    "more", "most", "must", "my", "new", "no", "not", "of", "on", "only", "or", "other", "our", "over",
+    "per", "plus", "provide", "provides", "providing", "purpose", "purposes", "regarding", "related",
+    "relating", "require", "required", "requires", "section", "sections", "see", "shall", "should",
+    "some", "state", "stuff", "such", "than", "that", "the", "their", "them", "then", "there", "these",
+    "they", "thing", "things", "this", "those", "through", "title", "to", "track", "tracking", "under",
+    "upon", "us", "want", "was", "watch", "we", "were", "what", "when", "where", "which", "who", "whom",
+    "whose", "why", "will", "with", "within", "without", "would", "your",
+})
+
+
+def _goal_words(value: str) -> set[str]:
+    def stem(w: str) -> str:
+        if len(w) > 4 and w.endswith("ies"):
+            return w[:-3] + "y"
+        if len(w) > 4 and w.endswith(("xes", "ches", "shes", "sses", "zes")):
+            return w[:-2]
+        if len(w) > 3 and w.endswith("s") and not w.endswith(("ss", "us", "is")):
+            return w[:-1]
+        return w
+    clean = value.lower().replace("\u2019", "").replace("'", "")
+    return {stem(w) for w in re.findall("[a-z0-9]{3,}", clean) if not w.isdigit() and w not in _GOAL_STOP}
+
+
+def matches_goal(group: TenantWatchGroup, measure: str, title: str) -> bool:
+    """Validate a filed measure against stored goals, never a caller-supplied reason."""
+    words = _goal_words(title)
+    mute = set(group.muted_terms or [])
+    for goal in group.goals or []:
+        digit = _DIGIT.fullmatch(goal.strip())
+        if digit:
+            if re.fullmatch(r"[HS](?:B|JR)\d+", measure) and measure.endswith(digit[1]):
+                return True
+            continue
+        if any((a + b + str(int(n))).upper() == measure for a, b, n in _NAMED.findall(goal)):
+            return True
+        terms = _goal_words(_NAMED.sub("", goal)) - mute
+        if any(watch_terms.context_ok(" ".join(words), word, terms) for word in words & terms):
+            return True
+    return False
+
+
+class SuggestionDecision(BaseModel):
+    key: str = Field(pattern=r"^\d{4}(?:R|F|S\d+):[HS](?:B|JR|R|CR|MR)\d{1,9}$")
+    decision: Literal["accept", "dismiss"]
+
+
+@router.post("/follows/groups/{group_id}/suggestions",
+             dependencies=[Depends(entitlements.require_feature("watch_lists"))])
+async def decide_suggestion(
+    group_id: str, body: SuggestionDecision, claims: Claims, db: DbSession,
+    background_tasks: BackgroundTasks,
+) -> dict:
+    _check_group_id(group_id)
+    ws = await workspace_for(claims)
+    owner = ws.tenant_key
+    await lock_owner_groups(db, owner)
+    await require_assignment(db, ws, group_id)
+    group = await db.get(TenantWatchGroup, (owner, group_id), with_for_update=True)
+    if not group or not isinstance(group.app_state, dict) or not isinstance(group.app_state.get("list"), dict):
+        raise HTTPException(404, "Watch list unavailable.")
+    session, measure = body.key.split(":")
+    # Require the desk session (or the latest session with actual filings).
+    row = (await db.execute(text("""
+        SELECT b.title, b.subtitle FROM bills b JOIN sessions s ON s.id=b.session_id
+        WHERE s.jurisdiction='AR' AND s.code=:session AND b.bill_id=:measure
+          AND NOT bill_is_hidden(b.id)
+          AND COALESCE(b.introduced_date, (SELECT min(a.action_date)::date
+              FROM bill_actions a WHERE a.bill_id=b.id AND a.validation_status IN ('clean','approved')))
+              <= (now() AT TIME ZONE 'America/Chicago')::date
+          AND s.code=COALESCE((SELECT session_code FROM org_review_desks WHERE org_id=:org),
+              (SELECT se.code FROM sessions se WHERE se.jurisdiction='AR'
+                 AND EXISTS(SELECT 1 FROM bills x WHERE x.session_id=se.id)
+                 ORDER BY se.year DESC, se.start_date DESC NULLS FIRST, se.code DESC LIMIT 1))
+    """), {"session": session, "measure": measure, "org": ws.org_id})).first()
+    if not row or not matches_goal(group, measure, " ".join(x for x in row if x)):
+        raise HTTPException(409, "This filing does not match a current list goal.")
+    data = dict(group.app_state["list"])
+    before = await watchlist_additions.list_bill_keys(db, owner, group_id)
+    bills = list(data.get("bills") or [])
+    dismissed = list(group.dismissed or [])
+    if body.key in bills or body.key in dismissed or body.key in before:
+        raise HTTPException(409, "This suggestion was already reviewed.")
+    if body.decision == "accept":
+        count = await db.scalar(text("SELECT count(*) FROM tenant_watch_subscriptions "
+                                     "WHERE tenant_key=:tk AND watchlist_id=:g"), {"tk": owner, "g": group_id})
+        if max(count or 0, len(bills)) >= MAX_ITEMS_PER_GROUP:
+            raise HTTPException(413, "Watch list full.")
+        values, _ = await _resolve_item(db, owner, group_id,
+                                        FollowIn(type="bill", bill=measure, session_code=session))
+        if not values:
+            raise HTTPException(409, "Filing unavailable.")
+        values["watchlist_label"] = group.label
+        await upsert_follow(db, values)
+        data["bills"] = [body.key, *bills]
+    else:
+        if len(dismissed) >= MAX_DISMISSED:
+            raise HTTPException(413, "Too many dismissed suggestions.")
+        group.dismissed = data["dismissed"] = [*dismissed, body.key]
+    group.app_state = {**group.app_state, "list": data}
+    if len(json.dumps(group.app_state)) > MAX_APP_STATE_BYTES:
+        raise HTTPException(413, "Watch list full.")
+    group.updated_by = ws.user_id
+    group.updated_at = text("now()")  # type: ignore[assignment]
+    await db.flush()
+    await org_audit.record(db, owner, ws.user_id, "list.suggestion." + body.decision, role=ws.role,
+                           object_type="list", object_id=group_id, detail={"bill": body.key})
+    if body.decision == "accept":
+        await watchlist_additions.announce(
+            db, tenant_key=owner, list_id=group_id, list_name=group.label, before=before,
+            actor_user_id=ws.user_id, actor_name=lambda: _member_name(owner, ws.user_id), origin="suggestion",
+        )
+        background_tasks.add_task(cal_push.sync_org_if_enabled, ws.org_id)
+    await db.commit()
+    return {"key": body.key, "decision": body.decision}
 
 
 @router.delete("/follows/groups/{group_id}", response_model=GroupWriteOut)

@@ -9,10 +9,12 @@ pages are recorded fixtures. DB tests run on the rolled-back `db` session.
 from __future__ import annotations
 
 import ftplib
+import json
 import uuid
 from collections import Counter
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
+from unittest.mock import AsyncMock
 
 import httpx
 import pytest
@@ -796,6 +798,90 @@ def test_full_pass_lists_least_recently_listed_first() -> None:
     order = ing.select_folders(plan, dict.fromkeys(bills, m), stats)
     assert order == ["HB3", "HB4", "HB2"]  # never, then oldest; HB1 is not due
     assert stats["folder_recently_listed"] == 1
+
+
+@pytest.fixture
+def once_cli(monkeypatch):
+    monkeypatch.setattr(ing.get_settings(), "arkleg_versions_enabled", True)
+    monkeypatch.setattr(ing, "_ftp_ready", lambda: True)
+    monkeypatch.setattr(ing, "configure_secure_logging", lambda **kw: None)
+    monkeypatch.setattr(ing, "_last_success", AsyncMock(return_value=None))
+    monkeypatch.setattr(ing, "run_pass", AsyncMock())
+    monkeypatch.setattr(ing.heartbeat, "record", AsyncMock(return_value=True))
+
+
+@pytest.mark.usefixtures("once_cli")
+@pytest.mark.parametrize(
+    ("days_since_full", "mode", "jobs"),
+    [(8, ing.FULL, [ing.JOB, ing.JOB_FULL]), (1, ing.CHANGED, [ing.JOB])],
+)
+def test_once_runs_scheduled_pass(days_since_full, mode, jobs, capsys):
+    ing._last_success.return_value = datetime.now(UTC) - timedelta(days=days_since_full)
+    stats = {"mode": mode, "sessions": 2, "in_session": True}
+    ing.run_pass.return_value = stats
+
+    ing.main(["once"])
+
+    assert json.loads(capsys.readouterr().out) == stats
+    ing._last_success.assert_awaited_once_with(ing.JOB_FULL)
+    ing.run_pass.assert_awaited_once_with(mode=mode)
+    beats = ing.heartbeat.record.await_args_list
+    assert [beat.args[0] for beat in beats] == jobs
+    for beat in beats:
+        assert beat.kwargs["status"] == "ok"
+        assert beat.kwargs["stats"] == {"sessions": 2}
+        assert beat.kwargs["next_due_at"] > beat.kwargs["finished_at"]
+
+
+@pytest.mark.usefixtures("once_cli")
+@pytest.mark.parametrize(
+    ("flags", "overrides"),
+    [
+        (["--mode", "changed"], {"mode": ing.CHANGED}),
+        (["--mode", "full"], {"mode": ing.FULL}),
+        (["--session", S], {"sessions": [S]}),
+        (["--bill", "HB1150"], {"bills": {"HB1150"}}),
+        (["--no-crosscheck"], {"crosscheck": False}),
+    ],
+)
+def test_once_overrides_skip_scheduling(flags, overrides, capsys):
+    args = {"mode": ing.CHANGED, "sessions": None, "bills": None, "crosscheck": True} | overrides
+    ing.run_pass.return_value = {"mode": args["mode"]}
+
+    ing.main(["once", *flags])
+
+    assert json.loads(capsys.readouterr().out) == ing.run_pass.return_value
+    ing.run_pass.assert_awaited_once_with(**args)
+    ing._last_success.assert_not_awaited()
+    ing.heartbeat.record.assert_not_awaited()
+
+
+@pytest.mark.usefixtures("once_cli")
+def test_once_failed_pass_records_failure_and_exits_nonzero(capsys):
+    ing.run_pass.side_effect = RuntimeError("pass failed")
+
+    with pytest.raises(SystemExit) as exc:
+        ing.main(["once"])
+
+    assert exc.value.code == 1
+    assert json.loads(capsys.readouterr().out) == {"mode": ing.FULL, "status": "failed"}
+    ing.heartbeat.record.assert_awaited_once()
+    beat = ing.heartbeat.record.await_args
+    assert beat.args == (ing.JOB,)
+    assert beat.kwargs["status"] == "failed"
+
+
+@pytest.mark.usefixtures("once_cli")
+def test_once_failed_schedule_lookup_exits_nonzero(capsys):
+    ing._last_success.side_effect = RuntimeError("lookup failed")
+
+    with pytest.raises(SystemExit) as exc:
+        ing.main(["once"])
+
+    assert exc.value.code == 1
+    assert json.loads(capsys.readouterr().out) == {"status": "failed"}
+    ing.run_pass.assert_not_awaited()
+    ing.heartbeat.record.assert_not_awaited()
 
 
 async def test_capped_full_pass_carries_on_and_only_then_counts_as_done(monkeypatch) -> None:

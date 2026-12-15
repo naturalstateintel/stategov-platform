@@ -803,3 +803,81 @@ async def test_export_has_every_table_and_no_link_tokens(as_member, db):
     assert all("token" not in r for r in data["review_recipients"])
     csv_text = to_csv(data["org_saved_reports"])
     assert csv_text.splitlines()[0].startswith("tenant_key,report_id")
+
+
+def test_assigned_goal_matching():
+    group = follows.TenantWatchGroup(goals=["track flood insurance policies"])
+    assert follows.matches_goal(group, "SB7", "An act concerning a flood policy")
+    assert not follows.matches_goal(group, "SB7", "An act concerning track events")
+    group.muted_terms = ["policy"]
+    assert not follows.matches_goal(group, "SB7", "An act concerning a policy")
+    group.goals = ["Bills ending in 7"]
+    assert follows.matches_goal(group, "SJR17", "")
+    assert not follows.matches_goal(group, "SR17", "")
+
+
+def test_assigned_review_is_scoped_and_additive(as_member):
+    from tests.test_follows import _seed
+
+    run = _run()
+    org, uid = f"org_{run}", f"user_{run}v"
+    data = asyncio.run(_seed(run))
+    number = int(data["measure"][2:])
+    key = f"2025R:HJR{number}"
+
+    async def seed():
+        db = await asyncpg.connect(TEST_DB_DSN)
+        try:
+            await db.execute(
+                "INSERT INTO bills(id,session_id,bill_id,chamber,bill_type,bill_number,introduced_date) "
+                "SELECT $1, session_id, $2, 'H', 'HJR', $3, current_date - 1 FROM bills WHERE id=$4",
+                uuid.uuid4(), f"HJR{number}", number, data["bill"],
+            )
+            await db.execute("UPDATE bills SET introduced_date=current_date-1 WHERE id IN ($1,$2)",
+                             data["bill"], data["dead_bill"])
+            await db.execute(
+                "INSERT INTO org_review_desks(org_id,session_code,bill_types,lanes,sections) "
+                "VALUES($1,'2025R','[]','[]','[]')", org,
+            )
+            await db.execute("INSERT INTO org_member_list_scope (org_id,user_id,scoped) VALUES ($1,$2,true)", org, uid)
+            await db.execute("INSERT INTO watch_list_viewer_grants (org_id,user_id,list_id) VALUES ($1,$2,'my-a')", org, uid)
+        finally:
+            await db.close()
+
+    admin = as_member(f"user_{run}a", org, "org:admin")
+    for lid in ["my-a", "my-b"]:
+        assert admin.put(f"/api/follows/groups/{lid}?scope=org", json={
+            "label": "List A", "goals": [f"Suggest every bill ending in {number % 10}"],
+            "app_state": {"list": {"id": lid, "name": "List A", "bills": ["2025R:HB6"]}},
+        }).status_code == 200
+    path = "/api/follows/groups/my-a/suggestions"
+    edition = "/api/org/saved-reports/edition"
+    body = {"key": key, "decision": "accept"}
+    v = as_member(uid, org, "org:viewer")
+    assert v.post(path, json=body).status_code == 403
+    admin = as_member(f"user_{run}a", org, "org:admin")
+    meeting = {"doc": {"scope": "all", "edition": {"meeting": True, "text": "Staff only"}}}
+    assert admin.put("/api/org/saved-reports/rpt-meeting", json=meeting).status_code == 200
+    assert "Staff only" in admin.get("/api/org/workspace").text
+    v = as_member(uid, org, "org:viewer")
+    assert "Staff only" not in v.get("/api/org/workspace").text
+    asyncio.run(seed())
+    assert "Staff only" not in v.get("/api/org/saved-reports").text
+    assert v.post(path.replace("my-a", "my-b"), json=body).status_code == 403
+    assert v.post(path, json={**body, "key": f"2025R:{data['dead']}"}).status_code == 409
+    assert v.post(path, json=body).status_code == 200
+    assert v.post(path, json=body).status_code == 409
+    assert v.post(path, json={"key": f"2025R:{data['measure']}", "decision": "dismiss"}).status_code == 200
+    groups = v.get("/api/follows?scope=org").json()["groups"]
+    assert len(groups) == 1 and groups[0]["assigned"]
+    assert groups[0]["app_state"]["list"]["bills"] == [key, "2025R:HB6"]
+    assert groups[0]["dismissed"] == [f"2025R:{data['measure']}"]
+    assert groups[0]["items"][0]["bill"] == f"HJR{number}"
+    assert v.put("/api/follows/groups/my-a?scope=org", json={"items": []}).status_code == 403
+    payload = {"content": "Member report", "list_id": "my-a"}
+    assert v.post(edition, json={**payload, "list_id": "my-b"}).status_code == 403
+    assert v.post(edition, json={**payload, "send": True}).status_code == 422
+    saved = v.post(edition, json=payload).json()
+    assert saved["doc"]["scopes"] == ["my-a"] and saved["doc"]["edition"]["text"] == payload["content"]
+    assert v.put("/api/org/saved-reports/" + saved["id"], json={"doc": {}}).status_code == 403
+    assert as_member(uid, "org_other" + run, "org:viewer").post(path, json=body).status_code == 403

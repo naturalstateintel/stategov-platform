@@ -47,7 +47,9 @@ import uuid
 from collections import OrderedDict
 from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
 from typing import Annotated, Any, Literal
+from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, model_validator
@@ -66,7 +68,13 @@ from ..org_roles import (
 )
 from ..team_roles import require_markup, tier
 from ..visibility import all_hidden_refs, hidden_refs
-from ..watch_list_scope import allows, require_list_visible, scope_allowed, visible_lists
+from ..watch_list_scope import (
+    allows,
+    require_assignment,
+    require_list_visible,
+    scope_allowed,
+    visible_lists,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -787,6 +795,10 @@ async def _list_coll(
         .all()
     )
     out = [_row_out(c, dict(r)) for r in rows]
+    if c.table == "org_saved_reports" and not ws.can("editor"):
+        # A dated meeting summary can span every list. Preserve the live view's staff boundary.
+        out = [r for r in out if not (isinstance(r["doc"].get("edition"), dict)
+                                     and r["doc"]["edition"].get("meeting"))]
     if c.table == "org_saved_reports" and visible is not None:
         from ..org_mail import sources
 
@@ -1282,6 +1294,43 @@ async def import_workspace(body: ImportIn, ws: WS, db: DbSession) -> dict:
     await _audit(db, ws, "workspace.import", "workspace", None, {"source": body.source, "added": added})
     await db.commit()
     return {"added": added, "kept": kept}
+
+
+class MemberEdition(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    list_id: str = Field(min_length=1, max_length=100)
+    content: str = Field(min_length=1, max_length=150000)
+    count: int = Field(default=0, ge=0, le=500)
+
+
+@router.post("/org/saved-reports/edition", dependencies=[Depends(entitlements.require_feature("reports"))])
+async def save_member_edition(body: MemberEdition, ws: WS, db: DbSession) -> dict:
+    """Create a plain, single-list snapshot. No template, schedule, recipients or overwrite."""
+    await require_assignment(db, ws, body.list_id)
+    label = await db.scalar(text("SELECT label FROM tenant_watch_groups "
+                                 "WHERE tenant_key=:tk AND watchlist_id=:id"),
+                            {"tk": ws.tenant_key, "id": body.list_id})
+    if label is None:
+        raise HTTPException(404, "Unknown list.")
+    await db.execute(text("SELECT pg_advisory_xact_lock(hashtext(:tk))"), {"tk": ws.tenant_key})
+    if await db.scalar(text("SELECT count(*) FROM org_saved_reports WHERE tenant_key=:tk"),
+                       {"tk": ws.tenant_key}) >= 200:
+        raise HTTPException(413, "Saved reports is full.")
+    now = datetime.now(UTC)
+    day = now.astimezone(ZoneInfo("America/Chicago")).date()
+    friday = day + timedelta(days=(4 - day.weekday()) % 7)
+    item_id = "rpt-" + uuid.uuid4().hex
+    doc = {
+        "id": item_id, "kind": "weekly", "committee": True, "scope": body.list_id,
+        "scopes": [body.list_id], "created": now.isoformat(), "at": now.isoformat(),
+        "name": f"{label[:120]} · Member · Week ending {friday:%b %d, %Y}",
+        "member": True,
+        "edition": {"date": f"{day:%b %d, %Y}", "text": body.content, "count": body.count},
+    }
+    out = await _write_coll(db, ws, COLLECTIONS["reports"], item_id, DocIn(doc=doc))
+    await _audit(db, ws, "saved_report.set", "saved_report", item_id, {"list": body.list_id})
+    await db.commit()
+    return out
 
 
 def _collection_routes(name: str, c: Collection) -> None:
