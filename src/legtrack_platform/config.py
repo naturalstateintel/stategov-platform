@@ -643,6 +643,8 @@ class Settings(BaseSettings):
     # /api/transcript reads). Empty = no polling; the live service can still
     # push mentions to POST /api/internal/live/bill-mention.
     live_state_url: str = ""
+    # Public observations only. A configured live service takes precedence.
+    live_activity_base_url: str = "http://localhost:8002"
     # LIVE_PING_POLL_ENABLED=1 runs the poll loop inside the web process. Off
     # by default; safe on several processes (a ping is claimed once per bill).
     live_ping_poll_enabled: bool = False

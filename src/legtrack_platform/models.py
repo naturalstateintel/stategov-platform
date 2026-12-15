@@ -1179,6 +1179,299 @@ class EntityAlias(Base):
 
 
 # ---------------------------------------------------------------------------
+# People DB (Public scope only)
+#
+# Public-record identities: legislators, agency officials, lobbyists, staff,
+# local officials, advocates and public witnesses, plus their dated
+# affiliations, hearing appearances and source receipts. Nothing here may
+# carry Organization, Client or Personal memory; those scopes link to these
+# rows by ID from their own tables. Enums are String + named CHECK, never a
+# native PG enum (see migration 20261221_people_db).
+# ---------------------------------------------------------------------------
+
+
+class Person(Base):
+    __tablename__ = "people"
+    __table_args__ = (
+        CheckConstraint(
+            "primary_kind IN ('legislator','agency_official','lobbyist',"
+            "'legislative_staff','local_official','advocate','public_witness')",
+            name="ck_people_primary_kind",
+        ),
+        CheckConstraint(
+            "verification_status IN ('verified','self_identified','inferred')",
+            name="ck_people_verification_status",
+        ),
+        CheckConstraint(
+            "merged_into_person_id IS NULL OR merged_into_person_id <> id",
+            name="ck_people_no_self_merge",
+        ),
+        Index(
+            "uq_people_legislator_id",
+            "legislator_id",
+            unique=True,
+            postgresql_where=text("legislator_id IS NOT NULL"),
+        ),
+        Index("ix_people_jurisdiction_normalized", "jurisdiction", "normalized_name"),
+    )
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    entity_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("entities.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    canonical_name: Mapped[str] = mapped_column(String(256), nullable=False)
+    normalized_name: Mapped[str] = mapped_column(String(256), nullable=False)
+    primary_kind: Mapped[str] = mapped_column(String(32), nullable=False)
+    jurisdiction: Mapped[str] = _jurisdiction()
+    legislator_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("legislators.id", ondelete="SET NULL"), nullable=True
+    )
+    # Strictly public-record. Never organization or personal notes.
+    bio_summary: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # [{url, label, retrieved_at}]
+    public_urls: Mapped[list[dict]] = mapped_column(
+        JSONB, nullable=False, server_default=text("'[]'::jsonb"), default=list
+    )
+    verification_status: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="inferred", server_default="inferred"
+    )
+    # Reversible merge: the losing row points at the survivor and keeps its own
+    # aliases/evidence, so clearing this column fully undoes the merge.
+    merged_into_person_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("people.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    created_at: Mapped[datetime] = _created_at()
+    updated_at: Mapped[datetime] = _updated_at()
+
+    aliases: Mapped[list[PersonAlias]] = relationship(
+        back_populates="person", cascade="all, delete-orphan"
+    )
+
+
+class PersonAlias(Base):
+    __tablename__ = "person_aliases"
+    __table_args__ = (
+        UniqueConstraint(
+            "person_id", "normalized_alias", "alias_type", name="uq_person_aliases_natural"
+        ),
+        CheckConstraint(
+            "alias_type IN ('formal','nickname','title_ref','former_name','phonetic_asr')",
+            name="ck_person_aliases_alias_type",
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    person_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("people.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    alias_text: Mapped[str] = mapped_column(String(256), nullable=False)
+    normalized_alias: Mapped[str] = mapped_column(String(256), nullable=False, index=True)
+    # Space-joined per-token phonetic code (people_identity.phonetic_key) so an
+    # ASR mishearing finds its person with one indexed lookup.
+    phonetic_key: Mapped[str | None] = mapped_column(String(128), nullable=True, index=True)
+    alias_type: Mapped[str] = mapped_column(String(16), nullable=False)
+    source: Mapped[str] = mapped_column(String(64), nullable=False)
+    created_at: Mapped[datetime] = _created_at()
+
+    person: Mapped[Person] = relationship(back_populates="aliases")
+
+
+class Organization(Base):
+    __tablename__ = "organizations"
+    __table_args__ = (
+        UniqueConstraint(
+            "jurisdiction", "normalized_name", name="uq_organizations_jurisdiction_name"
+        ),
+        CheckConstraint(
+            "org_type IN ('state_agency','lobbying_firm','association','corporation',"
+            "'university','municipality','legislature','board_commission','other')",
+            name="ck_organizations_org_type",
+        ),
+        CheckConstraint(
+            "parent_org_id IS NULL OR parent_org_id <> id", name="ck_organizations_no_self_parent"
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    entity_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("entities.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    name: Mapped[str] = mapped_column(String(256), nullable=False)
+    normalized_name: Mapped[str] = mapped_column(String(256), nullable=False)
+    org_type: Mapped[str] = mapped_column(String(32), nullable=False, default="other")
+    jurisdiction: Mapped[str] = _jurisdiction()
+    parent_org_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("organizations.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    # Short names and acronyms: ["DHS", "Arkansas DHS"].
+    aliases: Mapped[list[str]] = mapped_column(
+        JSONB, nullable=False, server_default=text("'[]'::jsonb"), default=list
+    )
+    official_url: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = _created_at()
+    updated_at: Mapped[datetime] = _updated_at()
+
+
+class PersonAffiliation(Base):
+    """A dated, sourced person->organization relationship.
+
+    `registered_lobbyist_for` (a client on a lobbyist registration) is kept
+    separate from `employee` (the lobbyist's own firm): a contract lobbyist
+    works FOR the firm and lobbies ON BEHALF OF each client.
+    """
+
+    __tablename__ = "person_affiliations"
+    __table_args__ = (
+        CheckConstraint(
+            "rel_type IN ('employee','registered_lobbyist_for','committee_chair',"
+            "'committee_member','board_member','staff','consultant')",
+            name="ck_person_affiliations_rel_type",
+        ),
+        CheckConstraint(
+            "valid_to IS NULL OR valid_from IS NULL OR valid_to >= valid_from",
+            name="ck_person_affiliations_dates",
+        ),
+        Index(
+            "uq_person_affiliations_natural",
+            "person_id",
+            "organization_id",
+            "rel_type",
+            text("coalesce(role_title, '')"),
+            text("coalesce(valid_from, '0001-01-01'::date)"),
+            unique=True,
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    person_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("people.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    organization_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    role_title: Mapped[str | None] = mapped_column(String(256), nullable=True)
+    rel_type: Mapped[str] = mapped_column(String(32), nullable=False)
+    jurisdiction: Mapped[str] = _jurisdiction()
+    valid_from: Mapped[date | None] = mapped_column(Date, nullable=True)
+    valid_to: Mapped[date | None] = mapped_column(Date, nullable=True)
+    observed_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    source_type: Mapped[str] = mapped_column(String(64), nullable=False)
+    source_url: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = _created_at()
+
+
+class TestimonyAppearance(Base):
+    """One person (or hearing-local unresolved name) speaking at one hearing.
+
+    `stated_capacity` is what the witness said ("on behalf of WorkEd
+    Consulting"); it is NOT an employment claim and never writes an
+    affiliation by itself.
+    """
+
+    __test__ = False  # not a pytest test class despite the name
+    __tablename__ = "testimony_appearances"
+    __table_args__ = (
+        CheckConstraint(
+            "person_id IS NOT NULL OR unresolved_name IS NOT NULL",
+            name="ck_testimony_appearances_who",
+        ),
+        CheckConstraint(
+            "position IN ('for','against','neutral','informational','unknown')",
+            name="ck_testimony_appearances_position",
+        ),
+        CheckConstraint(
+            "attribution_status IN ('confirmed','self_identified','inferred')",
+            name="ck_testimony_appearances_attribution",
+        ),
+        Index(
+            "uq_testimony_appearances_seg",
+            "hearing_id",
+            "first_seg_idx",
+            unique=True,
+            postgresql_where=text("first_seg_idx IS NOT NULL"),
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    # RESTRICT: people are merged, never deleted out from under an appearance
+    # (SET NULL would also violate ck_testimony_appearances_who).
+    person_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("people.id", ondelete="RESTRICT"), nullable=True, index=True
+    )
+    unresolved_name: Mapped[str | None] = mapped_column(String(256), nullable=True)
+    # App-level reference into the media DB. No cross-DB FK.
+    hearing_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False, index=True)
+    scheduled_meeting_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("scheduled_meetings.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    bill_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("bills.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    representing_org_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("organizations.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    stated_capacity: Mapped[str | None] = mapped_column(Text, nullable=True)
+    position: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="unknown", server_default="unknown"
+    )
+    first_seg_idx: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    start_ms: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    end_ms: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    attribution_status: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="inferred", server_default="inferred"
+    )
+    receipts: Mapped[list[dict]] = mapped_column(
+        JSONB, nullable=False, server_default=text("'[]'::jsonb"), default=list
+    )
+    created_at: Mapped[datetime] = _created_at()
+
+
+class PersonEvidence(Base):
+    """A dated source receipt behind one claim about a person.
+
+    Corrections never overwrite: the new row is inserted and the old row is
+    marked `superseded` with `superseded_by_id` pointing at it.
+    """
+
+    __tablename__ = "person_evidence"
+    __table_args__ = (
+        CheckConstraint(
+            "claim_kind IN ('identity','affiliation','spelling','role','appearance')",
+            name="ck_person_evidence_claim_kind",
+        ),
+        CheckConstraint(
+            "verification_state IN ('verified','inferred','superseded')",
+            name="ck_person_evidence_state",
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    person_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("people.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    claim_kind: Mapped[str] = mapped_column(String(16), nullable=False)
+    claim_value: Mapped[dict] = mapped_column(
+        JSONB, nullable=False, server_default=text("'{}'::jsonb"), default=dict
+    )
+    source_type: Mapped[str] = mapped_column(String(64), nullable=False)
+    source_url: Mapped[str | None] = mapped_column(Text, nullable=True)
+    source_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    retrieved_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    excerpt: Mapped[str | None] = mapped_column(Text, nullable=True)
+    verification_state: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="inferred", server_default="inferred"
+    )
+    superseded_by_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("person_evidence.id", ondelete="SET NULL"), nullable=True
+    )
+    created_at: Mapped[datetime] = _created_at()
+
+
+# ---------------------------------------------------------------------------
 # Tenants / users / module registry
 # ---------------------------------------------------------------------------
 

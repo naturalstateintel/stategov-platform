@@ -48,6 +48,7 @@ from .api import (
     org_review,
     org_shares,
     org_workspace,
+    people,
     public_trackers,
     review_reminder_prefs,
     reviews,
@@ -190,6 +191,7 @@ def create_app() -> FastAPI:
     app.include_router(legislator_links.router, prefix="/api")
     app.include_router(legislators.router, prefix="/api")
     app.include_router(live.router, prefix="/api")
+    app.include_router(people.router, prefix="/api")
     app.include_router(me.router, prefix="/api")
     app.include_router(money.router, prefix="/api")
     # Before org_workspace, whose GET /org/{collection} would otherwise take /org/audit.

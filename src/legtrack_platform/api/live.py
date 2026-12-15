@@ -1,6 +1,6 @@
 """Live hearings API: what is in session right now, for every app.
 
-`GET /api/live/hearings` lists Arkansas hearings SLIQ reports live, each
+`GET /api/live/hearings` separates verified live Arkansas hearings from pending ones, each
 with the current agenda item, the live stream and its scheduled meeting.
 When nothing is live, `next` names what is scheduled. `source_ok` false
 means the live read failed: callers treat that as unknown, never as
@@ -24,7 +24,7 @@ from pydantic import BaseModel
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from .. import live_hearings
+from .. import live_activity, live_hearings
 from ..db import get_session
 from ..models import Committee, ScheduledMeeting, Session
 from ..visibility import all_hidden_refs
@@ -67,6 +67,8 @@ class LiveHearing(BaseModel):
     chamber: str | None
     title: str
     status: str
+    provider_status: str
+    activity: live_activity.Decision
     current_item: LiveItem | None
     agenda: list[AgendaEntry]
     stream: LiveStream
@@ -86,6 +88,9 @@ class LiveHearingsOut(BaseModel):
     as_of: datetime
     source_ok: bool
     live: list[LiveHearing]
+    pending: list[LiveHearing]
+    unavailable_ids: list[UUID]
+    ended_ids: list[UUID]
     next: list[UpcomingMeeting]
 
 
@@ -162,9 +167,19 @@ async def list_live_hearings(db: DbSession) -> LiveHearingsOut:
         if m.is_cancelled or not m.is_legislative or m.meeting_date > now + _POLL_AHEAD
     }
     read, ok, read_at = await live_hearings.reader.snapshot(day, skip)
+    now = datetime.now(live_hearings.AR_TZ)
     as_of = now if read_at is None else now - timedelta(seconds=time.monotonic() - read_at)
 
     live: list[LiveHearing] = []
+    pending: list[LiveHearing] = []
+    available = {link.sliq_content_id for link, item in read if item["status"] != "unknown"}
+    unavailable = [by_mid[link.arkleg_meeting_id][0].id for link in live_hearings.reader.links
+                   if link.arkleg_meeting_id in by_mid and link.arkleg_meeting_id not in skip
+                   and link.sliq_content_id not in available]
+    ended = [by_mid[link.arkleg_meeting_id][0].id for link, item in read
+             if item["status"] == "ended" and link.arkleg_meeting_id in by_mid]
+    observations = (await live_activity.observations()
+                    if any(item["status"] == "live" for _, item in read) else {})
     for link, parsed in read:
         if parsed["status"] != "live":
             continue
@@ -179,7 +194,9 @@ async def list_live_hearings(db: DbSession) -> LiveHearingsOut:
             m.description if m else None
         ):
             continue
-        live.append(
+        decision = live_activity.decide(observations.get(link.sliq_content_id), current_item, now)
+        target = live if decision.status == "live" else pending
+        target.append(
             LiveHearing(
                 scheduled_meeting_id=m.id if m else None,
                 arkleg_meeting_id=link.arkleg_meeting_id,
@@ -190,7 +207,9 @@ async def list_live_hearings(db: DbSession) -> LiveHearingsOut:
                 location=(m.location if m else None) or parsed["location"] or None,
                 chamber=_chamber(c, m.description if m else None, parsed["title"]),
                 title=parsed["title"] or (m.description if m and m.description else ""),
-                status="live",
+                status=decision.status,
+                provider_status=parsed["status"],
+                activity=decision,
                 current_item=current_item,
                 agenda=agenda,
                 stream=LiveStream(
@@ -220,6 +239,9 @@ async def list_live_hearings(db: DbSession) -> LiveHearingsOut:
         as_of=as_of,
         source_ok=ok,
         live=live,
+        pending=pending,
+        unavailable_ids=unavailable,
+        ended_ids=ended,
         next=[
             UpcomingMeeting(
                 scheduled_meeting_id=m.id,
