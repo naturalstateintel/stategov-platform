@@ -4,6 +4,7 @@ the outbox dispatcher, the internal activation endpoint, the Clerk
 
 from __future__ import annotations
 
+import asyncio
 import base64
 import hashlib
 import hmac
@@ -1399,3 +1400,116 @@ async def test_failed_attempt_returns_row_to_pending(db, tiers):
     )
     s = (await _sends(db, uid))["free_0"]
     assert s["status"] == "pending" and s["attempts"] == 1
+
+
+async def test_welcome_link_is_an_opaque_once_only_prefill(db, tiers, endpoint_client):
+    now = datetime.now(UTC)
+    uid, email, _ = await _free(db, tiers, now=now)
+    mailer = FakeMailer()
+    await ss.dispatch_self_serve_onboarding_outbox(db, settings(), now=now, mailer=mailer)
+    msg, = mailer.sent
+    url = msg["text_body"].split("Open StateGov\n")[1].splitlines()[0]
+    assert f'href="{url}"' in msg["html"]
+    assert url.startswith("https://app.stategov.io/signin.html#welcome=")
+    assert email.lower() not in url.lower() and uid not in url and not urlsplit(url).query
+    token = urlsplit(url).fragment.removeprefix("welcome=")
+    route = "/api/onboarding/welcome"
+    assert endpoint_client.get(route).status_code == 405
+    for bad in [token[:-1], token[:-1] + ("0" if token[-1] != "0" else "1"), email]:
+        r = endpoint_client.post(route, json={"token": bad})
+        assert r.status_code == 410 and bad not in r.text
+    for active in (uid, _uid()):
+        r = endpoint_client.post(route, json={"token": token, "active_user": active})
+        assert r.json() == {"matches": active == uid}
+    r = endpoint_client.post(route, json={"token": token})
+    assert r.status_code == 200
+    assert r.json() == {"email": email.lower()}
+    assert "no-store" in r.headers["cache-control"]
+    replay = endpoint_client.post(route, json={"token": token})
+    assert replay.status_code == 410 and email.lower() not in replay.text
+    assert len(mailer.sent) == 1
+
+
+async def test_welcome_link_does_not_accept_a_pending_team_invitation(db, tiers, endpoint_client):
+    now = datetime.now(UTC)
+    uid, email, _ = await _free(db, tiers, now=now)
+    mailer = FakeMailer()
+    await ss.dispatch_self_serve_onboarding_outbox(db, settings(), now=now, mailer=mailer)
+    url = mailer.sent[0]["text_body"].split("Open StateGov\n")[1].splitlines()[0]
+    token = urlsplit(url).fragment.removeprefix("welcome=")
+    invitation_id = await db.scalar(
+        text("""INSERT INTO pending_watch_list_grants (org_id, email_lower, list_id, invited_by)
+                VALUES (:org, :email, 'team', 'inviter') RETURNING id"""),
+        {"org": f"org_{uid}", "email": email.lower()},
+    )
+    await db.commit()
+    try:
+        for payload in ({"token": token, "active_user": uid}, {"token": token}):
+            response = endpoint_client.post("/api/onboarding/welcome", json=payload)
+            assert response.status_code == 200
+        pending = await db.scalar(
+            text("""SELECT claimed_at IS NULL AND claimed_user_id IS NULL
+                    FROM pending_watch_list_grants WHERE id=:id"""),
+            {"id": invitation_id},
+        )
+        assert pending is True
+    finally:
+        await db.execute(
+            text("DELETE FROM pending_watch_list_grants WHERE id=:id"), {"id": invitation_id}
+        )
+        await db.commit()
+
+
+async def test_welcome_exchange_requires_recent_free_delivery(db, tiers, endpoint_client):
+    from legtrack_platform.onboarding import welcome
+
+    now = datetime.now(UTC) - timedelta(days=4)
+    uid, _, _ = await _free(db, tiers, now=now)
+    rows = await _sends(db, uid)
+    route = "/api/onboarding/welcome"
+
+    def claim(key):
+        token = welcome.sign(rows[key]["id"], settings().email_link_secret)
+        return endpoint_client.post(route, json={"token": token})
+
+    assert claim("free_0").status_code == 410
+    await ss.dispatch_self_serve_onboarding_outbox(db, settings(), now=now, mailer=FakeMailer())
+    assert claim("free_0").status_code == 410
+    await ss.dispatch_self_serve_onboarding_outbox(
+        db, settings(), now=datetime.now(UTC), mailer=FakeMailer()
+    )
+    assert claim("free_1").status_code == 410
+    assert all(r["welcome_claimed_at"] is None for r in (await _sends(db, uid)).values())
+
+
+async def test_only_one_tab_can_exchange_a_welcome_link(db, tiers, endpoint_client):
+    now = datetime.now(UTC)
+    _, email, _ = await _free(db, tiers, now=now)
+    mailer = FakeMailer()
+    await ss.dispatch_self_serve_onboarding_outbox(db, settings(), now=now, mailer=mailer)
+    message, = mailer.sent
+    token = message["text_body"].split("#welcome=")[1].splitlines()[0]
+    responses = await asyncio.gather(*(
+        asyncio.to_thread(
+            endpoint_client.post, "/api/onboarding/welcome", json={"token": token}
+        ) for _ in range(4)
+    ))
+    assert sorted(r.status_code for r in responses) == [200, 410, 410, 410]
+    assert sum(email.lower() in r.text for r in responses) == 1
+
+
+def test_unsigned_welcome_is_an_ordinary_link():
+    message = ss.render(
+        "free_0",
+        settings=settings(email_link_secret=""),
+        now=NOW,
+        recipient_email=_email(),
+        send_id=uuid.uuid4(),
+    )
+    assert "https://app.stategov.io/" in message.html
+    assert "#welcome=" not in message.html + message.text
+
+
+def test_welcome_limits_oversized_bodies(endpoint_client):
+    r = endpoint_client.post("/api/onboarding/welcome", json={"token": "x" * 1_000_000})
+    assert r.status_code == 413

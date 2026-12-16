@@ -45,6 +45,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from .. import entitlements
 from ..config import Settings
 from ..email_links import normalize_email, onboarding_unsubscribe_url
+from . import welcome
 
 logger = logging.getLogger(__name__)
 
@@ -160,7 +161,7 @@ Welcome to StateGov. Pick up to two watch lists. Start with a bill you already f
 Then try transcript search with a phrase you work with. Open a result and jump to the moment it was said.
 
 Open StateGov
-https://app.stategov.io/
+{{welcome_url}}
 
 Thanks,
 Records Reviewer, founder, StateGov
@@ -169,7 +170,7 @@ Records Reviewer, founder, StateGov
 <div style="font-family:Arial,Helvetica,sans-serif">
 <p>Welcome to StateGov. Pick up to two watch lists. Start with a bill you already follow or a committee you cover.</p>
 <p>Then try transcript search with a phrase you work with. Open a result and jump to the moment it was said.</p>
-<p><a href="https://app.stategov.io/">Open StateGov</a></p>
+<p><a href="{{welcome_url}}">Open StateGov</a></p>
 <p>Thanks,<br>Records Reviewer, founder, StateGov</p>
 </div>
 """,
@@ -411,6 +412,7 @@ def render(
     now: datetime,
     recipient_email: str,
     workspace_invite_url: str | None = None,
+    send_id: uuid.UUID | None = None,
 ) -> RenderedEmail:
     """Render one email for one recipient at `now`.
 
@@ -424,6 +426,13 @@ def render(
         raise ValueError("unknown onboarding email")
     wanted = set(_PLACEHOLDER.findall(template.subject + template.text + template.html))
     values: dict[str, str] = {}
+    if "welcome_url" in wanted:
+        base = settings.self_serve_onboarding_app_url.rstrip("/") + "/"
+        # Previews and installations without link signing retain the ordinary entry.
+        if send_id and settings.email_link_secret:
+            token = welcome.sign(send_id, settings.email_link_secret)
+            base += f"signin.html#welcome={token}"
+        values["welcome_url"] = validate_url(base, settings)
     unsubscribe = None
     if "unsubscribe_url" in wanted or email_key in FOLLOW_UPS:
         if not settings.email_link_secret:
@@ -948,6 +957,7 @@ async def _process(
             settings=settings,
             now=now,
             recipient_email=address,
+            send_id=row["id"],
             workspace_invite_url=row.get("workspace_invite_url")
             or (DEFAULT_WORKSPACE_INVITE_URL if key == "enterprise_0" else None),
         )

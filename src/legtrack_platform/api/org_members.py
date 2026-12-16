@@ -1,6 +1,10 @@
 """Organization member admin: who is in the organization, who is invited, and
 everyone else its alerts and review links reach.
 
+    POST   /api/org/lists/{list_id}/leads/provision    grant a member access or invite an address
+    DELETE /api/org/lists/{list_id}/leads/{email}      cancel a pending assignment
+    POST   /api/me/pending-invites/{org_id}/accept     join and claim assigned lists
+    POST   /api/me/pending-invites/{org_id}/decline    discard assigned lists
     GET    /api/org/invitations                         pending invitations (admin)
     POST   /api/org/invitations                         invite an address (admin)
     POST   /api/org/invitations/{id}/revoke             revoke an invitation (admin)
@@ -10,7 +14,7 @@ everyone else its alerts and review links reach.
     POST   /api/org/members/{user_id}/signin-link       a one-time sign-in link (admin)
     GET    /api/org/access-roster                       everyone touching the account (member)
 
-Always the session's active organization; a personal workspace gets 403
+Admin actions use the active organization. A personal workspace gets 403
 org_required. Membership and invitations live in Clerk (clerk_admin.py); the
 rest is read from the existing tables. No response is cached.
 
@@ -23,6 +27,7 @@ Guards:
 - A sign-in link goes only to an active member of this organization (404
   otherwise), and never to a person who also belongs to another organization:
   the link signs into the whole account, and so into every organization on it.
+  Prior personal accounts and people who claimed lead grants are ineligible.
   The token is returned once and never logged, stored or written to the audit
   log. Emailing it goes through org_mail's send path with every gate on it.
 
@@ -65,7 +70,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import calendar_push as cal_push
-from .. import clerk_admin, org_audit
+from .. import clerk_admin, lead_provisioning, org_audit
 from ..account_purge import remove_org_member
 from ..auth import get_clerk_claims
 from ..clerk_admin import ClerkError, ClerkNotConfiguredError
@@ -86,7 +91,7 @@ from ..org_roles import (
     workspace_for,
 )
 from ..team_roles import tier
-from ..watch_list_scope import allows, visible_lists
+from ..watch_list_scope import allows, list_not_found, lock_owner_groups, visible_lists
 
 logger = logging.getLogger(__name__)
 
@@ -260,10 +265,8 @@ async def _audit(
 # ---------------------------------------------------------------------------
 
 
-class InviteIn(BaseModel):
+class LeadIn(BaseModel):
     email: str = Field(min_length=3, max_length=254)
-    # team_leader is the viewer rank (team_roles.py); Clerk holds it as viewer.
-    role: Literal["admin", "editor", "member", "viewer", "team_leader"] = "editor"
 
     @field_validator("email")
     @classmethod
@@ -272,6 +275,11 @@ class InviteIn(BaseModel):
         if not _EMAIL_RE.match(v):
             raise ValueError("not an email address")
         return v
+
+
+class InviteIn(LeadIn):
+    # team_leader is the viewer rank (team_roles.py); Clerk holds it as viewer.
+    role: Literal["admin", "editor", "member", "viewer", "team_leader"] = "editor"
 
 
 @router.get("/org/invitations")
@@ -342,6 +350,105 @@ async def _send_invitation(
     return await clerk_admin.clerk_invite_org_member(org, email, role, ws.user_id, redirect), "clerk"
 
 
+@router.post("/org/lists/{list_id}/leads/provision")
+async def provision_lead(list_id: str, body: LeadIn, ws: Admin, db: DbSession) -> dict:
+    org, email = ws.org_id or "", body.email
+    result = {"email": email, "list_id": list_id, "user_id": None, "name": None}
+    if await lead_provisioning.restricted(db, org, email):
+        return {**result, "status": "restricted_user"}
+    if not await lead_provisioning.paid_org(org):
+        return {**result, "status": "paid_org_required"}
+    await lock_owner_groups(db, ws.tenant_key)
+    if not await db.scalar(text(
+        "SELECT 1 FROM tenant_watch_groups WHERE tenant_key = :tk AND watchlist_id = :lid"
+    ), {"tk": ws.tenant_key, "lid": list_id}):
+        raise list_not_found()
+    try:
+        outcome = await _provision_or_invite(db, ws, org, email, list_id, result)
+    except (ClerkError, ClerkNotConfiguredError) as exc:
+        error = _invite_http(exc)
+        if error.detail["code"] == "invitation_exists":
+            outcome = "already_invited"
+        elif isinstance(exc, ClerkError) and set(exc.codes) & {
+            "organization_max_memberships_exceeded", "organization_membership_limit_exceeded",
+            "organization_max_allowed_memberships_exceeded",
+        }:
+            await db.rollback()
+            return {**result, "status": "seat_limit_reached"}
+        else:
+            raise error from exc
+    await db.commit()
+    return {**result, "status": outcome}
+
+
+async def _provision_or_invite(
+    db: AsyncSession, ws: Workspace, org: str, email: str, list_id: str, result: dict,
+) -> str:
+    members = await lead_provisioning.roster(org)
+    for member in members:
+        if lead_provisioning.address(member.get("email")) != email:
+            continue
+        uid = member["user_id"]
+        verified = lead_provisioning.verified_addresses(await clerk_admin.clerk_user(uid))
+        if email not in verified:
+            continue
+        if await lead_provisioning.restricted(db, org, email, uid, verified=verified):
+            return "restricted_user"
+        await lead_provisioning.complete(
+            db, org, email, uid, member["name"], {list_id: ws.user_id}, ws.user_id,
+            viewer=member["role"] == "viewer", action="lead.already_member",
+        )
+        result.update(user_id=uid, name=member["name"])
+        return "already_member"
+
+    pending = await clerk_admin.clerk_org_invitations(org)
+    existing = lead_provisioning.invitations_for(pending, email)
+    info = await clerk_admin.clerk_organization(org)
+    if not existing and lead_provisioning.full(info, members, pending):
+        return "seat_limit_reached"
+    if await lead_provisioning.restricted(db, org, email):
+        return "restricted_user"
+    if info.get("name"):
+        await db.execute(text("""
+            INSERT INTO org_profiles (tenant_key, name) VALUES (:tk, :name)
+            ON CONFLICT (tenant_key) DO UPDATE SET name = excluded.name, updated_at = now()
+            WHERE org_profiles.name IS DISTINCT FROM excluded.name
+        """), {"tk": ws.tenant_key, "name": info["name"]})
+    await lead_provisioning.queue(db, org, {email}, list_id, ws.user_id, explicit=True)
+    if existing:
+        return "already_invited"
+    inv = await clerk_admin.clerk_invite_org_member(
+        org, email, "team_leader", ws.user_id, "https://app.stategov.io/signin.html"
+    )
+    await _audit(db, ws, "invitation.created", "invitation", inv.get("id") or "",
+                 {"list_id": list_id, "role": "team_leader", "emailed_by": "clerk"})
+    return "invited"
+
+
+@router.delete("/org/lists/{list_id}/leads/{email}")
+async def cancel_lead(list_id: str, email: str, ws: Admin, db: DbSession) -> dict:
+    await lock_owner_groups(db, ws.tenant_key)
+    deleted = await lead_provisioning.cancel(db, ws.org_id or "", normalize_email(email), list_id)
+    await db.commit()
+    return {"ok": True, "deleted": deleted}
+
+
+@router.post("/me/pending-invites/{org_id}/accept")
+async def accept_lead_invite(org_id: Annotated[str, Path(pattern=CLERK_ID)], claims: Claims, db: DbSession) -> dict:
+    try:
+        return await lead_provisioning.respond(db, org_id, claims, accept=True)
+    except (ClerkNotConfiguredError, ClerkError) as exc:
+        raise _clerk_http(exc) from exc
+
+
+@router.post("/me/pending-invites/{org_id}/decline")
+async def decline_lead_invite(org_id: Annotated[str, Path(pattern=CLERK_ID)], claims: Claims, db: DbSession) -> dict:
+    try:
+        return await lead_provisioning.respond(db, org_id, claims, accept=False)
+    except (ClerkNotConfiguredError, ClerkError) as exc:
+        raise _clerk_http(exc) from exc
+
+
 @router.post("/org/invitations", status_code=status.HTTP_201_CREATED)
 async def create_invitation(body: InviteIn, ws: Admin, db: DbSession) -> dict:
     role = {"member": "editor", "team_leader": "viewer"}.get(body.role, body.role)
@@ -377,12 +484,15 @@ def _revoke_http(e: Exception) -> HTTPException:
 
 @router.post("/org/invitations/{invitation_id}/revoke")
 async def revoke_invitation(invitation_id: InvitationId, ws: Admin, db: DbSession) -> dict:
+    await lock_owner_groups(db, ws.tenant_key)
     try:
         inv = await clerk_admin.clerk_revoke_org_invitation(
             ws.org_id or "", invitation_id, ws.user_id
         )
     except (ClerkNotConfiguredError, ClerkError) as e:
         raise _revoke_http(e) from e
+    if email := lead_provisioning.address(inv.get("email")):
+        await lead_provisioning.cancel(db, ws.org_id or "", email)
     await _audit(db, ws, "invitation.revoked", "invitation", invitation_id,
                  {"email": inv.get("email"), "role": inv.get("role")})
     await db.commit()
@@ -515,14 +625,29 @@ async def signin_link(
     members = await _members(ws, db)
     target = _find(members, user_id)
     _not_outranked(ws, target)
+    forbidden = HTTPException(403, detail="preexisting_account_signin_link_forbidden", headers=NO_STORE)
+    # If Clerk already lists the new member, wait for the accepting transaction
+    # to publish its claim before deciding whether a ticket can be issued.
+    await lock_owner_groups(db, ws.tenant_key)
+    if await db.scalar(text(
+        "SELECT 1 FROM pending_watch_list_grants WHERE claimed_user_id = :uid LIMIT 1"
+    ), {"uid": user_id}):
+        raise forbidden
+    await db.commit()
     try:
-        orgs = await clerk_admin.clerk_user_org_ids(user_id)
-        if orgs - {ws.org_id}:
+        memberships = await clerk_admin.clerk_user_memberships(user_id)
+        if memberships.keys() - {ws.org_id}:
             raise _err(
                 409, "other_organizations",
                 "This person also belongs to another organization, so a sign-in link "
                 "from here is not allowed.",
             )
+        created = (await clerk_admin.clerk_user(user_id)).get("created_at")
+        joined = memberships.get(ws.org_id, {}).get("created_at")
+        # Clerk timestamps are milliseconds. Missing evidence cannot authorize a ticket.
+        if (type(created) is not int or type(joined) is not int
+                or min(created, joined) <= 0 or joined - created > 600_000):
+            raise forbidden
         ttl = clerk_admin.SIGN_IN_TOKEN_TTL_S
         minted = await clerk_admin.clerk_create_sign_in_token(user_id, ttl)
     except (ClerkNotConfiguredError, ClerkError) as e:

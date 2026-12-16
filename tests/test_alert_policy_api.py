@@ -665,3 +665,31 @@ async def test_admin_member_patch_does_not_overwrite_member_global_legacy_map(or
     cadences = json.loads(row["email_event_cadences"])
     assert cadences.get("document_added") == "immediate"
     assert cadences.get("document_revised") == "immediate"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("choice", [
+    {"rules": {"amendments": {"in_app": "off"}}},
+    {"digest_schedule": {"frequency": "weekly"}},
+])
+async def test_review_notice_requires_a_personal_choice_before_rollout(org_ctx, choice):
+    sub = f"user_notice{_run()}"
+    uid = await _seed_user(sub, f"{sub}@example.com")
+    client = org_ctx.sign_in(sub)
+
+    def eligible():
+        return client.get(URL_ME).json()["review_previous_alerts"]
+
+    assert eligible() is False  # legacy email defaults alone are not evidence
+    assert client.patch(URL_ME, json=choice).status_code == 200
+    await _q("UPDATE user_alert_policies SET updated_at='2026-12-14' WHERE user_id=$1", uid)
+    assert eligible() is False
+    await _q("UPDATE user_alert_policies SET updated_at='2026-12-12' WHERE user_id=$1", uid)
+    assert eligible() is True
+    await _q("UPDATE user_alert_policies SET updated_by=NULL WHERE user_id=$1", uid)
+    assert eligible() is False
+    await _q(
+        "UPDATE user_alert_policies SET updated_by=$1, rules='{}', digest_schedule=NULL "
+        "WHERE user_id=$1", uid,
+    )
+    assert eligible() is False

@@ -37,12 +37,15 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from .. import org_audit
+from .. import lead_provisioning, org_audit
 from ..account_purge import purge_clerk_org, purge_clerk_user, remove_org_member
+from ..clerk_admin import ClerkError, ClerkNotConfiguredError
 from ..config import get_settings
 from ..db import get_session
 from ..onboarding import self_serve
-from ..org_roles import effective_role, forget_member
+from ..org_roles import effective_role, forget_member, read_app_role
+from ..team_roles import TEAM_LEADER_STORED
+from ..watch_list_scope import lock_owner_groups
 
 logger = logging.getLogger(__name__)
 
@@ -114,7 +117,9 @@ async def _user_created(db: AsyncSession, data: dict) -> dict:
     return {"ok": True, "onboarding": "enrolled" if enrollment else "skipped"}
 
 
-async def sync_app_role(db: AsyncSession, org: str, uid: str, data: dict) -> None:
+async def sync_app_role(
+    db: AsyncSession, org: str, uid: str, data: dict
+) -> None:
     """Keep org_member_roles in step with a membership Clerk reports: every
     member gets a row with their role (owner is stored as admin), unless the
     stored row is newer than the event."""
@@ -258,7 +263,23 @@ async def clerk_webhook(
             await remove_org_member(db, org, uid)
             forget_member(org, uid)
         else:
+            created = kind == "organizationMembership.created"
+            meta = data.get("public_metadata") or {}
+            leader = (created and meta.get("sg_role") in TEAM_LEADER_STORED
+                      and effective_role(data.get("role"), meta) == "viewer")
+            if leader:
+                await lock_owner_groups(db, f"org:{org}")
+                previous = await read_app_role(db, org, uid)
             await sync_app_role(db, org, uid, data)
+            if leader:
+                try:
+                    await lead_provisioning.claim_membership(
+                        db, org, uid, data, new_viewer=previous not in TEAM_LEADER_STORED
+                    )
+                except (ClerkError, ClerkNotConfiguredError) as exc:
+                    # Retain the empty scope while Clerk retries delivery.
+                    await db.commit()
+                    raise HTTPException(503, detail="Lead verification unavailable") from exc
         await org_audit.record(
             db, f"org:{org}", CLERK_ACTOR, MEMBERSHIP_EVENTS[kind], object_type="member",
             object_id=uid, detail={"role": data.get("role")},

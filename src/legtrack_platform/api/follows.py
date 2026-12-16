@@ -45,7 +45,7 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import calendar_push as cal_push
-from .. import delete_guard, entitlements, org_audit, watch_terms
+from .. import delete_guard, entitlements, lead_provisioning, org_audit, watch_terms
 from ..auth import active_org_id, get_clerk_claims, user_for_clerk_id
 from ..config import get_settings
 from ..db import get_session
@@ -63,7 +63,7 @@ from ..models import (
 from ..org_ai_settings import connector_denial
 from ..org_roles import clerk_org_members, require_org_role, workspace_for
 from ..visibility import all_hidden_refs
-from ..watch_list_scope import allows, require_assignment, visible_lists
+from ..watch_list_scope import allows, lock_owner_groups, require_assignment, visible_lists
 from ..workers import watchlist_additions
 from ..workers.list_alerts import STAGES, clean_names
 from ..workers.notifier import SUBSCRIBABLE_EVENT_TYPES
@@ -160,18 +160,6 @@ async def insert_bill_baseline(
             """
         ),
         {"tk": tenant_key, "sid": item_id, "bid": bill_id},
-    )
-
-
-async def lock_owner_groups(db: AsyncSession, owner: str) -> None:
-    """Make writes that can add a group to `owner` take turns.
-
-    Two writers at 199 groups would both count room for one more; holding
-    this lock from the count to the commit keeps the owner at 200 at most.
-    Released when the transaction ends.
-    """
-    await db.execute(
-        text("SELECT pg_advisory_xact_lock(hashtext(:k))"), {"k": f"watch_groups:{owner}"}
     )
 
 
@@ -736,7 +724,7 @@ def _clean_texts(raw: list[str] | None, limit: int, max_len: int) -> list[str]:
 
 
 async def _write_group_meta(
-    db: AsyncSession, owner: str, group_id: str, label: str | None, body: GroupIn, writer: str
+    db: AsyncSession, owner: str, group_id: str, label: str | None, body: GroupIn, writer: str, role: str | None
 ) -> None:
     """Upsert the group's own fields when the app sent any, or refresh the
     label of a group that already has them. A group that never had its own
@@ -763,6 +751,11 @@ async def _write_group_meta(
             raise HTTPException(
                 status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
                 detail=f"app_state holds at most {MAX_APP_STATE_BYTES} bytes",
+            )
+        if owner.startswith(ORG_PREFIX):
+            await lead_provisioning.list_saved(
+                db, owner[4:], group_id, writer, role in ("owner", "admin"),
+                existing.app_state if existing else None, body.app_state,
             )
         values["app_state"] = body.app_state
     if existing is None:
@@ -870,7 +863,7 @@ async def put_group(
         )
     ).rowcount or 0
 
-    await _write_group_meta(db, owner, group_id, label, body, writer)
+    await _write_group_meta(db, owner, group_id, label, body, writer, role)
     await ensure_settings(db, owner, writer)
     actor, extra = audit_actor(writer, body.origin)
     await org_audit.record(
@@ -1049,6 +1042,7 @@ async def delete_group(
     owner = owner_for(claims, scope)
     if scope == "org":
         ws = await require_org_role(claims, "editor")
+        await lock_owner_groups(db, owner)
         made_by = (
             await db.execute(
                 select(TenantWatchGroup.created_by).where(
@@ -1101,6 +1095,10 @@ async def delete_group(
         {"tk": owner, "g": group_id},
     )
     if owner.startswith("org:"):
+        await db.execute(
+            text("DELETE FROM pending_watch_list_grants WHERE org_id = :o AND list_id = :g AND claimed_at IS NULL"),
+            {"o": owner[4:], "g": group_id},
+        )
         # Viewers given this list lose it with the list, so a later list that
         # reuses the id is never readable by them on an old grant.
         await db.execute(
@@ -1253,6 +1251,10 @@ async def promote_group(
         )
 
     new_gid = await _new_org_group_id(db, target)
+    if meta is not None:
+        await lead_provisioning.list_saved(
+            db, org, new_gid, writer, ws.can("admin"), None, meta.app_state,
+        )
     src_label = (meta.label if meta is not None else None) or next(
         (r.watchlist_label for r in subs if r.watchlist_label), None
     )

@@ -37,7 +37,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from .. import org_audit, rate_limits
+from .. import lead_provisioning, org_audit, rate_limits
 from ..auth import get_clerk_claims
 from ..config import get_settings
 from ..db import get_session
@@ -549,18 +549,23 @@ async def _send_added(
     me.discard("")
     people: dict[str, recipients.Recipient] = {}
     results: list[dict] = []
-    # Explicit request recipients must be on the org roster (prevents open-relay spam to arbitrary
-    # external addresses; configured external contacts arrive via saved org_alert_routing.added).
+    # A request alone cannot authorize external mail. An assigned lead can
+    # sign in without an invitation ticket. Keep other external mail gated.
+    pending_leads: set[str] = set()
+    routed = await _list_people(db, ws, o, list_id)
+    external = {r.email for r in [*explicit, *routed] if not _roster_id(o, r.email, None)}
+    if external and not o.hold_by_address:
+        pending_leads = await lead_provisioning.notice_leads(db, ws.org_id or "", list_id, external)
     verified_explicit: list[recipients.Recipient] = []
     for r in explicit:
         if r.email in me:
             continue
-        uid = _roster_id(o, r.email, r.user_id)
-        if uid is None:
+        uid = _roster_id(o, r.email, None)
+        if uid is None and r.email not in pending_leads:
             results.append({"email": r.email, "status": "held" if o.hold_by_address else "not_member"})
             continue
         verified_explicit.append(recipients.Recipient(r.email, r.name, uid))
-    for r in [*verified_explicit, *await _list_people(db, ws, o, list_id)]:
+    for r in [*verified_explicit, *routed]:
         if r.email in me:
             continue
         prev = people.get(r.email)
@@ -591,6 +596,10 @@ async def _send_added(
         if (uid and uid in announced_uids) or r.email in announced_emails:
             results.append({"email": r.email, "status": "deduped_policy"})
             continue
+        cta = link
+        if not uid and r.email in pending_leads:
+            back = quote(f"/?go=/bill/{key}", safe="")
+            cta = f"https://app.stategov.io/signin.html?back={back}"
         rendered = templates.watchlist_added_email(
             to=r.email,
             first_name=recipients.first_name(r.name),
@@ -599,7 +608,7 @@ async def _send_added(
             list_name=list_name,
             bill_id=bill_id,
             bill_title=title,
-            link=link,
+            link=cta,
             pdf_url=pdf,
             settings_url=templates.app_url(f"#/amendment-alerts?list={quote(list_id, safe='')}"),
             note=recipients.clean(payload.get("note"), NOTIFY_NOTE_MAX),

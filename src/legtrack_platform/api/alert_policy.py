@@ -758,6 +758,31 @@ async def _audit(
     )
 
 
+# The notice shipped in stategov-one 5ed7fe6c. Older accounts can also have
+# synthetic "user_override" cells from legacy defaults. Require a dated,
+# personal write to this exact workspace, with a choice still in effect.
+_NOTICE_AT = datetime(2026, 12, 13, 23, 40, 44, tzinfo=UTC)
+
+
+def _review_previous_alerts(row: dict | None, user_id: uuid.UUID) -> bool:
+    if not row or row["updated_by"] != user_id or row["updated_at"] >= _NOTICE_AT:
+        return False
+    schedule = row.get("digest_schedule") or {}
+    if (
+        not row["digest_schedule_locked_by_admin"]
+        and isinstance(schedule, dict)
+        and schedule.get("set_by") == ACTOR_USER
+    ):
+        return True
+    return any(
+        cell.get("set_by") == ACTOR_USER and not cell.get("locked_by_admin")
+        for channels in (row.get("rules") or {}).values()
+        if isinstance(channels, dict)
+        for cell in channels.values()
+        if isinstance(cell, dict)
+    )
+
+
 # ── /me/alert-policy ──────────────────────────────────────────────────────
 
 
@@ -769,7 +794,7 @@ async def read_user_policy(
     user = await request_user(request, db, ws.user_id)
     tenant_key = ws.tenant_key if ws.is_org else None
     org, row, doc, effective, consent, facts = await _resolved_for(db, user, tenant_key)
-    return _policy_out(
+    policy = _policy_out(
         user=user,
         tenant_key=tenant_key,
         org=org,
@@ -780,6 +805,8 @@ async def read_user_policy(
         facts=facts,
         can_manage_org=ws.is_org and ws.can("admin"),
     )
+    policy["review_previous_alerts"] = _review_previous_alerts(row, user.id)
+    return policy
 
 
 async def update_user_policy(
