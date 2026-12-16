@@ -2482,6 +2482,15 @@ async def poll_once(*, full: bool = True) -> None:
             except Exception:
                 logger.exception("audit retention sweep failed; continuing")
 
+            # Product usage events older than 90 days. Fail-isolated.
+            try:
+                from ..usage_analytics import prune_old_usage_events
+
+                async with db.begin_nested():
+                    await prune_old_usage_events(db)
+            except Exception:
+                logger.exception("usage event retention sweep failed; continuing")
+
         await emit_alert_events(db)
         # The delivery boundary first, then the two senders. Each event has
         # exactly one of them as its owner: the legacy notifier selects only

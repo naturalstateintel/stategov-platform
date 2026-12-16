@@ -63,6 +63,12 @@ async def _resolve_email(clerk_user_id: str) -> str | None:
     return email
 
 
+async def is_admin_user(clerk_user_id: str, email: str | None = None) -> bool:
+    """True when the person is on the admin allowlist. A known `email` skips the Clerk lookup."""
+    email = email or await _resolve_email(clerk_user_id)
+    return bool(email) and email.strip().lower() in _admin_emails()
+
+
 async def require_admin(
     authorization: Annotated[str | None, Header()] = None,
     x_admin_token: Annotated[str | None, Header()] = None,

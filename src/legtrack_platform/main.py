@@ -55,6 +55,8 @@ from .api import (
     semantic_search,
     sessions,
     social,
+    study,
+    telemetry,
     tenant_changes,
     tenant_watch,
     watch_list_radar,
@@ -140,6 +142,12 @@ def create_app() -> FastAPI:
         app.add_middleware(
             BodySizeLimitMiddleware, path_prefix=prefix, max_bytes=EMAIL_BODY_LIMIT_BYTES
         )
+    # Product usage batches are a few dozen small events (api/telemetry.py).
+    app.add_middleware(
+        BodySizeLimitMiddleware,
+        path_prefix=telemetry.TELEMETRY_PATH,
+        max_bytes=telemetry.TELEMETRY_BODY_LIMIT_BYTES,
+    )
     # The app's CSP violation reports come from any browser, signed in or not.
     app.add_middleware(
         BodySizeLimitMiddleware,
@@ -231,6 +239,10 @@ def create_app() -> FastAPI:
     app.include_router(sessions.router, prefix="/api")
     app.include_router(social.router, prefix="/api")
     app.include_router(social.admin_router, prefix="/api")
+    app.include_router(study.router, prefix="/api")
+    # Product usage events in; the operator's analytics and heatmaps out.
+    app.include_router(telemetry.router, prefix="/api")
+    app.include_router(telemetry.admin_router, prefix="/api")
     app.include_router(tenant_changes.router, prefix="/api")
     app.include_router(tenant_watch.router, prefix="/api")
     return app

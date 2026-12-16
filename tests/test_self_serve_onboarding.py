@@ -78,6 +78,8 @@ async def _clean_outbox():
     try:
         await conn.execute("DELETE FROM self_serve_onboarding_sends")
         await conn.execute("DELETE FROM self_serve_onboarding_enrollments")
+        await conn.execute("DELETE FROM user_attributions")
+        await conn.execute("DELETE FROM signup_join_notices")
     finally:
         await conn.close()
     yield
@@ -212,12 +214,16 @@ def test_every_template_renders_fully(key):
 def test_free_0_copy_is_exact():
     r = _render("free_0")
     assert r.text == (
-        "Welcome to StateGov. Pick up to two watch lists. Start with a bill you already follow "
-        "or a committee you cover.\n\nThen try transcript search with a phrase you work with. "
-        "Open a result and jump to the moment it was said.\n\nOpen StateGov\n"
-        "https://app.stategov.io/\n\nThanks,\nRecords Reviewer, founder, StateGov\n"
+        "Hey there,\n\n"
+        "Thanks for signing up for StateGov. Wanted to check in personally and see if I can help make sure it is useful for you.\n\n"
+        "We are constantly refining the product based on user feedback ahead of the January 11 session, so a lot is getting dialed in quickly.\n\n"
+        "Quick question - how did you hear about us? And what bills or committees are you planning to watch? Happy to help get your watch lists set up or show you around if anything would help.\n\n"
+        "Open StateGov\nhttps://app.stategov.io/\n\nThanks!\nTal\n"
     )
+    assert "<p>Hey there,</p>" in r.html
     assert '<p><a href="https://app.stategov.io/">Open StateGov</a></p>' in r.html
+    assert "\u2014" not in r.text and "\u2013" not in r.text
+    assert "\u2014" not in r.html and "\u2013" not in r.html
     assert r.headers == {}
 
 
@@ -374,7 +380,7 @@ async def test_resend_mailer_request(monkeypatch):
     assert req.headers["Idempotency-Key"] == "idem-1"
     body = json.loads(req.content)
     assert body["from"] == "Records Reviewer <onboarding@example.org>"
-    assert body["reply_to"] == "contact@example.org"
+    assert body["reply_to"] == "admin@example.org"
     assert body["to"] == ["pat@example.com"]
     assert body["subject"] == SUBJECTS["free_1"]
     assert body["text"] == r.text and body["html"] == r.html

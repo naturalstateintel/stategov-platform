@@ -352,3 +352,15 @@ async def clerk_add_leader(org_id: str, user_id: str) -> None:
         body={"user_id": user_id, "role": "org:member",
               "public_metadata": {SG_ROLE_KEY: "team_leader"}},
     )
+
+
+async def clerk_update_user_public_metadata(user_id: str, public_metadata: dict[str, Any]) -> dict:
+    user = await _call(
+        "PATCH",
+        f"/users/{user_id}/metadata",
+        "update user metadata",
+        body={"public_metadata": public_metadata},
+    )
+    if not isinstance(user, dict) or user.get("id") != user_id:
+        raise ClerkError("update user metadata", 502, ["invalid_user"])
+    return user

@@ -37,6 +37,7 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from .. import attribution as attr_mod
 from .. import lead_provisioning, org_audit
 from ..account_purge import purge_clerk_org, purge_clerk_user, remove_org_member
 from ..clerk_admin import ClerkError, ClerkNotConfiguredError
@@ -85,6 +86,14 @@ def verified_primary_email(data: dict) -> str | None:
     return None
 
 
+def _extract_user_attribution(data: dict) -> tuple[dict[str, str], str | None]:
+    unsafe = data.get("unsafe_metadata") if isinstance(data.get("unsafe_metadata"), dict) else {}
+    public = data.get("public_metadata") if isinstance(data.get("public_metadata"), dict) else {}
+    raw_attr = public.get("attribution") or unsafe.get("attribution")
+    raw_acq = public.get("sg_acquisition") or unsafe.get("sg_acquisition")
+    return attr_mod.sanitize_attribution(raw_attr), attr_mod.sanitize_acquisition(raw_acq)
+
+
 async def _user_created(db: AsyncSession, data: dict) -> dict:
     uid = data.get("id")
     if not isinstance(uid, str):
@@ -92,18 +101,53 @@ async def _user_created(db: AsyncSession, data: dict) -> dict:
     email = verified_primary_email(data)
     if not email:
         return {"ok": True, "onboarding": "unverified"}
-    if data.get("organization_memberships"):
-        return {"ok": True, "onboarding": "organization_member"}
-    try:
-        enrollment = await self_serve.enroll_free_user(db, uid, email)
-    except self_serve.TierUnknownError:
-        await db.rollback()
-        # Clerk retries a non-2xx delivery; the plan may answer by then.
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="plan unavailable; retry"
-        ) from None
-    await db.commit()
+
+    first_name = data.get("first_name") if isinstance(data.get("first_name"), str) else None
+    last_name = data.get("last_name") if isinstance(data.get("last_name"), str) else None
+    full_name = " ".join(p.strip() for p in (first_name or "", last_name or "") if p and p.strip()) or None
+    memberships = data.get("organization_memberships") or []
+    is_org_member = bool(memberships)
+    org_label: str | None = None
+    if isinstance(memberships, list) and memberships and isinstance(memberships[0], dict):
+        org_obj = memberships[0].get("organization")
+        if isinstance(org_obj, dict):
+            org_label = org_obj.get("name") or org_obj.get("id")
+
+    user_attr, sg_acq = _extract_user_attribution(data)
+    attr_inserted = False
+    if user_attr or sg_acq:
+        attr_inserted, _ = await attr_mod.record_first_touch(
+            db,
+            uid,
+            attribution=user_attr,
+            sg_acquisition=sg_acq,
+            captured_via="clerk_webhook",
+        )
+
     settings = get_settings()
+    enrollment = None
+    onboarding_state = "organization_member" if is_org_member else "skipped"
+    if not is_org_member:
+        try:
+            enrollment = await self_serve.enroll_free_user(db, uid, email, first_name=first_name)
+        except self_serve.TierUnknownError:
+            await db.rollback()
+            # Clerk retries a non-2xx delivery; the plan may answer by then.
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="plan unavailable; retry"
+            ) from None
+        onboarding_state = "enrolled" if enrollment else "skipped"
+    await db.commit()
+
+    if attr_inserted:
+        public_meta = data.get("public_metadata") if isinstance(data.get("public_metadata"), dict) else {}
+        await attr_mod.sync_clerk_public_attribution(
+            uid,
+            attribution=user_attr,
+            sg_acquisition=sg_acq,
+            existing_public_metadata=public_meta,
+        )
+
     if enrollment is not None and settings.self_serve_onboarding_emails_enabled:
         try:
             await self_serve.dispatch_self_serve_onboarding_outbox(
@@ -113,8 +157,31 @@ async def _user_created(db: AsyncSession, data: dict) -> dict:
             # free_0 stays pending for the worker.
             await db.rollback()
             logger.warning("clerk webhook: immediate onboarding send failed (%s)", type(exc).__name__)
-    logger.info("clerk webhook: user.created %s onboarding=%s", uid, bool(enrollment))
-    return {"ok": True, "onboarding": "enrolled" if enrollment else "skipped"}
+
+    try:
+        await self_serve.send_signup_join_alert(
+            db,
+            settings,
+            clerk_user_id=uid,
+            email=email,
+            full_name=full_name,
+            is_org_member=is_org_member,
+            org_label=org_label,
+            welcome_status=onboarding_state,
+            attribution=user_attr,
+            sg_acquisition=sg_acq,
+        )
+    except Exception as exc:
+        await db.rollback()
+        logger.warning("clerk webhook: join alert failed (%s)", type(exc).__name__)
+
+    logger.info(
+        "clerk webhook: user.created %s onboarding=%s source=%s",
+        uid,
+        onboarding_state,
+        attr_mod.summarize_source(user_attr, sg_acq),
+    )
+    return {"ok": True, "onboarding": onboarding_state}
 
 
 async def sync_app_role(
