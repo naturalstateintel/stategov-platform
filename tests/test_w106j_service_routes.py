@@ -751,9 +751,18 @@ async def test_group_alerts_preserves_campus_filters_and_isolates_tenants(
         "excluded": ["Old Hall"],
     }
 
-    # 4. Turning alerts off clears stages/campuses/excluded on user_a only.
-    r4 = svc_client.put(
+    # 4a. ?scope=org without x-stategov-acting-org fails closed (403) and touches nothing.
+    r4_denied = svc_client.put(
         "/api/service/follows/groups/my-water/alerts?scope=org",
+        headers=_svc_headers(user_a),
+        json={"mode": "off"},
+    )
+    assert r4_denied.status_code == 403
+    assert r4_denied.json()["detail"]["code"] == "org_membership_required"
+
+    # 4b. Turning alerts off (default scope=user) clears stages/campuses/excluded on user_a only.
+    r4 = svc_client.put(
+        "/api/service/follows/groups/my-water/alerts",
         headers=_svc_headers(user_a),
         json={"mode": "off"},
     )

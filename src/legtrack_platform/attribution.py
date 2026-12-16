@@ -10,7 +10,9 @@ from __future__ import annotations
 import json
 import logging
 import re
+from datetime import UTC, datetime, timedelta
 from typing import Any
+from urllib.parse import urlparse
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -41,6 +43,8 @@ CLICK_ID_KEYS: frozenset[str] = frozenset({"fbclid", "gclid"})
 _CONTROL_RE = re.compile(r"[\x00-\x1f\x7f]+")
 _ACQ_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,63}$")
 MAX_VALUE_LEN = 200
+MAX_BACKFILL_ACCOUNT_AGE = timedelta(hours=24)
+FIRST_PARTY_DOMAINS: tuple[str, ...] = ("stategov.io",)
 
 
 def _clean_value(raw: Any) -> str:
@@ -49,15 +53,66 @@ def _clean_value(raw: Any) -> str:
     return _CONTROL_RE.sub("", raw).strip()[:MAX_VALUE_LEN]
 
 
+def _is_first_party_host(host: str) -> bool:
+    """Return True for stategov.io or any *.stategov.io subdomain (case-insensitive)."""
+    normalized = host.strip().lower()
+    if not normalized:
+        return False
+    if "://" in normalized:
+        normalized = urlparse(normalized).hostname or ""
+    else:
+        normalized = normalized.split("/", 1)[0].split(":", 1)[0]
+    normalized = normalized.rstrip(".")
+    return any(
+        normalized == domain or normalized.endswith(f".{domain}")
+        for domain in FIRST_PARTY_DOMAINS
+    )
+
+
+def parse_clerk_timestamp(raw: Any) -> datetime | None:
+    """Parse a Clerk Unix-millisecond timestamp (or datetime/ISO string) into UTC."""
+    if isinstance(raw, datetime):
+        return raw if raw.tzinfo is not None else raw.replace(tzinfo=UTC)
+    if isinstance(raw, (int, float)) and not isinstance(raw, bool) and raw > 0:
+        try:
+            return datetime.fromtimestamp(raw / 1000, tz=UTC)
+        except (OverflowError, OSError, ValueError):
+            return None
+    if isinstance(raw, str) and raw.strip():
+        try:
+            dt = datetime.fromisoformat(raw.strip().replace("Z", "+00:00"))
+        except ValueError:
+            return None
+        return dt if dt.tzinfo is not None else dt.replace(tzinfo=UTC)
+    return None
+
+
+def is_within_backfill_window(
+    created_at: datetime,
+    *,
+    now: datetime | None = None,
+    max_age: timedelta = MAX_BACKFILL_ACCOUNT_AGE,
+) -> bool:
+    """True when an account is new enough for app-bootstrap first-touch backfill."""
+    ref = now or datetime.now(UTC)
+    if ref.tzinfo is None:
+        ref = ref.replace(tzinfo=UTC)
+    ts = created_at if created_at.tzinfo is not None else created_at.replace(tzinfo=UTC)
+    return (ref - ts) <= max_age
+
+
 def sanitize_attribution(raw: Any) -> dict[str, str]:
-    """Keep only non-empty allowlisted flat string keys."""
+    """Keep only non-empty allowlisted flat string keys, dropping first-party referrer hosts."""
     if not isinstance(raw, dict):
         return {}
     out: dict[str, str] = {}
     for key in ALLOWED_KEYS:
         val = _clean_value(raw.get(key))
-        if val:
-            out[key] = val
+        if not val:
+            continue
+        if key == "referrer_host" and _is_first_party_host(val):
+            continue
+        out[key] = val
     return out
 
 
@@ -136,6 +191,8 @@ async def record_first_touch(
     """Persist first-touch attribution immutably. Returns (inserted, source_summary)."""
     clean_attr = sanitize_attribution(attribution)
     clean_acq = sanitize_acquisition(sg_acquisition)
+    if not clean_attr and not clean_acq:
+        return False, "direct"
     summary = summarize_source(clean_attr, clean_acq)
     inserted = await db.scalar(
         text(

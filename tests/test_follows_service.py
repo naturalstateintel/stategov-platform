@@ -10,7 +10,7 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
-from legtrack_platform import org_ai_settings
+from legtrack_platform import org_ai_settings, org_roles
 from legtrack_platform.api import follows, follows_service
 from legtrack_platform.auth import get_clerk_claims
 from legtrack_platform.main import app
@@ -111,13 +111,21 @@ async def test_writes_the_persons_own_group(service):
     assert await _rows(f"user:{user}") == []
 
 
-def test_reaches_no_firm_follows_or_settings(service):
+def test_org_scope_requires_acting_org_and_rejects_bad_scope(service):
     user = f"user_{_run()}"
-    # The org scope is not on this path at all; a query string cannot add it.
-    r = service.get("/api/service/follows?scope=org", headers=_as(user))
-    assert r.status_code == 200
-    assert r.json()["owner"] == f"user:{user}"
-    # Alert and delivery settings keep the Clerk session only.
+    # scope=org without x-stategov-acting-org fails closed (403) across read/write/delete.
+    for method, path, body in (
+        ("GET", "/api/service/follows?scope=org", None),
+        ("PUT", "/api/service/follows/groups/my-roads?scope=org", {"label": "Roads", "items": []}),
+        ("DELETE", "/api/service/follows/groups/my-roads?scope=org", None),
+        ("PUT", "/api/service/follows/groups/my-roads/alerts?scope=org", {"mode": "off"}),
+    ):
+        kwargs = {"json": body} if body is not None else {}
+        r = service.request(method, path, headers=_as(user), **kwargs)
+        assert r.status_code == 403, (method, path, r.text)
+        assert r.json()["detail"]["code"] == "org_membership_required"
+    assert service.get("/api/service/follows?scope=other", headers=_as(user)).status_code == 422
+    # Clerk-session alert and delivery settings routes still refuse the service token.
     assert service.put(
         "/api/follows/groups/g/alerts?scope=user", headers=_as(user), json={"mode": "off"}
     ).status_code == 401
@@ -212,3 +220,173 @@ def test_acting_org_refused_db_connection_returns_503(service):
             app.dependency_overrides.pop(get_session, None)
         else:
             app.dependency_overrides[get_session] = prev
+
+
+@pytest.mark.asyncio
+async def test_org_scope_reads_writes_alerts_and_enforces_roles_and_viewer_scoping(
+    service, db, monkeypatch
+):
+    run = _run()
+    seed = await _seed(run[:8])
+    org = f"org_{run}"
+    other_org = f"org_other{run}"
+    admin = f"user_admin{run}"
+    editor = f"user_editor{run}"
+    viewer = f"user_viewer{run}"
+    outsider = f"user_out{run}"
+
+    memberships = {
+        (org, admin): "admin",
+        (org, editor): "editor",
+        (org, viewer): "viewer",
+    }
+
+    async def _fake_role(oid: str, uid: str, *, fresh: bool = False):
+        return memberships.get((oid, uid))
+
+    async def _not_viewer_marker(oid: str, uid: str) -> bool:
+        return False
+
+    monkeypatch.setattr(org_roles, "clerk_member_role", _fake_role)
+    monkeypatch.setattr(org_roles, "clerk_viewer_marker", _not_viewer_marker)
+    org_roles.reset_caches()
+
+    def _org_headers(user: str, oid: str = org) -> dict:
+        return {**_as(user), "x-stategov-acting-org": oid}
+
+    # Outsider cannot read or write org watch lists.
+    denied = service.get("/api/service/follows?scope=org", headers=_org_headers(outsider))
+    assert denied.status_code == 403
+    assert denied.json()["detail"]["code"] == "org_membership_required"
+    assert service.put(
+        "/api/service/follows/groups/my-team?scope=org",
+        headers=_org_headers(outsider),
+        json={"label": "Team", "items": []},
+    ).status_code == 403
+
+    # Editor writes two team watch lists (my- and carried UUID) under org:<org>.
+    uuid_gid = str(uuid.uuid4())
+    r_write = service.put(
+        "/api/service/follows/groups/my-team?scope=org",
+        headers=_org_headers(editor),
+        json={
+            "label": "Team Energy",
+            "items": [{"type": "bill", "bill": seed["measure"], "label": seed["measure"]}],
+            "goals": ["Track grid reliability"],
+        },
+    )
+    assert r_write.status_code == 200, r_write.text
+    assert r_write.headers["cache-control"] == "private, no-store"
+    assert r_write.json()["accepted"] == 1
+
+    r_write_uuid = service.put(
+        f"/api/service/follows/groups/{uuid_gid}?scope=org",
+        headers=_org_headers(admin),
+        json={"label": "Legacy Client", "items": [{"type": "bill", "bill": seed["measure"]}], "goals": ["Legacy client"]},
+    )
+    assert r_write_uuid.status_code == 200, r_write_uuid.text
+
+    # Editor also has a personal list; org and personal stay strictly isolated.
+    assert service.put(
+        "/api/service/follows/groups/priv-mine",
+        headers=_org_headers(editor),
+        json={"label": "My Private", "items": [], "goals": ["Private goal"]},
+    ).status_code == 200
+
+    got_org = service.get("/api/service/follows?scope=org", headers=_org_headers(editor))
+    assert got_org.status_code == 200
+    assert got_org.headers["cache-control"] == "private, no-store"
+    assert got_org.json()["owner"] == f"org:{org}"
+    assert {g["id"] for g in got_org.json()["groups"]} == {"my-team", uuid_gid}
+
+    got_user = service.get("/api/service/follows", headers=_org_headers(editor))
+    assert got_user.status_code == 200
+    assert got_user.json()["owner"] == f"user:{editor}"
+    assert [g["id"] for g in got_user.json()["groups"]] == ["priv-mine"]
+
+    # Another org sees nothing of org:<org>.
+    memberships[(other_org, admin)] = "admin"
+    got_other = service.get("/api/service/follows?scope=org", headers=_org_headers(admin, other_org))
+    assert got_other.status_code == 200
+    assert got_other.json()["groups"] == []
+
+    # Scoped viewer sees ONLY their granted org list (never ungranted lists).
+    await db.execute(
+        text(
+            "INSERT INTO org_member_list_scope (org_id, user_id, scoped) "
+            "VALUES (:o, :u, true)"
+        ),
+        {"o": org, "u": viewer},
+    )
+    await db.execute(
+        text(
+            "INSERT INTO watch_list_viewer_grants (org_id, user_id, list_id) "
+            "VALUES (:o, :u, :lid)"
+        ),
+        {"o": org, "u": viewer, "lid": "my-team"},
+    )
+    await db.commit()
+
+    got_viewer = service.get("/api/service/follows?scope=org", headers=_org_headers(viewer))
+    assert got_viewer.status_code == 200
+    assert [g["id"] for g in got_viewer.json()["groups"]] == ["my-team"]
+    assert got_viewer.json()["groups"][0]["assigned"] is True
+
+    # Viewer is refused (403 role) on org group PUT, DELETE, and group alerts.
+    for method, path, body in (
+        ("PUT", "/api/service/follows/groups/my-team?scope=org", {"label": "Hack", "items": []}),
+        ("DELETE", "/api/service/follows/groups/my-team?scope=org", None),
+        ("PUT", "/api/service/follows/groups/my-team/alerts?scope=org", {"mode": "off"}),
+    ):
+        kwargs = {"json": body} if body is not None else {}
+        refused = service.request(method, path, headers=_org_headers(viewer), **kwargs)
+        assert refused.status_code == 403, (method, path, refused.text)
+        assert refused.json()["detail"]["code"] == "role"
+
+    # Org group alerts: editor updates org alerts and preserves org campuses when omitted.
+    r_al1 = service.put(
+        "/api/service/follows/groups/my-team/alerts?scope=org",
+        headers=_org_headers(editor),
+        json={"mode": "stages", "stages": ["hearing"], "campuses": ["Main Campus"], "excluded": ["Annex"]},
+    )
+    assert r_al1.status_code == 200, r_al1.text
+    r_al2 = service.put(
+        "/api/service/follows/groups/my-team/alerts?scope=org",
+        headers=_org_headers(editor),
+        json={"mode": "stages", "stages": ["final"]},
+    )
+    assert r_al2.status_code == 200, r_al2.text
+    assert r_al2.json() == {
+        "mode": "stages",
+        "stages": ["final"],
+        "campuses": ["Main Campus"],
+        "excluded": ["Annex"],
+    }
+
+    # Editor cannot delete an org list made by admin; admin can.
+    assert service.delete(
+        f"/api/service/follows/groups/{uuid_gid}?scope=org",
+        headers=_org_headers(editor),
+    ).status_code == 403
+    assert service.delete(
+        f"/api/service/follows/groups/{uuid_gid}?scope=org",
+        headers=_org_headers(admin),
+    ).status_code == 200
+
+    # Org AI connectors disabled blocks scope=org read, write, alerts, and delete (403 ai_connectors_blocked).
+    await db.execute(
+        text("INSERT INTO org_ai_settings (tenant_key, ai_connectors_enabled) VALUES (:tk, false)"),
+        {"tk": f"org:{org}"},
+    )
+    await db.commit()
+    for method, path, body in (
+        ("GET", "/api/service/follows?scope=org", None),
+        ("PUT", "/api/service/follows/groups/my-team?scope=org", {"label": "Team", "items": []}),
+        ("DELETE", "/api/service/follows/groups/my-team?scope=org", None),
+        ("PUT", "/api/service/follows/groups/my-team/alerts?scope=org", {"mode": "off"}),
+    ):
+        kwargs = {"json": body} if body is not None else {}
+        blocked = service.request(method, path, headers=_org_headers(admin), **kwargs)
+        assert blocked.status_code == 403
+        assert blocked.json() == {"code": "ai_connectors_blocked"}
+        assert blocked.headers["cache-control"] == "private, no-store"

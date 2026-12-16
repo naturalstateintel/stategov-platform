@@ -1,10 +1,11 @@
-"""The StateGov MCP acting for one signed-in person on their own follows and alerts.
+"""The StateGov MCP acting for one signed-in person on follows, watch lists and alerts.
 
 A person connects their AI app (Claude, ChatGPT, Grok) to the StateGov MCP by
 signing in with Clerk on the MCP's consent page. From then on the MCP holds the
-person's Clerk user id on its own server-resolved credential, but it never
-holds a Clerk session token for them, so it cannot call `/follows` or
-`/me/alert-policy` the way an app does.
+person's Clerk user id (and active Clerk org id, when connected to an org) on
+its own server-resolved credential, but it never holds a Clerk session token
+for them, so it cannot call `/follows` or `/me/alert-policy` the way an app
+does.
 
 This is the second way in, the same one whip-api and clip-api already give the
 MCP ("Service actor", the-clip-api DEVIATIONS.md 2026-10-29):
@@ -15,17 +16,17 @@ MCP ("Service actor", the-clip-api DEVIATIONS.md 2026-10-29):
   this path is off and every route here answers 401.
 - `x-stategov-acting-user`: the Clerk user id the MCP resolved from its own
   credential, never from anything the AI app sent.
-- `x-stategov-acting-org`: optional organization whose connector policy (and, for
-  `/api/service/alert-policy`, active Clerk membership and org alert locks)
-  applies.
+- `x-stategov-acting-org`: optional organization whose connector policy (SG-59),
+  active Clerk membership, role, viewer list-scoping, and org alert locks apply.
 
-What the path reaches is deliberately small, and it is the person's OWN
-follows (`user:<id>`, the same rows `/follows?scope=user` serves) and their
-OWN alert policy (`/api/service/alert-policy`, the same shape as
-`/me/alert-policy`): read/replace/delete a follow group, update one personal
-group's alert setting (preserving existing campus filters when omitted), and
-read/patch their own unified alert policy. It never reaches a firm's shared
-follows (`scope=org`) or org-wide alert defaults/locks.
+`scope="user"` (the default) reaches the person's OWN follows and private watch
+lists (`user:<id>`). `scope="org"` reaches the active organization's shared Team
+watch lists (`org:<id>`), failing closed (403) unless `x-stategov-acting-org`
+names a Clerk organization the acting user actively belongs to:
+- Reads filter through `visible_lists()` so scoped viewers see only granted lists.
+- Writes (`PUT`/`DELETE` groups and group alerts) require `editor` or higher
+  (`org_roles`), plus maker/delete-guard checks on deletes.
+- Org AI connector blocks (`org_ai_settings`) refuse both scopes with 403.
 """
 
 from __future__ import annotations
@@ -61,6 +62,7 @@ from .follows import (
     GroupAlertsOut,
     GroupIn,
     GroupWriteOut,
+    Scope,
     _check_group_id,
     delete_group,
     get_follows,
@@ -102,7 +104,7 @@ def require_acting_user(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="x-stategov-acting-user must be a Clerk user id",
         )
-    # No org claim on purpose: only the person's own follows.
+    # Personal claims only; org claims are constructed only after _service_workspace verifies membership.
     return {"sub": user}
 
 
@@ -131,7 +133,7 @@ async def _service_workspace(
     claims: dict,
     acting_org: str | None,
 ) -> Workspace:
-    """Resolve and verify the acting workspace for service alert routes.
+    """Resolve and verify the acting workspace for service routes.
 
     Without `x-stategov-acting-org`, returns the personal workspace (`user:<id>`).
     With `x-stategov-acting-org`, fails closed (403) unless the acting user is
@@ -148,7 +150,7 @@ async def _service_workspace(
             status_code=status.HTTP_403_FORBIDDEN,
             detail={
                 "code": "org_membership_required",
-                "message": "This user cannot access alert settings for that organization.",
+                "message": "This user cannot access that organization.",
             },
             headers=NO_STORE,
         )
@@ -172,40 +174,111 @@ async def _service_workspace(
     )
 
 
+def _org_claims(ws: Workspace) -> dict:
+    """Claims for an already-verified organization workspace, for `follows.py` handlers."""
+    return {
+        "sub": ws.user_id,
+        "org_id": ws.org_id,
+        "org_role": f"org:{ws.role}",
+    }
+
+
+async def _resolve_follows_scope(
+    request: Request,
+    db: AsyncSession,
+    claims: dict,
+    acting_org: str | None,
+    scope: Scope,
+    *,
+    require_editor: bool = False,
+) -> tuple[dict, Workspace | None]:
+    """Verify the target scope for `/api/service/follows*` routes.
+
+    `scope="user"` stays on the acting user's personal `user:<sub>` rows.
+    `scope="org"` requires `x-stategov-acting-org` and fails closed (403)
+    unless the acting user is an active, unrestricted member of that Clerk
+    organization. When `require_editor=True`, viewers are refused (403 `role`).
+    """
+    if scope == "user":
+        return claims, None
+    if acting_org is None:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={
+                "code": "org_membership_required",
+                "message": "Organization watch lists require an active organization.",
+            },
+            headers=NO_STORE,
+        )
+    ws = await _service_workspace(request, db, claims, acting_org)
+    if require_editor:
+        ws.require("editor")
+    return _org_claims(ws), ws
+
+
 @router.get("/service/follows", response_model=FollowsOut)
 async def service_get_follows(
-    claims: ActingUser, db: DbSession, denial: OrgDenial
+    request: Request,
+    response: Response,
+    claims: ActingUser,
+    db: DbSession,
+    denial: OrgDenial,
+    scope: Scope = "user",
+    x_stategov_acting_org: Annotated[str | None, Header()] = None,
 ) -> FollowsOut | JSONResponse:
     if denial is not None:
         return denial
-    return await get_follows(claims, db, scope="user")
+    effective_claims, _ws = await _resolve_follows_scope(
+        request, db, claims, x_stategov_acting_org, scope
+    )
+    if scope == "org":
+        response.headers.update(NO_STORE)
+    return await get_follows(effective_claims, db, scope=scope)
 
 
 @router.put("/service/follows/groups/{group_id}", response_model=GroupWriteOut)
 async def service_put_group(
     group_id: str,
     body: GroupIn,
+    request: Request,
+    response: Response,
     claims: ActingUser,
     db: DbSession,
     denial: OrgDenial,
     background_tasks: BackgroundTasks,
+    scope: Scope = "user",
+    x_stategov_acting_org: Annotated[str | None, Header()] = None,
 ) -> GroupWriteOut | JSONResponse:
     if denial is not None:
         return denial
-    return await put_group(group_id, body, claims, db, background_tasks, scope="user")
+    effective_claims, _ws = await _resolve_follows_scope(
+        request, db, claims, x_stategov_acting_org, scope, require_editor=True
+    )
+    if scope == "org":
+        response.headers.update(NO_STORE)
+    return await put_group(group_id, body, effective_claims, db, background_tasks, scope=scope)
 
 
 @router.delete("/service/follows/groups/{group_id}", response_model=GroupWriteOut)
 async def service_delete_group(
     group_id: str,
+    request: Request,
+    response: Response,
     claims: ActingUser,
     db: DbSession,
     denial: OrgDenial,
     background_tasks: BackgroundTasks,
+    scope: Scope = "user",
+    x_stategov_acting_org: Annotated[str | None, Header()] = None,
 ) -> GroupWriteOut | JSONResponse:
     if denial is not None:
         return denial
-    return await delete_group(group_id, claims, db, background_tasks, scope="user")
+    effective_claims, _ws = await _resolve_follows_scope(
+        request, db, claims, x_stategov_acting_org, scope, require_editor=True
+    )
+    if scope == "org":
+        response.headers.update(NO_STORE)
+    return await delete_group(group_id, effective_claims, db, background_tasks, scope=scope)
 
 
 @router.put("/service/follows/groups/{group_id}/alerts", response_model=GroupAlertsOut)
@@ -217,9 +290,10 @@ async def service_put_group_alerts(
     claims: ActingUser,
     db: DbSession,
     denial: OrgDenial,
+    scope: Scope = "user",
     x_stategov_acting_org: Annotated[str | None, Header()] = None,
 ) -> GroupAlertsOut | JSONResponse:
-    """Update one personal watch list's alert setting (`user:<sub>` only).
+    """Update one watch list's alert setting (`user:<sub>` or verified `org:<id>`).
 
     Preserves existing campus filters when `campuses` is omitted and `mode != 'off'`.
     """
@@ -227,11 +301,19 @@ async def service_put_group_alerts(
         return denial
     response.headers.update(NO_STORE)
     _check_group_id(group_id)
-    if x_stategov_acting_org is not None:
-        await _service_workspace(request, db, claims, x_stategov_acting_org)
+    if scope == "org":
+        effective_claims, ws = await _resolve_follows_scope(
+            request, db, claims, x_stategov_acting_org, scope, require_editor=True
+        )
+        assert ws is not None and ws.org_id is not None
+        owner = f"org:{ws.org_id}"
+    else:
+        if x_stategov_acting_org is not None:
+            await _service_workspace(request, db, claims, x_stategov_acting_org)
+        effective_claims = claims
+        owner = f"user:{claims['sub']}"
     effective_body = body
     if body.mode != "off" and "campuses" not in body.model_fields_set:
-        owner = f"user:{claims['sub']}"
         existing = (
             await db.execute(
                 select(TenantWatchGroupAlerts).where(
@@ -251,7 +333,7 @@ async def service_put_group_alerts(
                     ),
                 }
             )
-    return await put_group_alerts(group_id, effective_body, claims, db, scope="user")
+    return await put_group_alerts(group_id, effective_body, effective_claims, db, scope=scope)
 
 
 @router.get("/service/alert-policy", response_model=None)

@@ -31,7 +31,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ..action_signals import amendment_refs
 from ..alert_policy import POLICY_ROUTED_EVENT_TYPES
 from ..amendment_triage import AmendmentTriage, classify_amendment_text
-from ..arkleg_links import amendment_pdf_url
+from ..arkleg_links import amendment_pdf_url, bill_pdf_url
 from ..config import get_settings
 from ..email_links import normalize_email, preferences_url, unsubscribe_url
 from ..email_subscribers import CADENCE_OFF, SUBSCRIBER_CADENCES
@@ -98,23 +98,12 @@ def _watchlist_markup_url(row: Any) -> str:
 
 
 def _arkleg_url(bill_id: str, session_code: str) -> str | None:
-    """Mirror of apps/web/src/lib/format.ts:arkansasLegislatureBillUrl.
+    """Direct ArkLeg FTPDocument PDF for a bill (never the HTML Bills/Detail page).
 
-    Biennium = odd-year of the regular session. Returns None if we
-    can't build a confident URL (bad session code) so we don't link
-    a staffer to a 404.
+    Returns None when bill_id or session_code is missing/malformed so we don't
+    link a staffer to a 404.
     """
-    if not bill_id or not session_code or len(session_code) < 4:
-        return None
-    try:
-        year = int(session_code[:4])
-    except ValueError:
-        return None
-    biennium = year if year % 2 == 1 else year - 1
-    return (
-        "https://www.arkleg.state.ar.us/Bills/Detail"
-        f"?id={bill_id}&ddBienniumSession={biennium}%2F{session_code}"
-    )
+    return bill_pdf_url(bill_id, session_code)
 
 
 def _format_ct(dt: datetime | None) -> str:

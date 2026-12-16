@@ -192,8 +192,9 @@ async def test_feed_is_tenant_scoped_newest_first_and_hides_baselines(endpoint_c
     assert sponsor["bill"]["bill_id"] == measure
     assert sponsor["watchlist_id"] == "wl-1"
     assert sponsor["source_links"]["arkleg_bill_url"].startswith(
-        "https://www.arkleg.state.ar.us/Bills/Detail?id=" + measure
+        "https://www.arkleg.state.ar.us/Home/FTPDocument?path=%2FBills%2F"
     )
+    assert sponsor["source_links"]["arkleg_bill_url"].endswith(f"%2FPublic%2F{measure}.pdf")
     assert sponsor["source_links"]["platform_bill_api"] == f"/api/bills/{measure}"
 
     # The other firm sees only its own row.

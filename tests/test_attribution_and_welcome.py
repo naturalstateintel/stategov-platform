@@ -8,7 +8,7 @@ import hmac
 import json
 import time
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import asyncpg
 import httpx
@@ -396,3 +396,333 @@ async def test_me_attribution_endpoint_is_first_touch_immutable(api_client, monk
 
     assert len(clerk_patches) == 1
     assert clerk_patches[0][1]["attribution"] == {"utm_source": "meta", "fbclid": "IwAR_oauth_1"}
+
+
+def test_sanitize_attribution_strips_first_party_referrer_host():
+    for first_party in (
+        "stategov.io",
+        "app.stategov.io",
+        "www.stategov.io",
+        "APP.STATEGOV.IO",
+        "docs.app.stategov.io",
+        "stategov.io.",
+        "app.stategov.io:443",
+    ):
+        assert attr_mod.sanitize_attribution({"referrer_host": first_party}) == {}
+        assert attr_mod.sanitize_attribution(
+            {"referrer_host": first_party, "utm_source": "newsletter"}
+        ) == {"utm_source": "newsletter"}
+
+    for external in ("arktimes.com", "notstategov.io", "stategov.io.example.com"):
+        assert attr_mod.sanitize_attribution({"referrer_host": external}) == {
+            "referrer_host": external
+        }
+
+
+async def test_record_first_touch_skips_empty_after_stripping_first_party_referrer(db):
+    uid = _uid()
+    inserted, summary = await attr_mod.record_first_touch(
+        db,
+        uid,
+        attribution={"referrer_host": "stategov.io"},
+        sg_acquisition=None,
+        captured_via="app_bootstrap",
+    )
+    await db.commit()
+    assert inserted is False
+    assert summary == "direct"
+    assert (
+        await db.scalar(
+            text("SELECT count(*) FROM user_attributions WHERE clerk_user_id = :u"), {"u": uid}
+        )
+        == 0
+    )
+
+
+async def test_me_attribution_records_brand_new_user(api_client, db, monkeypatch):
+    uid = _uid()
+    created_at = datetime.now(UTC) - timedelta(hours=1)
+    clerk_reads: list[str] = []
+    clerk_patches: list[tuple[str, dict]] = []
+
+    await db.execute(
+        text(
+            "INSERT INTO users (id, clerk_user_id, email, created_at, updated_at) "
+            "VALUES (:id, :uid, :email, :ts, :ts)"
+        ),
+        {"id": uuid.uuid4(), "uid": uid, "email": _email("new"), "ts": created_at},
+    )
+    await db.commit()
+
+    async def fake_user(_uid):
+        clerk_reads.append(_uid)
+        return {
+            "id": _uid,
+            "created_at": int(created_at.timestamp() * 1000),
+            "public_metadata": {},
+        }
+
+    async def fake_patch(user_id, meta):
+        clerk_patches.append((user_id, meta))
+        return {"id": user_id, "public_metadata": meta}
+
+    ws = org_workspace.Workspace(
+        tenant_key=f"user:{uid}",
+        org_id=None,
+        user_id=uid,
+        role="admin",
+        membership_verified=False,
+    )
+    app.dependency_overrides[org_workspace._member_workspace] = lambda: ws
+    monkeypatch.setattr(attr_mod, "clerk_user", fake_user)
+    monkeypatch.setattr(attr_mod, "clerk_update_user_public_metadata", fake_patch)
+    try:
+        r = await api_client.post(
+            "/api/me/attribution",
+            json={
+                "sg_acquisition": "newsletter-01",
+                "attribution": {
+                    "utm_source": "newsletter",
+                    "referrer_host": "app.stategov.io",
+                },
+            },
+        )
+        assert r.status_code == 200
+        assert r.json()["recorded"] is True
+        assert r.json()["source_summary"] == "newsletter"
+
+        row = (
+            await db.execute(
+                text(
+                    "SELECT sg_acquisition, attribution FROM user_attributions "
+                    "WHERE clerk_user_id = :u"
+                ),
+                {"u": uid},
+            )
+        ).mappings().one()
+        assert row["sg_acquisition"] == "newsletter-01"
+        assert row["attribution"] == {"utm_source": "newsletter"}
+        assert len(clerk_reads) == 1
+        assert len(clerk_patches) == 1
+        assert clerk_patches[0][1] == {
+            "attribution": {"utm_source": "newsletter"},
+            "sg_acquisition": "newsletter-01",
+        }
+    finally:
+        app.dependency_overrides.pop(org_workspace._member_workspace, None)
+        await db.execute(text("DELETE FROM users WHERE clerk_user_id = :u"), {"u": uid})
+        await db.commit()
+
+
+async def test_me_attribution_skips_established_db_user(api_client, db, monkeypatch):
+    uid = _uid()
+    old_created_at = datetime.now(UTC) - timedelta(hours=30)
+    clerk_reads: list[str] = []
+    clerk_patches: list[tuple[str, dict]] = []
+
+    await db.execute(
+        text(
+            "INSERT INTO users (id, clerk_user_id, email, created_at, updated_at) "
+            "VALUES (:id, :uid, :email, :ts, :ts)"
+        ),
+        {"id": uuid.uuid4(), "uid": uid, "email": _email("established"), "ts": old_created_at},
+    )
+    await db.commit()
+
+    async def fake_user(_uid):
+        clerk_reads.append(_uid)
+        return {"id": _uid, "public_metadata": {}}
+
+    async def fake_patch(user_id, meta):
+        clerk_patches.append((user_id, meta))
+        return {"id": user_id, "public_metadata": meta}
+
+    ws = org_workspace.Workspace(
+        tenant_key=f"user:{uid}",
+        org_id=None,
+        user_id=uid,
+        role="admin",
+        membership_verified=False,
+    )
+    app.dependency_overrides[org_workspace._member_workspace] = lambda: ws
+    monkeypatch.setattr(attr_mod, "clerk_user", fake_user)
+    monkeypatch.setattr(attr_mod, "clerk_update_user_public_metadata", fake_patch)
+    try:
+        r = await api_client.post(
+            "/api/me/attribution",
+            json={
+                "sg_acquisition": "newsletter-01",
+                "attribution": {"utm_source": "newsletter", "utm_campaign": "weekly_digest"},
+            },
+        )
+        assert r.status_code == 200
+        assert r.json() == {"ok": True, "recorded": False, "source_summary": "direct"}
+        assert (
+            await db.scalar(
+                text("SELECT count(*) FROM user_attributions WHERE clerk_user_id = :u"),
+                {"u": uid},
+            )
+            == 0
+        )
+        assert clerk_reads == []
+        assert clerk_patches == []
+    finally:
+        app.dependency_overrides.pop(org_workspace._member_workspace, None)
+        await db.execute(text("DELETE FROM users WHERE clerk_user_id = :u"), {"u": uid})
+        await db.commit()
+
+
+async def test_me_attribution_skips_old_clerk_user_with_fresh_db_row(api_client, db, monkeypatch):
+    uid = _uid()
+    fresh_db_ts = datetime.now(UTC) - timedelta(minutes=5)
+    old_clerk_ts = datetime.now(UTC) - timedelta(days=30)
+    clerk_patches: list[tuple[str, dict]] = []
+
+    await db.execute(
+        text(
+            "INSERT INTO users (id, clerk_user_id, email, created_at, updated_at) "
+            "VALUES (:id, :uid, :email, :ts, :ts)"
+        ),
+        {"id": uuid.uuid4(), "uid": uid, "email": _email("lazy"), "ts": fresh_db_ts},
+    )
+    await db.commit()
+
+    async def fake_user(_uid):
+        return {
+            "id": _uid,
+            "created_at": int(old_clerk_ts.timestamp() * 1000),
+            "public_metadata": {},
+        }
+
+    async def fake_patch(user_id, meta):
+        clerk_patches.append((user_id, meta))
+        return {"id": user_id, "public_metadata": meta}
+
+    ws = org_workspace.Workspace(
+        tenant_key=f"user:{uid}",
+        org_id=None,
+        user_id=uid,
+        role="admin",
+        membership_verified=False,
+    )
+    app.dependency_overrides[org_workspace._member_workspace] = lambda: ws
+    monkeypatch.setattr(attr_mod, "clerk_user", fake_user)
+    monkeypatch.setattr(attr_mod, "clerk_update_user_public_metadata", fake_patch)
+    try:
+        r = await api_client.post(
+            "/api/me/attribution",
+            json={"attribution": {"utm_source": "meta", "utm_campaign": "spring"}},
+        )
+        assert r.status_code == 200
+        assert r.json() == {"ok": True, "recorded": False, "source_summary": "direct"}
+        assert (
+            await db.scalar(
+                text("SELECT count(*) FROM user_attributions WHERE clerk_user_id = :u"),
+                {"u": uid},
+            )
+            == 0
+        )
+        assert clerk_patches == []
+    finally:
+        app.dependency_overrides.pop(org_workspace._member_workspace, None)
+        await db.execute(text("DELETE FROM users WHERE clerk_user_id = :u"), {"u": uid})
+        await db.commit()
+
+
+async def test_me_attribution_drops_only_first_party_referrer_without_insert(
+    api_client, db, monkeypatch
+):
+    uid = _uid()
+    clerk_reads: list[str] = []
+    clerk_patches: list[tuple[str, dict]] = []
+
+    async def fake_user(_uid):
+        clerk_reads.append(_uid)
+        return {"id": _uid, "public_metadata": {}}
+
+    async def fake_patch(user_id, meta):
+        clerk_patches.append((user_id, meta))
+        return {"id": user_id, "public_metadata": meta}
+
+    ws = org_workspace.Workspace(
+        tenant_key=f"user:{uid}",
+        org_id=None,
+        user_id=uid,
+        role="admin",
+        membership_verified=False,
+    )
+    app.dependency_overrides[org_workspace._member_workspace] = lambda: ws
+    monkeypatch.setattr(attr_mod, "clerk_user", fake_user)
+    monkeypatch.setattr(attr_mod, "clerk_update_user_public_metadata", fake_patch)
+    try:
+        r = await api_client.post(
+            "/api/me/attribution",
+            json={"attribution": {"referrer_host": "www.stategov.io"}},
+        )
+        assert r.status_code == 200
+        assert r.json() == {"ok": True, "recorded": False, "source_summary": "direct"}
+        assert (
+            await db.scalar(
+                text("SELECT count(*) FROM user_attributions WHERE clerk_user_id = :u"),
+                {"u": uid},
+            )
+            == 0
+        )
+        assert clerk_reads == []
+        assert clerk_patches == []
+    finally:
+        app.dependency_overrides.pop(org_workspace._member_workspace, None)
+
+
+async def test_me_attribution_records_when_clerk_unconfigured_for_new_user(
+    api_client, db, monkeypatch
+):
+    uid = _uid()
+    created_at = datetime.now(UTC) - timedelta(minutes=10)
+    clerk_patches: list[tuple[str, dict]] = []
+
+    await db.execute(
+        text(
+            "INSERT INTO users (id, clerk_user_id, email, created_at, updated_at) "
+            "VALUES (:id, :uid, :email, :ts, :ts)"
+        ),
+        {"id": uuid.uuid4(), "uid": uid, "email": _email("offline"), "ts": created_at},
+    )
+    await db.commit()
+
+    async def unconfigured_user(_uid):
+        raise attr_mod.ClerkNotConfiguredError()
+
+    async def fake_patch(user_id, meta):
+        clerk_patches.append((user_id, meta))
+        return {"id": user_id, "public_metadata": meta}
+
+    ws = org_workspace.Workspace(
+        tenant_key=f"user:{uid}",
+        org_id=None,
+        user_id=uid,
+        role="admin",
+        membership_verified=False,
+    )
+    app.dependency_overrides[org_workspace._member_workspace] = lambda: ws
+    monkeypatch.setattr(attr_mod, "clerk_user", unconfigured_user)
+    monkeypatch.setattr(attr_mod, "clerk_update_user_public_metadata", fake_patch)
+    try:
+        r = await api_client.post(
+            "/api/me/attribution",
+            json={"attribution": {"utm_source": "meta", "referrer_host": "arktimes.com"}},
+        )
+        assert r.status_code == 200
+        assert r.json()["recorded"] is True
+        row = (
+            await db.execute(
+                text("SELECT attribution FROM user_attributions WHERE clerk_user_id = :u"),
+                {"u": uid},
+            )
+        ).mappings().one()
+        assert row["attribution"] == {"utm_source": "meta", "referrer_host": "arktimes.com"}
+        assert clerk_patches == []
+    finally:
+        app.dependency_overrides.pop(org_workspace._member_workspace, None)
+        await db.execute(text("DELETE FROM users WHERE clerk_user_id = :u"), {"u": uid})
+        await db.commit()

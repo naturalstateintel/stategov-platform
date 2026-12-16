@@ -334,15 +334,19 @@ def name_match(stated: str, candidate_names: list[str]) -> NameMatch | None:
         c = normalize_name(cand)
         if not c:
             continue
-        if s == c:
-            keep(NameMatch("exact" if i == 0 else "alias", 1.0 if i == 0 else 0.97))
-            continue
         s_tokens = s.split()
         if len(s_tokens) == 1:
             if s == surname(c):
                 keep(NameMatch("surname", 0.55))
             elif _phonetic_token(s) == _phonetic_token(surname(c)):
                 keep(NameMatch("surname", 0.5))
+            continue
+        if len(c.split()) == 1:
+            # A bare surname alias (e.g. "Rep. Smith" -> "smith") must never match
+            # a full stated name with a different given name ("Craig Smith").
+            continue
+        if s == c:
+            keep(NameMatch("exact" if i == 0 else "alias", 1.0 if i == 0 else 0.97))
             continue
         same_surname = surname(s) == surname(c)
         if same_surname and first_names_compatible(given_name(s), given_name(c)):

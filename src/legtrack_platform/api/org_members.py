@@ -427,9 +427,20 @@ async def _provision_or_invite(
 
 @router.delete("/org/lists/{list_id}/leads/{email}")
 async def cancel_lead(list_id: str, email: str, ws: Admin, db: DbSession) -> dict:
+    org = ws.org_id or ""
+    normalized = normalize_email(email)
     await lock_owner_groups(db, ws.tenant_key)
-    deleted = await lead_provisioning.cancel(db, ws.org_id or "", normalize_email(email), list_id)
+    deleted = await lead_provisioning.cancel(db, org, normalized, list_id)
+    remaining = (
+        await lead_provisioning.has_pending_grants(db, org, normalized)
+        if deleted
+        else True
+    )
     await db.commit()
+    if deleted and not remaining:
+        await lead_provisioning.revoke_matching(
+            org, normalized, ws.user_id, roles=lead_provisioning.TEAM_LEADER_STORED
+        )
     return {"ok": True, "deleted": deleted}
 
 

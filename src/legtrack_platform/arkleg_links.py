@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from urllib.parse import quote
 
 ARKLEG_BASE = "https://www.arkleg.state.ar.us"
@@ -37,4 +38,23 @@ def amendment_pdf_url(
     if not bill_id or not session_code or designation is None:
         return None
     path = f"/AMEND/{session_code}/Public/{bill_id}-{designation}.pdf"
+    return f"{ARKLEG_BASE}/Home/FTPDocument?path={quote(path, safe='')}"
+
+
+_SESSION_RE = re.compile(r"^\d{4}[A-Z][A-Z0-9]{0,3}$")
+_BILL_ID_RE = re.compile(r"^[A-Za-z0-9_-]{2,32}$")
+
+
+def bill_pdf_url(bill_id: str | None, session_code: str | None) -> str | None:
+    """The direct ArkLeg FTPDocument PDF for a bill, e.g. `/Bills/2027R/Public/HB1001.pdf`.
+
+    Always links straight to the bill PDF rather than the HTML Bills/Detail page.
+    Returns None when bill_id or session_code is missing or malformed so we never
+    emit a broken link.
+    """
+    bid = (bill_id or "").strip()
+    sess = (session_code or "").strip()
+    if not _BILL_ID_RE.match(bid) or not _SESSION_RE.match(sess):
+        return None
+    path = f"/Bills/{sess}/Public/{bid}.pdf"
     return f"{ARKLEG_BASE}/Home/FTPDocument?path={quote(path, safe='')}"

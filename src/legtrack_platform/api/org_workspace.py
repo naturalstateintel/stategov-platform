@@ -263,11 +263,50 @@ async def record_my_attribution(
     """First-touch immutable campaign attribution capture on session bootstrap.
 
     Untrusted analytics hint only; never authorizes access, pricing or referrals.
+    Only accounts within ``MAX_BACKFILL_ACCOUNT_AGE`` are eligible so existing
+    users clicking tagged links are never misattributed as first-touch signups.
     """
     clean_attr = attr_mod.sanitize_attribution(body.attribution)
     clean_acq = attr_mod.sanitize_acquisition(body.sg_acquisition)
     if not clean_attr and not clean_acq:
         return {"ok": True, "recorded": False, "source_summary": "direct"}
+
+    existing_summary = await db.scalar(
+        text("SELECT source_summary FROM user_attributions WHERE clerk_user_id = :uid"),
+        {"uid": ws.user_id},
+    )
+    if existing_summary is not None:
+        return {"ok": True, "recorded": False, "source_summary": existing_summary}
+
+    now = datetime.now(UTC)
+    user_created_at = await db.scalar(
+        text("SELECT created_at FROM users WHERE clerk_user_id = :uid"),
+        {"uid": ws.user_id},
+    )
+    if user_created_at is not None and not attr_mod.is_within_backfill_window(
+        user_created_at, now=now
+    ):
+        return {"ok": True, "recorded": False, "source_summary": "direct"}
+
+    clerk_profile: dict[str, Any] | None = None
+    clerk_fetch_failed = False
+    try:
+        clerk_profile = await attr_mod.clerk_user(ws.user_id)
+    except (attr_mod.ClerkError, attr_mod.ClerkNotConfiguredError) as exc:
+        clerk_fetch_failed = True
+        logger.debug(
+            "attribution: clerk account-age check skipped for %s (%s)",
+            ws.user_id,
+            type(exc).__name__,
+        )
+
+    if isinstance(clerk_profile, dict):
+        clerk_created_at = attr_mod.parse_clerk_timestamp(clerk_profile.get("created_at"))
+        if clerk_created_at is not None and not attr_mod.is_within_backfill_window(
+            clerk_created_at, now=now
+        ):
+            return {"ok": True, "recorded": False, "source_summary": "direct"}
+
     inserted, summary = await attr_mod.record_first_touch(
         db,
         ws.user_id,
@@ -276,11 +315,18 @@ async def record_my_attribution(
         captured_via="app_bootstrap",
     )
     await db.commit()
-    if inserted:
+    if inserted and not clerk_fetch_failed:
+        existing_meta = (
+            clerk_profile.get("public_metadata")
+            if isinstance(clerk_profile, dict)
+            and isinstance(clerk_profile.get("public_metadata"), dict)
+            else {}
+        )
         await attr_mod.sync_clerk_public_attribution(
             ws.user_id,
             attribution=clean_attr,
             sg_acquisition=clean_acq,
+            existing_public_metadata=existing_meta,
         )
     return {"ok": True, "recorded": inserted, "source_summary": summary}
 

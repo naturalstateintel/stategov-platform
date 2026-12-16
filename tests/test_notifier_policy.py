@@ -558,7 +558,8 @@ async def test_digest_rewire_keeps_one_email_per_recipient(db, monkeypatch):
     )
     assert "New filing matches your watch" in body
     assert "Matched terms: water rights" in body
-    assert "Verify on ArkLeg: https://www.arkleg.state.ar.us/Bills/Detail" in body
+    assert "Verify on ArkLeg: https://www.arkleg.state.ar.us/Home/FTPDocument?path=%2FBills%2F" in body
+    assert "Bills/Detail" not in body
     today_ct = datetime.datetime.now(tz=notifier.CT).strftime("%b %-d")
     assert f"({today_ct})" in body
 
