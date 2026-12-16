@@ -143,7 +143,10 @@ def test_live_known_recorded_vote() -> None:
 def test_diff_event_source_links_use_biennium_start_year():
     from legtrack_platform.api.diff_events import _arkleg_bill_url
 
-    base = "https://www.arkleg.state.ar.us/Bills/Detail?id=HB1&ddBienniumSession="
-    assert _arkleg_bill_url("HB1", "2025R") == base + "2025/2025R"
-    assert _arkleg_bill_url("HB1", "2026F") == base + "2025/2026F"
+    assert _arkleg_bill_url("HB1", "2025R") == (
+        "https://www.arkleg.state.ar.us/Home/FTPDocument?path=%2FBills%2F2025R%2FPublic%2FHB1.pdf"
+    )
+    assert _arkleg_bill_url("HB1", "2026F") == (
+        "https://www.arkleg.state.ar.us/Home/FTPDocument?path=%2FBills%2F2026F%2FPublic%2FHB1.pdf"
+    )
     assert _arkleg_bill_url("HB1", "Rd65") is None

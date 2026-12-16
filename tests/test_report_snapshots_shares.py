@@ -527,7 +527,8 @@ async def test_send_report_now_stores_a_snapshot_and_emails_each_recipient(
     assert hb["priority"] == "top"
     assert [a["pdf"] for a in hb["amendments"]] == [
         "https://www.arkleg.state.ar.us/Home/FTPDocument?path=%2FAMEND%2Fa.pdf", None]
-    assert hb["arkleg_url"].startswith("https://www.arkleg.state.ar.us/Bills/Detail")
+    assert hb["arkleg_url"].startswith("https://www.arkleg.state.ar.us/Home/FTPDocument?path=%2FBills%2F")
+    assert "Bills/Detail" not in json.dumps(snap)
     assert "lori.cooper" not in json.dumps(snap) and seed["org"] not in json.dumps(snap)
 
     # A second send of the same report is a new send, never a duplicate.

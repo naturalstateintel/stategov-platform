@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 
+import httpx
 from fastapi import HTTPException
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -129,6 +130,19 @@ async def cancel(db: AsyncSession, org: str, email: str, list_id: str | None = N
     return result.rowcount
 
 
+async def has_pending_grants(db: AsyncSession, org: str, email: str) -> bool:
+    return bool(
+        await db.scalar(
+            text("""
+                SELECT 1 FROM pending_watch_list_grants
+                WHERE org_id = :org AND email_lower = :email AND claimed_at IS NULL
+                LIMIT 1
+            """),
+            {"org": org, "email": email},
+        )
+    )
+
+
 async def list_saved(
     db: AsyncSession, org: str, list_id: str, by: str, admin: bool, before: object, after: object
 ) -> None:
@@ -164,28 +178,47 @@ def session_email(claims: dict) -> str:
 
 async def pending_invites(db: AsyncSession, claims: dict) -> list[dict]:
     uid = claims["sub"]
-    email = session_email(claims)
-    needs_verify = False
-    if not email:
+    active = active_org_id(claims)
+    jwt_email = session_email(claims)
+    if jwt_email:
+        emails = [jwt_email]
+    else:
         # Explicit email claim without email_verified=True is rejected fail-closed.
         if claims.get("email") or claims.get("email_address") or claims.get("email_verified") is False:
             return []
-        # Standard Clerk session JWTs omit email claims; fall back to local users.email
-        # and verify with Clerk only if the indexed pending_watch_list_grants query hits.
-        email = address(
-            await db.scalar(
-                text("SELECT email FROM users WHERE clerk_user_id = :uid"),
-                {"uid": uid},
-            )
+        # Fast indexed check: skip Clerk completely when no unclaimed grants exist
+        # for any organization outside the caller's active workspace and memberships.
+        has_unclaimed = await db.scalar(
+            text("""
+                SELECT 1 FROM pending_watch_list_grants p
+                WHERE p.claimed_at IS NULL
+                  AND p.org_id IS DISTINCT FROM :active
+                  AND NOT EXISTS (
+                    SELECT 1 FROM org_member_roles m WHERE m.org_id = p.org_id AND m.user_id = :uid
+                  )
+                LIMIT 1
+            """),
+            {"active": active, "uid": uid},
         )
-        if not email:
+        if not has_unclaimed:
             return []
-        needs_verify = True
+        # Standard Clerk session JWTs omit email claims, and brand-new users may not
+        # have a local users row yet (or may have been invited via a secondary
+        # verified Clerk email). Resolve verified addresses directly from Clerk.
+        try:
+            user = await clerk_admin.clerk_user(uid)
+        except (ClerkError, ClerkNotConfiguredError, httpx.HTTPError, TimeoutError, OSError):
+            logger.warning("Could not read Clerk user while checking pending invites")
+            return []
+        verified = verified_addresses(user)
+        if not verified:
+            return []
+        emails = sorted(verified)
 
     rows = (
         await db.execute(
             text("""
-                SELECT p.org_id, coalesce(profile.name, t.name) AS org_name, p.list_id,
+                SELECT DISTINCT p.org_id, coalesce(profile.name, t.name) AS org_name, p.list_id,
                        coalesce(nullif(g.label, ''), nullif(g.app_state #>> '{list,name}', ''),
                                 p.list_id) AS list_name
                 FROM pending_watch_list_grants p
@@ -193,39 +226,29 @@ async def pending_invites(db: AsyncSession, claims: dict) -> list[dict]:
                   ON g.tenant_key = 'org:' || p.org_id AND g.watchlist_id = p.list_id
                 LEFT JOIN org_profiles profile ON profile.tenant_key = g.tenant_key
                 LEFT JOIN tenants t ON t.clerk_org_id = p.org_id
-                WHERE p.email_lower = :email AND p.claimed_at IS NULL
+                WHERE p.email_lower = ANY(:emails) AND p.claimed_at IS NULL
                   AND p.org_id IS DISTINCT FROM :active
                   AND NOT EXISTS (
                     SELECT 1 FROM org_member_roles m WHERE m.org_id = p.org_id AND m.user_id = :uid
                   )
                   AND NOT EXISTS (
-                    SELECT 1 FROM org_restricted_users r WHERE r.clerk_org_id = p.org_id
-                    AND (r.clerk_user_id = :uid OR lower(btrim(r.email)) = :email
-                        OR lower(btrim(r.email)) = (SELECT lower(email) FROM users WHERE clerk_user_id = :uid))
+                    SELECT 1 FROM org_restricted_users r
+                    LEFT JOIN users u ON u.clerk_user_id = r.clerk_user_id
+                    WHERE r.clerk_org_id = p.org_id
+                      AND (r.clerk_user_id = :uid
+                           OR lower(btrim(r.email)) = ANY(:emails)
+                           OR lower(btrim(u.email)) = ANY(:emails)
+                           OR lower(btrim(r.email)) = (
+                               SELECT lower(btrim(email)) FROM users WHERE clerk_user_id = :uid
+                           ))
                   )
                 ORDER BY p.org_id, p.list_id
             """),
-            {"email": email, "uid": uid, "active": active_org_id(claims)},
+            {"emails": emails, "uid": uid, "active": active},
         )
     ).all()
     if not rows:
         return []
-    if needs_verify:
-        try:
-            user = await clerk_admin.clerk_user(uid)
-        except (ClerkError, ClerkNotConfiguredError):
-            return []
-        verified = verified_addresses(user)
-        if email not in verified:
-            return []
-        # Re-check restrictions against all verified Clerk addresses before disclosing org/list names.
-        allowed_orgs: set[str] = set()
-        for org_id in {r[0] for r in rows}:
-            if not await restricted(db, org_id, email, uid, verified=verified):
-                allowed_orgs.add(org_id)
-        rows = [r for r in rows if r[0] in allowed_orgs]
-        if not rows:
-            return []
 
     grouped = {}
     for org, name, lid, label in rows:
@@ -377,14 +400,37 @@ def invitations_for(pending: list[dict], email: str) -> list[dict]:
     return [inv for inv in pending if address(inv.get("email")) == email]
 
 
-async def revoke_matching(org: str, email: str, by: str, pending: list[dict] | None = None) -> None:
+async def revoke_matching(
+    org: str,
+    email: str,
+    by: str,
+    pending: list[dict] | None = None,
+    *,
+    roles: tuple[str, ...] | None = None,
+) -> int:
     try:
         if pending is None:
             pending = await clerk_admin.clerk_org_invitations(org)
-        for invite in invitations_for(pending, email):
-            await clerk_admin.clerk_revoke_org_invitation(org, invite["id"], by)
-    except (ClerkError, ClerkNotConfiguredError):
-        logger.warning("Could not revoke redundant lead invitation")
+    except (ClerkError, ClerkNotConfiguredError, httpx.HTTPError, TimeoutError, OSError):
+        logger.warning("Could not list pending lead invitations for revocation")
+        return 0
+    revoked = 0
+    for invite in invitations_for(pending, email):
+        if roles is not None and invite.get("role") not in roles:
+            continue
+        invite_id = invite.get("id")
+        if not invite_id:
+            continue
+        try:
+            await clerk_admin.clerk_revoke_org_invitation(org, invite_id, by)
+            revoked += 1
+        except ClerkError as exc:
+            if exc.status in (400, 404, 409, 422):
+                continue
+            logger.warning("Could not revoke redundant lead invitation")
+        except (ClerkNotConfiguredError, httpx.HTTPError, TimeoutError, OSError):
+            logger.warning("Could not revoke redundant lead invitation")
+    return revoked
 
 
 async def respond(db: AsyncSession, org: str, claims: dict, *, accept: bool) -> dict:

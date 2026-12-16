@@ -115,6 +115,10 @@ def test_name_match_surname_only_is_weak() -> None:
 
 def test_name_match_rejects_different_first_name() -> None:
     assert name_match("Mary Dismang", ["Jonathan Dismang"]) is None
+    # Honorific/surname aliases ("Rep. Smith" -> "smith") must not collide with
+    # a full stated name carrying a different given name ("Craig Smith").
+    assert name_match("Craig Smith", ["Mitchell Smith", "Representative Smith", "Smith"]) is None
+    assert name_match("Smith", ["Mitchell Smith", "Representative Smith"]).kind == "surname"
 
 
 def test_name_match_none_for_unrelated() -> None:
@@ -401,3 +405,85 @@ async def test_snippet_verifier_extracts_matching_name() -> None:
     assert len(claims) == 1
     assert claims[0].canonical_name == "Jane Doe"
     assert "Jane Doe" in claims[0].excerpt
+
+
+def test_ar_sos_api_registrations_separate_firm_employer_from_clients_and_export_csv(
+    tmp_path,
+) -> None:
+    import csv
+    from datetime import date
+
+    from legtrack_platform.workers.people_seed import (
+        build_ar_sos_api_registrations,
+        export_registrations_csv,
+        parse_ar_sos_lobbyist_rows,
+    )
+
+    entries = [
+        {
+            "guid": "g-indv",
+            "filerTypeCode": "INDV",
+            "lobbyistType": "Individual",
+            "firstName": "Mr. Max",
+            "lastName": "Mickelson",
+            "suffix": None,
+            "name": "Mickelson, Mr. Max",
+            "terminationDate": None,
+        },
+        {
+            "guid": "g-firm",
+            "filerTypeCode": "FIRM",
+            "lobbyistType": "Firm",
+            "name": "AxAdvocacy Government Relations",
+            "terminationDate": None,
+        },
+        {
+            "guid": "g-empty-firm",
+            "filerTypeCode": "FIRM",
+            "lobbyistType": "Firm",
+            "name": "Empty Firm LLC",
+            "terminationDate": None,
+        },
+    ]
+    clients_by_guid = {
+        "g-indv": [
+            {"clientName": "University of Arkansas System", "affiliatedStartDate": "2026-01-12T00:00:00"}
+        ],
+        "g-firm": [
+            {"clientName": "Arkansas Hospital Association", "affiliatedStartDate": "2026-02-01T00:00:00"},
+            {"clientName": "Walmart Inc.", "affiliatedStartDate": "2026-02-05T00:00:00"},
+        ],
+    }
+    employed_by_guid = {
+        "g-firm": [
+            {
+                "firstName": "Harry",
+                "lastName": "Stopher",
+                "affiliatedStartDate": "2026-01-15T00:00:00",
+                "affiliatedEndDate": None,
+            }
+        ],
+        "g-empty-firm": [],
+    }
+    regs = build_ar_sos_api_registrations(2026, entries, clients_by_guid, employed_by_guid)
+    assert len(regs) == 2
+    indv, firm_emp = regs
+    assert indv.lobbyist_name == "Max Mickelson"
+    assert indv.employer is None
+    assert [c.name for c in indv.clients] == ["University of Arkansas System"]
+    assert indv.valid_from == date(2026, 1, 12)
+    assert "guid=g-indv" in (indv.source_url or "")
+
+    assert firm_emp.lobbyist_name == "Harry Stopher"
+    assert firm_emp.employer == "AxAdvocacy Government Relations"
+    assert [c.name for c in firm_emp.clients] == ["Arkansas Hospital Association", "Walmart Inc."]
+    assert firm_emp.valid_from == date(2026, 1, 15)
+
+    out_csv = tmp_path / "ar_sos_2026.csv"
+    n_rows = export_registrations_csv(regs, out_csv)
+    assert n_rows == 3
+    parsed = parse_ar_sos_lobbyist_rows(csv.DictReader(out_csv.open(encoding="utf-8")))
+    assert len(parsed) == 2
+    by_name = {r.lobbyist_name: r for r in parsed}
+    assert by_name["Harry Stopher"].employer == "AxAdvocacy Government Relations"
+    assert len(by_name["Harry Stopher"].clients) == 2

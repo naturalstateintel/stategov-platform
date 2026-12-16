@@ -30,6 +30,7 @@ from urllib.parse import quote, urlparse
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from ..arkleg_links import bill_pdf_url
 from ..config import get_settings
 from . import templates
 
@@ -84,14 +85,14 @@ def safe_link(url: Any) -> str | None:
 
 
 def _arkleg_bill(bill_id: str, session: str | None) -> str | None:
-    if not session or not re.fullmatch(r"\d{4}[A-Z][A-Z0-9]{0,3}", session):
-        return None
-    year = int(session[:4])
-    biennium = year if year % 2 == 1 else year - 1
-    return (
-        "https://www.arkleg.state.ar.us/Bills/Detail"
-        f"?id={quote(bill_id, safe='')}&ddBienniumSession={biennium}%2F{session}"
-    )
+    return bill_pdf_url(bill_id, session)
+
+
+def _prefer_pdf_link(url: str | None, bill_id: str, session: str | None) -> str | None:
+    safe = safe_link(url)
+    if safe and "/bills/detail" not in safe.lower():
+        return safe
+    return _arkleg_bill(bill_id, session) or safe
 
 
 def bill_out(
@@ -125,7 +126,7 @@ def bill_out(
             }
             for nm, st, pdf in b.amendments
         ],
-        "arkleg_url": safe_link(arkleg_url) or _arkleg_bill(b.bill_id, session),
+        "arkleg_url": _prefer_pdf_link(arkleg_url, b.bill_id, session),
     }
     if position:
         out["position"] = position

@@ -15,6 +15,7 @@ from pydantic import BaseModel
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from ..arkleg_links import bill_pdf_url
 from ..auth import CurrentUser
 from ..cursor import decode_diff_cursor, encode_diff_cursor
 from ..db import get_session
@@ -41,12 +42,6 @@ ALLOWED_EVENT_TYPES = {
     "agenda_amendment",
     "important_action",
 }
-
-ARKLEG_BILL_URL = (
-    "https://www.arkleg.state.ar.us/Bills/Detail"
-    "?id={bill_id}&ddBienniumSession={session_url}"
-)
-
 
 class BillSummary(BaseModel):
     bill_id: str
@@ -79,10 +74,9 @@ class DiffEventsResponse(BaseModel):
 
 
 def _arkleg_bill_url(bill_number: str, session_code: str) -> str | None:
-    session = biennium_session(session_code)
-    if session is None:
+    if biennium_session(session_code) is None:
         return None
-    return ARKLEG_BILL_URL.format(bill_id=bill_number, session_url=session)
+    return bill_pdf_url(bill_number, session_code)
 
 
 @router.get("/me/diff-events", response_model=DiffEventsResponse)

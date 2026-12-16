@@ -176,7 +176,8 @@ def test_unmapped_event_type_lands_in_other_updates():
     assert "HB1234: Some future type" in text_body
     assert text_body.index("HB1234: Updated") < text_body.index("HB1234: Some future type")
     # Its provenance is one click away, not gone.
-    assert "Verify on ArkLeg: https://www.arkleg.state.ar.us/Bills/Detail" in text_body
+    assert "Verify on ArkLeg: https://www.arkleg.state.ar.us/Home/FTPDocument?path=%2FBills%2F2025R%2FPublic%2FHB1234.pdf" in text_body
+    assert "Bills/Detail" not in text_body
 
 
 # ── Provenance ─────────────────────────────────────────────────────────────
@@ -201,9 +202,12 @@ def test_bill_item_carries_action_timestamp_and_both_links():
     # action now lives behind. The action itself is not inline any more.
     assert "HB1234: Enacted (Jul 30)" in text_body
     assert "Latest action" not in text_body
-    assert "Verify on ArkLeg: https://www.arkleg.state.ar.us/Bills/Detail" in text_body
-    # Query-string ampersands are attribute-escaped in the href.
-    assert "&amp;ddBienniumSession=2025%2F2025R" in html
+    assert "Verify on ArkLeg: https://www.arkleg.state.ar.us/Home/FTPDocument?path=%2FBills%2F2025R%2FPublic%2FHB1234.pdf" in text_body
+    assert "Bills/Detail" not in text_body
+    # Direct bill PDF link — never the HTML Bills/Detail page.
+    assert "FTPDocument?path=%2FBills%2F2025R%2FPublic%2FHB1234.pdf" in html
+    assert "Bills/Detail" not in html
+    assert notifier._esc_attr("https://example.org/?a=1&b=2") == "https://example.org/?a=1&amp;b=2"
 
 
 def test_digest_headline_matches_the_per_event_email_headline():
