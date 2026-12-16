@@ -303,7 +303,9 @@ async def get_or_create_user(
     )
 
 
-async def _start_free_onboarding(db: AsyncSession, clerk_user_id: str, email: str | None) -> None:
+async def _start_free_onboarding(
+    db: AsyncSession, clerk_user_id: str, email: str | None, *, first_name: str | None = None
+) -> None:
     """Best-effort Free onboarding for a brand-new account with no organization.
 
     enroll_free_user checks the plan first (D20), so a person who already pays
@@ -315,7 +317,7 @@ async def _start_free_onboarding(db: AsyncSession, clerk_user_id: str, email: st
     from .onboarding import self_serve
 
     try:
-        await self_serve.enroll_free_user(db, clerk_user_id, email)
+        await self_serve.enroll_free_user(db, clerk_user_id, email, first_name=first_name)
         await db.commit()
     except Exception as exc:
         await db.rollback()
@@ -356,7 +358,10 @@ async def user_for_clerk_id(
     ).first()
     await db.commit()
     if created is not None and claims is not None and not active_org_id(claims):
-        await _start_free_onboarding(db, clerk_user_id, email)
+        fn = claims.get("first_name") or claims.get("given_name")
+        await _start_free_onboarding(
+            db, clerk_user_id, email, first_name=fn if isinstance(fn, str) else None
+        )
     return (await db.execute(stmt)).scalar_one()
 
 

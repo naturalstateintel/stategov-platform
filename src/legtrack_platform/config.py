@@ -346,7 +346,9 @@ class Settings(BaseSettings):
     onboarding_internal_token: str = ""
     self_serve_onboarding_from_name: str = "Records Reviewer"
     self_serve_onboarding_from_email: str = "onboarding@example.org"
-    self_serve_onboarding_reply_to: str = "contact@example.org"
+    self_serve_onboarding_reply_to: str = "admin@example.org"
+    signup_join_alert_enabled: bool = True
+    signup_join_alert_to: str = "admin@example.org"
     self_serve_onboarding_app_url: str = "https://app.stategov.io"
     self_serve_onboarding_stale_days: int = 3
     self_serve_onboarding_interval_seconds: int = 60

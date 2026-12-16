@@ -31,6 +31,7 @@ import httpx
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from . import usage_analytics
 from .config import get_settings
 
 logger = logging.getLogger(__name__)
@@ -175,6 +176,9 @@ OWNER_TABLES_EXEMPT: dict[str, str] = {
     "user_calendar_links": "personal user calendar link row; org binding cleared explicitly in purge_clerk_org and remove_org_member",
     "user_calendar_oauth": "personal user OAuth calendar row; org binding cleared explicitly in purge_clerk_org and remove_org_member",
     "calendar_oauth_tickets": "ephemeral 5-minute OAuth handshake ticket; org_id cleared explicitly in purge_clerk_org",
+    "user_attributions": "first-touch signup campaign attribution for one user, deleted by purge_clerk_user",
+    "signup_join_notices": "idempotency log of internal signup join notices for one user, deleted by purge_clerk_user",
+    "usage_events": "product usage events keyed by bare org_id and a salted user hash, deleted by purge_clerk_org and purge_clerk_user (usage_analytics.py); never exported",
 }
 
 
@@ -353,6 +357,14 @@ async def purge_clerk_user(db: AsyncSession, clerk_user_id: str) -> dict[str, in
             text("DELETE FROM users WHERE clerk_user_id = :uid"), {"uid": clerk_user_id}
         )
     ).rowcount or 0
+    await db.execute(
+        text("DELETE FROM user_attributions WHERE clerk_user_id = :uid"), {"uid": clerk_user_id}
+    )
+    await db.execute(
+        text("DELETE FROM signup_join_notices WHERE clerk_user_id = :uid"), {"uid": clerk_user_id}
+    )
+    # Their product usage events, which name them only by a salted hash.
+    await usage_analytics.purge_user(db, clerk_user_id)
     # Their onboarding emails, queued or sent, and the address they went to.
     onboarding = await _purge_self_serve_onboarding(db, "clerk_user_id", clerk_user_id)
     return {"follows": follows, "notify_lists": lists, "accounts": accounts, **onboarding}
@@ -379,6 +391,8 @@ async def purge_clerk_org(db: AsyncSession, clerk_org_id: str) -> dict[str, int]
         text("DELETE FROM calendar_oauth_tickets WHERE org_id = :org"),
         {"org": clerk_org_id},
     )
+    # Product usage events recorded in the organization's workspace.
+    await usage_analytics.purge_org(db, clerk_org_id)
     return counts
 
 

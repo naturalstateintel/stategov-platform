@@ -156,22 +156,28 @@ TEMPLATES: dict[str, Template] = {
     "free_0": Template(
         subject="Welcome to StateGov",
         text="""\
-Welcome to StateGov. Pick up to two watch lists. Start with a bill you already follow or a committee you cover.
+{{greeting}}
 
-Then try transcript search with a phrase you work with. Open a result and jump to the moment it was said.
+Thanks for signing up for StateGov. Wanted to check in personally and see if I can help make sure it is useful for you.
+
+We are constantly refining the product based on user feedback ahead of the January 11 session, so a lot is getting dialed in quickly.
+
+Quick question - how did you hear about us? And what bills or committees are you planning to watch? Happy to help get your watch lists set up or show you around if anything would help.
 
 Open StateGov
 {{welcome_url}}
 
-Thanks,
-Records Reviewer, founder, StateGov
+Thanks!
+Tal
 """,
         html="""\
 <div style="font-family:Arial,Helvetica,sans-serif">
-<p>Welcome to StateGov. Pick up to two watch lists. Start with a bill you already follow or a committee you cover.</p>
-<p>Then try transcript search with a phrase you work with. Open a result and jump to the moment it was said.</p>
+<p>{{greeting}}</p>
+<p>Thanks for signing up for StateGov. Wanted to check in personally and see if I can help make sure it is useful for you.</p>
+<p>We are constantly refining the product based on user feedback ahead of the January 11 session, so a lot is getting dialed in quickly.</p>
+<p>Quick question - how did you hear about us? And what bills or committees are you planning to watch? Happy to help get your watch lists set up or show you around if anything would help.</p>
 <p><a href="{{welcome_url}}">Open StateGov</a></p>
-<p>Thanks,<br>Records Reviewer, founder, StateGov</p>
+<p>Thanks!<br>Tal</p>
 </div>
 """,
     ),
@@ -405,6 +411,30 @@ def _substitute(template: str, values: dict[str, str]) -> str:
     return _PLACEHOLDER.sub(lambda m: values.get(m.group(1), m.group(0)), template)
 
 
+
+
+_CONTROL_NAME_RE = re.compile(r"[\x00-\x1f\x7f]+")
+
+
+def is_test_account(email: str | None) -> bool:
+    """Exclude Tal's internal plus-addressed test accounts (tal+*)."""
+    return normalize_email(email or "").startswith("tal+")
+
+
+def clean_first_name(raw: str | None) -> str | None:
+    if not isinstance(raw, str):
+        return None
+    cleaned = _CONTROL_NAME_RE.sub("", raw).strip()
+    if not cleaned:
+        return None
+    return cleaned.split()[0][:60]
+
+
+def greeting_for(first_name: str | None) -> str:
+    name = clean_first_name(first_name)
+    return f"Hey {name}," if name else "Hey there,"
+
+
 def render(
     email_key: str,
     *,
@@ -413,6 +443,7 @@ def render(
     recipient_email: str,
     workspace_invite_url: str | None = None,
     send_id: uuid.UUID | None = None,
+    first_name: str | None = None,
 ) -> RenderedEmail:
     """Render one email for one recipient at `now`.
 
@@ -426,6 +457,8 @@ def render(
         raise ValueError("unknown onboarding email")
     wanted = set(_PLACEHOLDER.findall(template.subject + template.text + template.html))
     values: dict[str, str] = {}
+    if "greeting" in wanted:
+        values["greeting"] = greeting_for(first_name)
     if "welcome_url" in wanted:
         base = settings.self_serve_onboarding_app_url.rstrip("/") + "/"
         # Previews and installations without link signing retain the ordinary entry.
@@ -637,6 +670,7 @@ async def _enroll(
     now: datetime,
     org_id: str | None = None,
     workspace_invite_url: str | None = None,
+    first_name: str | None = None,
 ) -> uuid.UUID | None:
     """Write the enrollment and its outbox rows. None when it already exists."""
     enrollment_id = await db.scalar(
@@ -644,8 +678,8 @@ async def _enroll(
             """
             INSERT INTO self_serve_onboarding_enrollments
                 (clerk_user_id, sequence, source_event_id, org_id, recipient_email,
-                 workspace_invite_url, started_at)
-            VALUES (:uid, :seq, :src, :org, :email, :invite, :now)
+                 recipient_first_name, workspace_invite_url, started_at)
+            VALUES (:uid, :seq, :src, :org, :email, :first_name, :invite, :now)
             ON CONFLICT DO NOTHING
             RETURNING id
             """
@@ -656,6 +690,7 @@ async def _enroll(
             "src": source_event_id,
             "org": org_id,
             "email": email,
+            "first_name": clean_first_name(first_name),
             "invite": workspace_invite_url,
             "now": now,
         },
@@ -717,7 +752,12 @@ async def _cancel_pending(
 
 
 async def enroll_free_user(
-    db: AsyncSession, clerk_user_id: str, email: str | None, *, now: datetime | None = None
+    db: AsyncSession,
+    clerk_user_id: str,
+    email: str | None,
+    *,
+    first_name: str | None = None,
+    now: datetime | None = None,
 ) -> uuid.UUID | None:
     """Start the Free sequence for a person whose verified access is ready.
 
@@ -727,7 +767,7 @@ async def enroll_free_user(
     plan cannot be read, so the caller can retry. The caller commits.
     """
     address = normalize_email(email or "")
-    if "@" not in address:
+    if "@" not in address or is_test_account(address):
         return None
     if await _paid_enrollment(db, clerk_user_id, (PRO, ENTERPRISE)):
         return None
@@ -742,6 +782,7 @@ async def enroll_free_user(
         sequence=FREE,
         source_event_id=f"free:{clerk_user_id}",
         email=address,
+        first_name=first_name,
         now=now or datetime.now(UTC),
     )
 
@@ -850,7 +891,7 @@ async def _claim(
                 )
                 RETURNING s.id, s.enrollment_id, s.clerk_user_id, s.email_key,
                           s.recipient_email, s.due_at, s.idempotency_key, s.attempts,
-                          e.workspace_invite_url
+                          e.workspace_invite_url, e.recipient_first_name
                 """
             ),
             {"now": now, "lease": now + CLAIM_LEASE, "limit": limit, "eid": enrollment_id},
@@ -958,6 +999,7 @@ async def _process(
             now=now,
             recipient_email=address,
             send_id=row["id"],
+            first_name=row.get("recipient_first_name"),
             workspace_invite_url=row.get("workspace_invite_url")
             or (DEFAULT_WORKSPACE_INVITE_URL if key == "enterprise_0" else None),
         )
@@ -1053,3 +1095,107 @@ async def dispatch_self_serve_onboarding_outbox(
             outcome = "error"
         out[outcome] = out.get(outcome, 0) + 1
     return out
+
+
+async def send_signup_join_alert(
+    db: AsyncSession,
+    settings: Settings,
+    *,
+    clerk_user_id: str,
+    email: str,
+    full_name: str | None,
+    is_org_member: bool,
+    org_label: str | None = None,
+    welcome_status: str,
+    attribution: dict[str, str] | None = None,
+    sg_acquisition: str | None = None,
+    mailer: Mailer | None = None,
+) -> bool:
+    """Send one idempotent internal join alert to Tal when a real user signs up.
+
+    Excludes tal+* test accounts and masks raw click IDs (fbclid/gclid).
+    """
+    from .. import attribution as attr_mod
+
+    address = normalize_email(email or "")
+    target = normalize_email(settings.signup_join_alert_to or "")
+    if (
+        not address
+        or is_test_account(address)
+        or not settings.signup_join_alert_enabled
+        or not settings.self_serve_onboarding_emails_enabled
+        or not target
+        or "@" not in target
+    ):
+        return False
+    if mailer is None and not settings.resend_api_key:
+        return False
+    if not _allowlisted(settings, target):
+        return False
+
+    clean_attr = attr_mod.sanitize_attribution(attribution or {})
+    clean_acq = attr_mod.sanitize_acquisition(sg_acquisition)
+    summary = attr_mod.summarize_source(clean_attr, clean_acq)
+    masked = attr_mod.mask_for_display(clean_attr)
+    account_kind = "organization" if is_org_member else "free"
+
+    inserted = await db.scalar(
+        text(
+            """
+            INSERT INTO signup_join_notices (clerk_user_id, account_kind, source_summary)
+            VALUES (:uid, :kind, :summary)
+            ON CONFLICT (clerk_user_id) DO NOTHING
+            RETURNING clerk_user_id
+            """
+        ),
+        {"uid": clerk_user_id, "kind": account_kind, "summary": summary},
+    )
+    if inserted is None:
+        return False
+    await db.commit()
+
+    display_name = _CONTROL_NAME_RE.sub("", (full_name or "")).strip()[:120]
+    who = display_name or address
+    kind_label = f"Org ({org_label})" if is_org_member and org_label else ("Organization" if is_org_member else "Free")
+    subject = f"New StateGov signup: {who} ({kind_label} - {summary})"
+
+    detail_lines = [
+        f"Name: {display_name or '(not provided)'}",
+        f"Email: {address}",
+        f"Account: {kind_label}",
+        f"Day 0 welcome: {welcome_status}",
+        f"Source: {summary}",
+    ]
+    if clean_acq:
+        detail_lines.append(f"sg_acquisition: {clean_acq}")
+    for k, v in masked.items():
+        detail_lines.append(f"{k}: {v}")
+
+    text_body = "New StateGov account created:\n\n" + "\n".join(detail_lines) + "\n"
+    html_rows = "".join(
+        f"<li><strong>{html.escape(line.split(': ', 1)[0])}:</strong> "
+        f"{html.escape(line.split(': ', 1)[1])}</li>"
+        for line in detail_lines
+    )
+    html_body = (
+        '<div style="font-family:Arial,Helvetica,sans-serif">'
+        "<p>New StateGov account created:</p>"
+        f"<ul>{html_rows}</ul>"
+        "</div>"
+    )
+
+    sender = mailer or ResendMailer(settings)
+    idem = hashlib.sha256(f"join-alert:{clerk_user_id}".encode()).hexdigest()
+    try:
+        await sender.send(
+            to=target,
+            subject=subject,
+            html=html_body,
+            text_body=text_body,
+            idempotency_key=idem,
+            headers={},
+        )
+        return True
+    except SendError as exc:
+        logger.warning("signup join alert failed for %s (%s)", clerk_user_id, exc)
+        return False

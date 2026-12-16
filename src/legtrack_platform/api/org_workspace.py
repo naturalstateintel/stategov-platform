@@ -56,6 +56,7 @@ from pydantic import BaseModel, ConfigDict, Field, StrictBool, model_validator
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from .. import attribution as attr_mod
 from .. import delete_guard, entitlements, lead_provisioning, org_ai_settings, org_audit
 from ..auth import get_clerk_claims, get_member_claims
 from ..db import get_session
@@ -245,6 +246,43 @@ async def get_me(
         if ws.is_org and not outage:
             await _observe(db, ws, snapshot)
     return me
+
+
+class AttributionIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    attribution: dict[str, Any] = Field(default_factory=dict)
+    sg_acquisition: str | None = Field(default=None, max_length=64)
+
+
+@router.post("/me/attribution")
+async def record_my_attribution(
+    body: AttributionIn,
+    ws: MemberWorkspace,
+    db: DbSession,
+) -> dict:
+    """First-touch immutable campaign attribution capture on session bootstrap.
+
+    Untrusted analytics hint only; never authorizes access, pricing or referrals.
+    """
+    clean_attr = attr_mod.sanitize_attribution(body.attribution)
+    clean_acq = attr_mod.sanitize_acquisition(body.sg_acquisition)
+    if not clean_attr and not clean_acq:
+        return {"ok": True, "recorded": False, "source_summary": "direct"}
+    inserted, summary = await attr_mod.record_first_touch(
+        db,
+        ws.user_id,
+        attribution=clean_attr,
+        sg_acquisition=clean_acq,
+        captured_via="app_bootstrap",
+    )
+    await db.commit()
+    if inserted:
+        await attr_mod.sync_clerk_public_attribution(
+            ws.user_id,
+            attribution=clean_attr,
+            sg_acquisition=clean_acq,
+        )
+    return {"ok": True, "recorded": inserted, "source_summary": summary}
 
 
 def _settings_member(ws: MemberWorkspace) -> Workspace:
