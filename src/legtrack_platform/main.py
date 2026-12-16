@@ -59,6 +59,7 @@ from .api import (
     tenant_watch,
     watch_list_radar,
     watch_list_scope,
+    welcome,
 )
 from .body_limit import (
     EMAIL_BODY_LIMIT_BYTES,
@@ -110,6 +111,11 @@ def create_app() -> FastAPI:
     app.add_middleware(
         BodySizeLimitMiddleware,
         path_prefix="/api/email/",
+        max_bytes=EMAIL_BODY_LIMIT_BYTES,
+    )
+    app.add_middleware(
+        BodySizeLimitMiddleware,
+        path_prefix="/api/onboarding/welcome",
         max_bytes=EMAIL_BODY_LIMIT_BYTES,
     )
     # Same cap on the bill review routes; two of them take posts with no account.
@@ -188,6 +194,7 @@ def create_app() -> FastAPI:
     app.include_router(hearings.router, prefix="/api")
     app.include_router(hot_bills.router, prefix="/api")
     app.include_router(internal_onboarding.router, prefix="/api")
+    app.include_router(welcome.router, prefix="/api")
     app.include_router(legislator_links.router, prefix="/api")
     app.include_router(legislators.router, prefix="/api")
     app.include_router(live.router, prefix="/api")

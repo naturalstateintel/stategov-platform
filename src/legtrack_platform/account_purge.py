@@ -154,6 +154,7 @@ OWNER_TABLES: tuple[tuple[str, str], ...] = (
     ("org_review_desks", "org_id = :org"),
     # Members' app roles and watch-list scoping, keyed by the bare organization
     # id, and the radar hits the workspace tracked or ignored.
+    ("pending_watch_list_grants", "org_id = :org"),
     ("watch_list_viewer_grants", "org_id = :org"),
     ("org_member_list_scope", "org_id = :org"),
     ("org_member_roles", "org_id = :org"),
@@ -336,6 +337,17 @@ async def purge_clerk_user(db: AsyncSession, clerk_user_id: str) -> dict[str, in
         except Exception:
             logger.warning("calendar oauth cleanup failed during user purge for %s", clerk_user_id, exc_info=True)
         calendar_api.clear_cache(uid)
+    await db.execute(
+        text("""
+            DELETE FROM pending_watch_list_grants
+            WHERE claimed_user_id = :uid OR email_lower IN (
+                SELECT lower(btrim(email)) FROM users WHERE clerk_user_id = :uid
+                UNION SELECT lower(btrim(recipient_email))
+                    FROM self_serve_onboarding_enrollments WHERE clerk_user_id = :uid
+            )
+        """),
+        {"uid": clerk_user_id},
+    )
     accounts = (
         await db.execute(
             text("DELETE FROM users WHERE clerk_user_id = :uid"), {"uid": clerk_user_id}

@@ -73,7 +73,7 @@ EXPORTED = {
     "org_review_desks", "org_review_bills", "org_review_entries", "org_review_annotations",
     "org_review_routing_rules", "org_mail_sends", "org_audit_events", "org_ai_settings",
     "report_public_snapshots", "org_shares",
-    "org_member_roles", "org_member_list_scope", "watch_list_viewer_grants",
+    "pending_watch_list_grants", "org_member_roles", "org_member_list_scope", "watch_list_viewer_grants",
     "watch_list_keyword_ignores", "org_list_add_notices", "org_bill_alert_mutes",
     "hearing_coverage", "hearing_coverage_prefs", "hearing_live_pings", "hearing_recap_deliveries",
 }
@@ -292,6 +292,7 @@ async def export_workspace(
         ("review_desk_bills", "org_review_bills", "bill_key"),
         ("review_desk_reviews", "org_review_entries", "bill_key, user_id"),
         ("review_desk_annotations", "org_review_annotations", "bill_key, created_at"),
+        ("pending_watch_list_grants", "pending_watch_list_grants", "email_lower, list_id"),
         ("member_roles", "org_member_roles", "user_id"),
         ("member_list_scope", "org_member_list_scope", "user_id"),
         ("watch_list_viewer_grants", "watch_list_viewer_grants", "user_id, list_id"),

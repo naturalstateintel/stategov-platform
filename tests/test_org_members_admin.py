@@ -83,6 +83,7 @@ class FakeClerk:
         u = self.users[uid]
         return {
             "object": "organization_membership",
+            "created_at": 1_780_000_000_000,
             "role": self.orgs[org]["members"][uid],
             "public_metadata": dict(self.orgs[org]["meta"].get(uid) or {}),
             "organization": {"id": org},
@@ -114,6 +115,8 @@ class FakeClerk:
                 {"id": i, "last_active_at": self.users[i]["last_active_at"]}
                 for i in ids if i in self.users
             ])
+        if parts[:1] == ["users"] and len(parts) == 2 and parts[1] in self.users:
+            return httpx.Response(200, json={"id": parts[1], "created_at": 1_780_000_000_000})
         if parts[:1] == ["users"] and parts[2:] == ["organization_memberships"]:
             uid = parts[1]
             data = [self._membership(o, uid) for o, v in self.orgs.items() if uid in v["members"]]
@@ -227,8 +230,9 @@ def as_caller(endpoint_client):
 
     app.dependency_overrides[get_clerk_claims] = _claims
 
-    def set_caller(sub: str, org: str | None = None, role: str | None = "org:admin"):
+    def set_caller(sub: str, org: str | None = None, role: str | None = "org:admin", **extra):
         who.clear()
+        who.update(extra)
         who["sub"] = sub
         if org:
             who["org_id"] = org

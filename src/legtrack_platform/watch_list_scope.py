@@ -35,6 +35,18 @@ from .org_roles import Workspace, request_workspace
 NO_STORE = {"Cache-Control": "private, no-store"}
 
 
+async def lock_owner_groups(db: AsyncSession, owner: str) -> None:
+    """Make writes that can add a group to `owner` take turns.
+
+    Two writers at 199 groups would both count room for one more; holding
+    this lock from the count to the commit keeps the owner at 200 at most.
+    Released when the transaction ends.
+    """
+    await db.execute(
+        text("SELECT pg_advisory_xact_lock(hashtext(:k))"), {"k": f"watch_groups:{owner}"}
+    )
+
+
 async def read_scope(db: AsyncSession, org_id: str, user_id: str) -> tuple[bool, list[str]]:
     """(scoped, granted list ids) as stored, whatever the member's role."""
     scoped = (

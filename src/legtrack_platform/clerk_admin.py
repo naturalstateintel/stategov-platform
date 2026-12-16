@@ -42,6 +42,7 @@ APP_TO_CLERK = {
     "editor": "org:member",
     "member": "org:member",
     "viewer": "org:member",
+    "team_leader": "org:member",
 }
 ASSIGNABLE = ("admin", "editor", "member", "viewer")
 SIGN_IN_TOKEN_TTL_S = 3600
@@ -164,13 +165,19 @@ async def clerk_org_invitations(org_id: str) -> list[dict]:
             "list invitations",
             params={"status": "pending", "limit": 100, "offset": offset},
         )
-        data = page.get("data", []) if isinstance(page, dict) else (page or [])
+        data = page.get("data") if isinstance(page, dict) else page
+        if not isinstance(data, list):
+            raise ClerkError("list invitations", 502, ["invalid_page"])
         out.extend(invitation_out(i) for i in data)
         offset += len(data)
         total = page.get("total_count") if isinstance(page, dict) else None
-        if len(data) < 100 or (isinstance(total, int) and offset >= total):
+        if isinstance(total, int) and offset >= total:
+            return out
+        if len(data) < 100 and total is None:
+            return out
+        if not data:
             break
-    return out
+    raise ClerkError("list invitations", 502, ["incomplete_invitations"])
 
 
 def _invitation_body(
@@ -181,8 +188,8 @@ def _invitation_body(
         "role": clerk_role_for(role),
         "inviter_user_id": inviter_user_id,
     }
-    if role == "viewer":
-        body["public_metadata"] = {SG_ROLE_KEY: "viewer"}
+    if role in ("viewer", "team_leader"):
+        body["public_metadata"] = {SG_ROLE_KEY: role}
     if redirect_url:
         body["redirect_url"] = redirect_url
     return body
@@ -262,9 +269,9 @@ async def clerk_remove_org_member(org_id: str, user_id: str) -> None:
     await _call("DELETE", f"/organizations/{org_id}/memberships/{user_id}", "delete membership")
 
 
-async def clerk_user_org_ids(user_id: str) -> set[str]:
+async def clerk_user_memberships(user_id: str) -> dict[str, dict]:
     """Every organization the person belongs to, from Clerk."""
-    out: set[str] = set()
+    out: dict[str, dict] = {}
     offset = 0
     for _ in range(20):
         page = await _call(
@@ -277,12 +284,14 @@ async def clerk_user_org_ids(user_id: str) -> set[str]:
         for m in data:
             oid = (m.get("organization") or {}).get("id")
             if isinstance(oid, str):
-                out.add(oid)
+                out[oid] = m
         offset += len(data)
         total = page.get("total_count") if isinstance(page, dict) else None
-        if len(data) < 100 or (isinstance(total, int) and offset >= total):
+        if (total is None and len(data) < 100) or (isinstance(total, int) and offset >= total):
+            return out
+        if not data:
             break
-    return out
+    raise ClerkError("list user memberships", 502, ["incomplete_memberships"])
 
 
 async def clerk_create_sign_in_token(
@@ -321,3 +330,25 @@ async def clerk_users_last_active(user_ids: list[str]) -> dict[str, str | None]:
             if isinstance(u, dict) and isinstance(u.get("id"), str):
                 out[u["id"]] = _iso_ms(u.get("last_active_at"))
     return out
+
+
+async def clerk_user(user_id: str) -> dict:
+    user = await _call("GET", f"/users/{user_id}", "read user")
+    if not isinstance(user, dict) or user.get("id") != user_id:
+        raise ClerkError("read user", 502, ["invalid_user"])
+    return user
+
+
+async def clerk_organization(org_id: str) -> dict:
+    org = await _call("GET", f"/organizations/{org_id}", "read organization")
+    if not isinstance(org, dict) or org.get("id") != org_id:
+        raise ClerkError("read organization", 502, ["invalid_organization"])
+    return org
+
+
+async def clerk_add_leader(org_id: str, user_id: str) -> None:
+    await _call(
+        "POST", f"/organizations/{org_id}/memberships", "attach team leader",
+        body={"user_id": user_id, "role": "org:member",
+              "public_metadata": {SG_ROLE_KEY: "team_leader"}},
+    )

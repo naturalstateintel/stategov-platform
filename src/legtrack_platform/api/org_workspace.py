@@ -56,7 +56,7 @@ from pydantic import BaseModel, ConfigDict, Field, StrictBool, model_validator
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from .. import delete_guard, entitlements, org_ai_settings, org_audit
+from .. import delete_guard, entitlements, lead_provisioning, org_ai_settings, org_audit
 from ..auth import get_clerk_claims, get_member_claims
 from ..db import get_session
 from ..org_roles import (
@@ -225,8 +225,15 @@ async def _observe(db: AsyncSession, ws: Workspace, snapshot: entitlements.Snaps
 
 
 @router.get("/me")
-async def get_me(ws: MemberWorkspace, db: DbSession) -> dict:
+async def get_me(
+    ws: MemberWorkspace, db: DbSession, claims: Annotated[dict, Depends(get_member_claims)]
+) -> dict:
     me = _me_out(ws, await org_name(db, ws))
+    me.update(
+        pending_invites=await lead_provisioning.pending_invites(db, claims),
+        claimed_orgs=[],
+        refresh_session=False,
+    )
     if ws.membership_verified:
         me["org"]["settings"] = await org_ai_settings.read_settings(db, ws.tenant_key)
     snapshot = await entitlements.lookup(ws.org_id, ws.user_id)
