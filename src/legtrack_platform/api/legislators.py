@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -28,6 +28,42 @@ DbSession = Annotated[AsyncSession, Depends(get_session)]
 
 router = APIRouter(tags=["legislators"])
 
+RosterScope = Literal["incoming", "seated", "all"]
+
+
+def _normalize_chamber(raw: str | None) -> str | None:
+    if not raw:
+        return None
+    v = raw.strip().lower()
+    if v in {"h", "house"}:
+        return "H"
+    if v in {"s", "senate"}:
+        return "S"
+    return raw.strip().upper()
+
+
+def _select_incoming_roster(rows: list[Legislator]) -> list[Legislator]:
+    """Return the dialed-in upcoming/active assembly roster without lame-duck duplicates.
+
+    Includes every `elect` member plus every `seated` member whose
+    (jurisdiction, chamber, district) is not superseded by an `elect` member.
+    Once ArkLeg removes outgoing members and flips `-Elect` rows to `seated`
+    at convening, `elect_seats` empties and every `seated` member passes through
+    with zero manual changes.
+    """
+    active = [r for r in rows if r.roster_status in ("seated", "elect")]
+    elect_seats = {
+        (r.jurisdiction, r.chamber, r.district)
+        for r in active
+        if r.roster_status == "elect" and r.chamber and r.district and r.district != "0"
+    }
+    return [
+        r
+        for r in active
+        if r.roster_status == "elect"
+        or (r.jurisdiction, r.chamber, r.district) not in elect_seats
+    ]
+
 
 class LegislatorSummary(BaseModel):
     id: UUID
@@ -37,13 +73,15 @@ class LegislatorSummary(BaseModel):
     party: str | None
     district: str | None
     jurisdiction: str
+    roster_status: str = "seated"
+    member_type: str | None = None
 
 
 @router.get("/legislators", response_model=list[LegislatorSummary])
 async def list_legislators(
     db: DbSession,
     q: str | None = Query(None, description="Case-insensitive name substring filter"),
-    chamber: str | None = Query(None, description="Filter to 'house' or 'senate'"),
+    chamber: str | None = Query(None, description="Filter to 'H'/'house' or 'S'/'senate'"),
     jurisdiction: str | None = Query(
         None,
         description=(
@@ -54,24 +92,66 @@ async def list_legislators(
             "hearing's state."
         ),
     ),
+    roster: Annotated[
+        RosterScope | None,
+        Query(
+            description=(
+                "Roster slice: 'incoming' (default for single-state calls: incoming/active "
+                "135-seat assembly with -Elect members replacing outgoing incumbents in their "
+                "district), 'seated' (currently seated rows only), or 'all' (includes "
+                "former and outgoing rows; default when jurisdiction='ALL')."
+            )
+        ),
+    ] = None,
     limit: int = Query(200, ge=1, le=500),
 ) -> list[LegislatorSummary]:
-    stmt = select(Legislator).order_by(Legislator.full_name).limit(limit)
-    if q:
-        pattern = f"%{q}%"
-        stmt = stmt.where(
-            or_(
-                Legislator.full_name.ilike(pattern),
-                Legislator.last_name.ilike(pattern),
-                Legislator.first_name.ilike(pattern),
-            )
-        )
-    if chamber:
-        stmt = stmt.where(Legislator.chamber == chamber.lower())
     juris = resolve_jurisdiction(jurisdiction)
+    effective_roster: RosterScope = roster if roster is not None else ("all" if juris is None else "incoming")
+
+    base_stmt = select(Legislator).order_by(Legislator.full_name)
     if juris is not None:
-        stmt = stmt.where(Legislator.jurisdiction == juris)
-    rows = (await db.execute(stmt)).scalars().all()
+        base_stmt = base_stmt.where(Legislator.jurisdiction == juris)
+
+    if effective_roster == "incoming":
+        # Compute superseded seats across the jurisdiction BEFORE applying q/chamber/limit
+        # so searching an outgoing incumbent (e.g. ?q=Hall) still knows their seat has an -Elect.
+        pool_rows = (
+            await db.execute(
+                base_stmt.where(Legislator.roster_status.in_(("seated", "elect")))
+            )
+        ).scalars().all()
+        rows = _select_incoming_roster(list(pool_rows))
+        ch = _normalize_chamber(chamber)
+        if ch:
+            rows = [r for r in rows if r.chamber == ch]
+        if q:
+            needle = q.lower()
+            rows = [
+                r
+                for r in rows
+                if needle in (r.full_name or "").lower()
+                or needle in (r.last_name or "").lower()
+                or needle in (r.first_name or "").lower()
+            ]
+        rows = rows[:limit]
+    else:
+        stmt = base_stmt
+        if effective_roster == "seated":
+            stmt = stmt.where(Legislator.roster_status == "seated")
+        if q:
+            pattern = f"%{q}%"
+            stmt = stmt.where(
+                or_(
+                    Legislator.full_name.ilike(pattern),
+                    Legislator.last_name.ilike(pattern),
+                    Legislator.first_name.ilike(pattern),
+                )
+            )
+        ch = _normalize_chamber(chamber)
+        if ch:
+            stmt = stmt.where(Legislator.chamber == ch)
+        rows = list((await db.execute(stmt.limit(limit))).scalars().all())
+
     return [
         LegislatorSummary(
             id=r.id,
@@ -81,6 +161,8 @@ async def list_legislators(
             party=party_code(r.party),
             district=r.district,
             jurisdiction=r.jurisdiction,
+            roster_status=r.roster_status,
+            member_type=r.member_type,
         )
         for r in rows
     ]
@@ -105,6 +187,8 @@ class LegislatorDetail(BaseModel):
     chamber: str | None
     party: str | None
     district: str | None
+    roster_status: str = "seated"
+    member_type: str | None = None
     bills: list[LegislatorBill]
 
 
@@ -187,6 +271,8 @@ async def get_legislator(
         chamber=leg.chamber,
         party=party_code(leg.party),
         district=leg.district,
+        roster_status=leg.roster_status,
+        member_type=leg.member_type,
         bills=bills,
     )
 

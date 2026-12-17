@@ -315,8 +315,47 @@ async def _ensure_session(db: AsyncSession, code: str) -> Session:
     return sess
 
 
+# Certified 2026 general-election Senate districts for Senators-Elect whose
+# ArkLeg FTP rows temporarily carry District "0" prior to Jan 11, 2027 swearing-in.
+# Automatically ignored as soon as ArkLeg publishes a non-zero district.
+_ARKLEG_MISSING_DISTRICT_FALLBACK: dict[str, str] = {
+    "688": "13",  # Allison Sweatman (D) — Senate District 13
+    "689": "16",  # Rodney Wright (R) — Senate District 16
+    "691": "21",  # Jeremy Wooldridge (R) — Senate District 21
+    "692": "30",  # Denise Garner (D) — Senate District 30
+    "693": "9",   # Jessie McGruder (D) — Senate District 9
+}
+
+# Members confirmed resigned who ArkLeg still keeps in LegislativeMembers.txt
+# alongside their special-election replacement.
+_ARKLEG_RESIGNED_MEMBER_IDS: frozenset[str] = frozenset({
+    "583",  # Ben Gilmore (S-1) — resigned June 2026, replaced by Harrell Wilson (#687)
+})
+
+# Safety floor before marking absent AR members as former, so a truncated or
+# single-row test file never wipes an entire chamber roster.
+_FULL_ROSTER_PRUNE_THRESHOLD = 100
+
+
+def _roster_status_from_member_type(member_id: str, member_type: str) -> str:
+    if member_id in _ARKLEG_RESIGNED_MEMBER_IDS:
+        return "former"
+    if "elect" in member_type.strip().lower():
+        return "elect"
+    return "seated"
+
+
+def _resolve_arkleg_district(member_id: str, raw_district: str) -> str | None:
+    d = _opt(raw_district)
+    if (d is None or d == "0") and member_id in _ARKLEG_MISSING_DISTRICT_FALLBACK:
+        return _ARKLEG_MISSING_DISTRICT_FALLBACK[member_id]
+    return d
+
+
 async def _ingest_legislators(db: AsyncSession, text: str) -> None:
+    now = datetime.now(UTC)
     rows: list[dict[str, Any]] = []
+    observed_ids: set[str] = set()
     for r in _rows(text):
         if len(r) < 19:
             continue
@@ -327,6 +366,7 @@ async def _ingest_legislators(db: AsyncSession, text: str) -> None:
         sponsor_name = r[18]
         if not member_id:
             continue
+        observed_ids.add(member_id)
         full = f"{first} {last}".strip()
         rows.append(
             {
@@ -337,8 +377,11 @@ async def _ingest_legislators(db: AsyncSession, text: str) -> None:
                 "full_name": full or member_id,
                 "chamber": _chamber_from_member_type(mtype),
                 "party": _opt(party),
-                "district": _opt(district),
+                "district": _resolve_arkleg_district(member_id, district),
                 "sponsor_name": _opt(sponsor_name),
+                "member_type": _opt(mtype),
+                "roster_status": _roster_status_from_member_type(member_id, mtype),
+                "last_seen_in_roster_at": now,
             }
         )
     await _upsert(
@@ -354,12 +397,27 @@ async def _ingest_legislators(db: AsyncSession, text: str) -> None:
             "party",
             "district",
             "sponsor_name",
+            "member_type",
+            "roster_status",
+            "last_seen_in_roster_at",
         ],
         # The Square shows this as the roster source's retrieved_at, so it
         # must say when the roster was last read, not when it last changed.
         touch_updated_at=True,
     )
-    logger.info("legislators: %d rows", len(rows))
+    marked_former = 0
+    if len(observed_ids) >= _FULL_ROSTER_PRUNE_THRESHOLD:
+        res = await db.execute(
+            update(Legislator)
+            .where(
+                Legislator.jurisdiction == JURISDICTION,
+                Legislator.arkleg_member_id.notin_(observed_ids),
+                Legislator.roster_status != "former",
+            )
+            .values(roster_status="former")
+        )
+        marked_former = res.rowcount or 0
+    logger.info("legislators: %d rows (marked_former=%d)", len(rows), marked_former)
 
 
 async def _ingest_committees(

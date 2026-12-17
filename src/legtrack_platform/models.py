@@ -131,6 +131,16 @@ class Legislator(Base):
     sponsor_name: Mapped[str | None] = mapped_column(
         String(128), nullable=True, index=True
     )
+    # Raw title from ArkLeg LegislativeMembers.txt (e.g. "Representative",
+    # "Representative-Elect", "Senator", "Senator-Elect").
+    member_type: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    # Deterministic roster membership: seated | elect | former.
+    roster_status: Mapped[str] = mapped_column(
+        String(16), nullable=False, server_default="seated", default="seated", index=True
+    )
+    last_seen_in_roster_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
     created_at: Mapped[datetime] = _created_at()
     updated_at: Mapped[datetime] = _updated_at()
 
