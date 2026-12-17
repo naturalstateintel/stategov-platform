@@ -39,8 +39,22 @@ def test_cors_preflight_carries_the_headers():
     _secured(r)
 
 
-def test_swagger_pages_skip_only_the_csp():
-    _secured(client.get("/docs"), csp=False)
+def test_swagger_and_openapi_are_disabled_by_default():
+    for path in ("/docs", "/redoc", "/openapi.json"):
+        r = client.get(path)
+        assert r.status_code == 404
+        _secured(r, csp=not path.startswith(("/docs", "/redoc")))
+
+
+def test_swagger_pages_skip_only_the_csp_when_enabled(monkeypatch):
+    from legtrack_platform.config import get_settings
+    from legtrack_platform.main import create_app
+
+    monkeypatch.setattr(get_settings(), "enable_openapi_docs", True)
+    docs_client = TestClient(create_app())
+    r = docs_client.get("/docs")
+    assert r.status_code == 200
+    _secured(r, csp=False)
 
 
 class _Lines(logging.Handler):

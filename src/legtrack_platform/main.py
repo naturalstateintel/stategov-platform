@@ -104,10 +104,16 @@ def create_app() -> FastAPI:
     settings = get_settings()
     # The calendar feed's token rides in its path; keep it out of access logs.
     install_access_log_redaction()
+    docs_kwargs = (
+        {}
+        if settings.enable_openapi_docs
+        else {"docs_url": None, "redoc_url": None, "openapi_url": None}
+    )
     app = FastAPI(
         title="StateLeg Platform API",
         version=__version__,
         lifespan=lifespan,
+        **docs_kwargs,
     )
     # Cap bodies on the account-less email routes before anything parses them.
     app.add_middleware(

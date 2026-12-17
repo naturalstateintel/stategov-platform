@@ -62,7 +62,9 @@ _request: ContextVar[dict[str, str | None] | None] = ContextVar("org_audit_reque
 def client_ip(headers: dict[str, str], peer: str | None) -> str | None:
     fwd = headers.get("x-forwarded-for")
     if fwd:
-        return fwd.split(",")[0].strip()[:64] or None
+        parts = [p.strip() for p in fwd.split(",") if p.strip()]
+        if parts:
+            return parts[-1][:64] or None
     return peer
 
 

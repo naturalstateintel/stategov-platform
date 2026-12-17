@@ -53,6 +53,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..alert_policy import LockedError
+from .. import rate_limits
 from ..config import get_settings
 from ..db import get_session
 from ..email_links import (
@@ -1270,6 +1271,7 @@ async def signup(request: Request, db: DbSession) -> dict:
     unsubscribed says so on the preferences page, not by having a third party
     type their address into a signup box.
     """
+    rate_limits.hit(("email_signup", rate_limits.client_ip(request)), 60.0, 20)
     pending = {"status": "pending_confirmation"}
     payload = await _read_signup_payload(request)
     normalized = normalize_email(payload["email"])

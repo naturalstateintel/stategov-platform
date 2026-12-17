@@ -17,11 +17,12 @@ from datetime import date, datetime
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from pydantic import BaseModel
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from .. import rate_limits
 from ..config import get_settings
 from ..db import get_session
 from ..semsearch.client import EmbedUnavailableError, embed_query
@@ -102,8 +103,13 @@ async def widen_vector_scan(db: AsyncSession) -> None:
     await db.execute(text("SET LOCAL hnsw.iterative_scan = strict_order"))
 
 
+SEMANTIC_SEARCH_WINDOW_S = 60.0
+SEMANTIC_SEARCH_PER_IP = 60
+
+
 @router.get("/search/semantic", response_model=SemanticSearchOut)
 async def semantic_bill_search(
+    request: Request,
     db: DbSession,
     q: str = Query(..., min_length=2, max_length=500),
     jurisdiction: str | None = Query(
@@ -116,6 +122,11 @@ async def semantic_bill_search(
     session_code: str | None = Query(None, description="e.g. '2025R'"),
     limit: int = Query(10, ge=1, le=50),
 ) -> SemanticSearchOut:
+    rate_limits.hit(
+        ("semantic_search", rate_limits.client_ip(request)),
+        SEMANTIC_SEARCH_WINDOW_S,
+        SEMANTIC_SEARCH_PER_IP,
+    )
     settings = get_settings()
     try:
         qvec = await embed_query(q)

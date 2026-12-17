@@ -25,6 +25,7 @@ def engine():
         _engine = create_async_engine(
             get_settings().database_url,
             pool_pre_ping=True,
+            pool_recycle=1800,
             future=True,
         )
     return _engine

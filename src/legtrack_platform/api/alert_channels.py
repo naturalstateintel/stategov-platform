@@ -460,12 +460,16 @@ async def twilio_inbound_sms(request: Request, db: DbSession) -> Response:
         raise HTTPException(status_code=413, detail="Payload too large")
     params = parse_qsl(raw.decode("utf-8", "replace"), keep_blank_values=True)
     settings = get_settings()
-    if settings.twilio_auth_token:
-        url = settings.twilio_webhook_url or _public_url(request)
-        if not valid_twilio_signature(
-            settings.twilio_auth_token, url, params, request.headers.get("x-twilio-signature")
-        ):
-            raise HTTPException(status_code=403, detail="Invalid signature")
+    if not settings.twilio_auth_token:
+        raise HTTPException(
+            status_code=503,
+            detail="Twilio webhook not configured",
+        )
+    url = settings.twilio_webhook_url or _public_url(request)
+    if not valid_twilio_signature(
+        settings.twilio_auth_token, url, params, request.headers.get("x-twilio-signature")
+    ):
+        raise HTTPException(status_code=403, detail="Invalid signature")
     form = dict(params)
     phone = normalize_us_phone(form.get("From", ""))
     keyword = _keyword(form.get("Body", ""))

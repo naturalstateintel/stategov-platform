@@ -752,6 +752,9 @@ class Settings(BaseSettings):
     # Where the browser lands after connecting; ?constantContact=<result> is added.
     constant_contact_return_url: str = "https://app.stategov.io/#/report-branding"
 
+    # Disable public /docs, /redoc, /openapi.json by default in production.
+    enable_openapi_docs: bool = False
+
     cors_origins: list[str] = Field(
         default_factory=lambda: [
             "http://localhost:3000",

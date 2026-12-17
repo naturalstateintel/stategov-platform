@@ -446,7 +446,7 @@ async def test_carrier_opt_out_on_the_code_text_is_recorded(org_ctx, monkeypatch
 
 
 @pytest.mark.asyncio
-async def test_stop_beats_org_lock_and_start_reenables(org_ctx, rdb):
+async def test_stop_beats_org_lock_and_start_reenables(org_ctx, rdb, monkeypatch):
     phone = _phone()
     uid, clerk = await _user(phone=phone)
     _admin_id, admin = await _user()
@@ -454,11 +454,20 @@ async def test_stop_beats_org_lock_and_start_reenables(org_ctx, rdb):
     org_id = org[4:]
     org_ctx.members.update({admin: "admin", clerk: "editor"})
 
+    settings = get_settings()
+    webhook_url = "https://api.example.test/api/webhooks/twilio/sms"
+    monkeypatch.setattr(settings, "twilio_auth_token", "test-token-stop-start")
+    monkeypatch.setattr(settings, "twilio_webhook_url", webhook_url)
+
+    def _signed(form: dict[str, str]):
+        sig = twilio_signature("test-token-stop-start", webhook_url, form.items())
+        return member.post(URL_WEBHOOK, data=form, headers={"X-Twilio-Signature": sig})
+
     member = org_ctx.sign_in(clerk, org_id)
     cell = member.get(URL_ME).json()["rules"]["bill_moves"]["sms"]
     assert cell["locked"] is True and cell["deliverable"] is True
 
-    r = member.post(URL_WEBHOOK, data={"From": phone, "Body": " Stop. "})
+    r = _signed({"From": phone, "Body": " Stop. "})
     assert r.status_code == 200
     assert r.headers["content-type"].startswith("application/xml")
     assert "<Response>" in r.text
@@ -494,14 +503,14 @@ async def test_stop_beats_org_lock_and_start_reenables(org_ctx, rdb):
     await nr.route_pending_events(rdb, now)
     (pending,) = await _rows([later], "sms")
     assert pending["status"] == "pending"
-    member.post(URL_WEBHOOK, data={"From": phone, "Body": "UNSUBSCRIBE"})
+    assert _signed({"From": phone, "Body": "UNSUBSCRIBE"}).status_code == 200
     out = await nr.SmsAdapter(sender).drain(rdb, now + timedelta(seconds=61))
     assert sender.sent == [] and out.suppressed == 1
     (after,) = await _rows([later], "sms")
     assert after["status"] == "suppressed" and after["last_error"] == "sms_opted_out"
 
     # START opts back in.
-    member.post(URL_WEBHOOK, data={"From": phone, "Body": "start"})
+    assert _signed({"From": phone, "Body": "start"}).status_code == 200
     (row,) = await _q("SELECT opted_out_at, opted_in_at FROM user_sms_channels WHERE user_id = $1", uid)
     assert row["opted_out_at"] is None and row["opted_in_at"] is not None
     cell = member.get(URL_ME).json()["rules"]["bill_moves"]["sms"]
@@ -531,6 +540,20 @@ async def test_twilio_webhook_checks_the_signature(org_ctx, monkeypatch):
     assert r.status_code == 200
     (row,) = await _q("SELECT opted_out_at FROM user_sms_channels WHERE user_id = $1", uid)
     assert row["opted_out_at"] is not None
+
+
+@pytest.mark.asyncio
+async def test_twilio_webhook_fails_closed_when_unconfigured(org_ctx, monkeypatch):
+    phone = _phone()
+    uid, clerk = await _user(phone=phone)
+    settings = get_settings()
+    monkeypatch.setattr(settings, "twilio_auth_token", "")
+    client = org_ctx.sign_in(clerk)
+
+    r = client.post(URL_WEBHOOK, data={"From": phone, "Body": "STOP"})
+    assert r.status_code == 503
+    (row,) = await _q("SELECT opted_out_at FROM user_sms_channels WHERE user_id = $1", uid)
+    assert row["opted_out_at"] is None
 
 
 # ── SmsAdapter ────────────────────────────────────────────────────────────
