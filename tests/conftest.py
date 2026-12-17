@@ -24,6 +24,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_asyn
 
 from alembic import command
 from legtrack_platform.auth import get_or_create_user
+from legtrack_platform import rate_limits
 from legtrack_platform.db import get_session
 from legtrack_platform.main import app
 from legtrack_platform.models import User
@@ -48,6 +49,13 @@ TEST_DB_DSN = os.environ.get(
 # `_migrations` fixture clears below is rebuilt with it present. Not a real
 # secret and never used outside the test database.
 os.environ.setdefault("EMAIL_LINK_SECRET", "test-email-link-secret-do-not-ship")
+
+
+@pytest.fixture(autouse=True)
+def _reset_in_process_rate_limits():
+    rate_limits.reset()
+    yield
+    rate_limits.reset()
 
 
 @pytest.fixture(autouse=True)
