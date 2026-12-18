@@ -960,6 +960,10 @@ def legacy_cadences_with(
 # ── Scheduling ────────────────────────────────────────────────────────────
 
 IMMEDIATE_COALESCE = timedelta(seconds=60)
+# Watch-list additions (`watchlist_bill_added`) arrive in human triage bursts
+# over 15-45 minutes. Holding email on a wider dedicated window collapses a
+# session into one email without delaying urgent hearings, votes, or hot bills.
+WATCHLIST_COALESCE = timedelta(minutes=45)
 
 
 def _parse_hhmm(value: str) -> time:
@@ -1065,12 +1069,14 @@ def scheduled_for(
     now: datetime,
     *,
     also_quiet: Sequence[dict[str, Any]] = (),
+    coalesce: timedelta | None = None,
 ) -> tuple[datetime, str]:
     """(when, window tag) a delivery of `cadence` on `channel` falls due.
 
     In-app is never held. Nothing external is due inside quiet hours:
 
-    - an immediate delivery waits the 60-second burst window, and when now or
+    - an immediate delivery waits the burst window (`IMMEDIATE_COALESCE`, or
+      `coalesce` when a wider per-type window is passed), and when now or
       the end of that window is inside quiet hours it waits until they end;
     - a digest waits for the next slot, and a slot that falls inside quiet
       hours (an hourly digest overnight, say) waits until they end too.
@@ -1086,7 +1092,7 @@ def scheduled_for(
         return when, f"digest:{when.isoformat()}"
     if channel == "in_app":
         return now, "now"
-    burst = now + IMMEDIATE_COALESCE
+    burst = now + (IMMEDIATE_COALESCE if coalesce is None else coalesce)
     release = quiet_release_all(holds, now) or quiet_release_all(holds, burst)
     if release is not None:
         return release, f"quiet:{release.isoformat()}"
