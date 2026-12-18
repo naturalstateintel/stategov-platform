@@ -130,6 +130,7 @@ from ..alert_policy import (
     OFF,
     POLICY_ROUTED_EVENT_TYPES,
     SYSTEM_DEFAULT_SCHEDULE,
+    WATCHLIST_COALESCE,
     ConsentState,
     EffectiveAlertPolicy,
     WorkspaceVoice,
@@ -840,18 +841,18 @@ def _subscriber_effective(
 
 
 async def _open_burst(
-    db: AsyncSession, recipient: str, channel: str, now: datetime
+    db: AsyncSession, recipient: str, channel: str, now: datetime, *, prefix: str = "burst:"
 ) -> tuple[datetime, str] | None:
-    """The burst window still open for this recipient and channel, if any."""
+    """The burst window still open for this recipient, channel, and burst kind."""
     row = (
         await db.execute(
             text(
                 "SELECT batch_key, scheduled_for FROM notification_deliveries "
-                "WHERE batch_key LIKE :prefix AND channel = :ch AND status = 'pending' "
+                "WHERE starts_with(batch_key, :prefix) AND channel = :ch AND status = 'pending' "
                 "AND scheduled_for > :now ORDER BY scheduled_for DESC LIMIT 1"
             ),
             {
-                "prefix": batch_key_for(recipient, channel, "burst:") + "%",
+                "prefix": batch_key_for(recipient, channel, prefix),
                 "ch": channel,
                 "now": now,
             },
@@ -1053,21 +1054,41 @@ async def route_pending_events(
                     result.suppressed += ok
                     written += ok
                     continue
-                when, tag = scheduled_for(
-                    cadence,
-                    channel,
-                    recipient.policy.digest_schedule,
-                    now,
-                    also_quiet=recipient.also_quiet,
+                wl_email_burst = (
+                    event.event_type == watchlist_additions.EVENT_TYPE
+                    and channel == "email"
+                    and cadence == IMMEDIATE
                 )
-                if tag == "burst":
-                    found = await _open_burst(db, recipient.key, channel, now)
-                    if found:
-                        when, batch = found
-                    else:
-                        batch = batch_key_for(recipient.key, channel, f"burst:{when.isoformat()}")
+                burst_prefix = "wl_burst:" if wl_email_burst else "burst:"
+                holds = (recipient.policy.digest_schedule, *recipient.also_quiet)
+                joined: tuple[datetime, str] | None = None
+                if (
+                    cadence == IMMEDIATE
+                    and channel != "in_app"
+                    and quiet_release_all(holds, now) is None
+                ):
+                    found = await _open_burst(
+                        db, recipient.key, channel, now, prefix=burst_prefix
+                    )
+                    if found and quiet_release_all(holds, found[0]) is None:
+                        joined = found
+                if joined is not None:
+                    when, batch = joined
                 else:
-                    batch = batch_key_for(recipient.key, channel, tag)
+                    when, tag = scheduled_for(
+                        cadence,
+                        channel,
+                        recipient.policy.digest_schedule,
+                        now,
+                        also_quiet=recipient.also_quiet,
+                        coalesce=WATCHLIST_COALESCE if wl_email_burst else None,
+                    )
+                    if tag == "burst":
+                        batch = batch_key_for(
+                            recipient.key, channel, f"{burst_prefix}{when.isoformat()}"
+                        )
+                    else:
+                        batch = batch_key_for(recipient.key, channel, tag)
                 ok = await _insert(
                     db,
                     event=event,
@@ -1238,7 +1259,7 @@ async def _quiet_hold(
     new_key = key
     recipient, _, rest = key.partition("|")
     channel, _, tag = rest.partition("|")
-    if tag.startswith("burst:"):
+    if tag.startswith(("burst:", "wl_burst:")):
         new_key = batch_key_for(recipient, channel, f"quiet:{release.isoformat()}")
     await db.execute(
         text(
@@ -1468,7 +1489,7 @@ class EmailAdapter:
             await self._resend(db, retry, address, out)
         fresh = [r for r in rows if not r.provider_message_id]
         if fresh:
-            immediate = "|burst:" in key or "|quiet:" in key
+            immediate = "|burst:" in key or "|wl_burst:" in key or "|quiet:" in key
             await self._send_fresh(db, fresh, address, out, settings, immediate=immediate)
         await db.commit()
 
