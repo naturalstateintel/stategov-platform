@@ -146,6 +146,11 @@ VIEW = {"event_type": "page_view", "route": "#/bills"}
     ("raw", "route"),
     [
         ("#/today", "#/today"),
+        ("#/onboarding?welcome=workspace&goal=private", "#/onboarding"),
+        ("/onboarding", "#/onboarding"),
+        ("#/Onboarding/", "#/onboarding"),
+        ("#/onboarding/step-2?client=private", "#/onboarding"),
+        ("https://app.example.test/?utm=x#/onboarding?goal=private", "#/onboarding"),
         ("#/bills", "#/bills"),
         ("/bills", "#/bills"),
         ("#/Bills/", "#/bills"),
@@ -204,6 +209,143 @@ def test_route_is_always_a_known_template(raw, route):
 )
 def test_component_is_a_fixed_key_or_nothing(raw, kept):
     assert usage_analytics.sanitize_component(raw) == kept
+
+
+def test_clean_event_restricts_normalized_onboarding_to_views_and_departures():
+    for raw_route in (
+        "#/onboarding",
+        "#/onboarding?goal=QUERYCANARY",
+        "/onboarding",
+        "#/Onboarding/step?client=private",
+        "https://app.example.test/?utm=x#/onboarding?goal=private",
+    ):
+        assert usage_analytics.clean_event(
+            event_type="click", route=raw_route, component="client-canary", x_pct=21, y_pct=67
+        ) is None
+        assert usage_analytics.clean_event(
+            event_type="rage_click", route=raw_route, component="act:retry", x_pct=10, y_pct=20
+        ) is None
+        assert usage_analytics.clean_event(
+            event_type="scroll", route=raw_route, scroll_pct=75
+        ) is None
+        assert usage_analytics.clean_event(
+            event_type="page_view",
+            route=raw_route,
+            component="goal-canary",
+            dwell_ms=500,
+            scroll_pct=50,
+            x_pct=15,
+            y_pct=25,
+        ) == {
+            "event_type": "page_view",
+            "route": "#/onboarding",
+            "component": None,
+            "dwell_ms": None,
+            "scroll_pct": None,
+            "x_pct": None,
+            "y_pct": None,
+        }
+        assert usage_analytics.clean_event(
+            event_type="page_leave",
+            route=raw_route,
+            component="leave-canary",
+            dwell_ms=1234.9,
+            scroll_pct=75,
+            x_pct=50,
+            y_pct=50,
+        ) == {
+            "event_type": "page_leave",
+            "route": "#/onboarding",
+            "component": None,
+            "dwell_ms": 1234,
+            "scroll_pct": None,
+            "x_pct": None,
+            "y_pct": None,
+        }
+
+
+async def test_onboarding_keeps_only_views_and_departures_without_extra_fields(api, monkeypatch):
+    plan(monkeypatch, "free")
+    sign_in(f"user_demo_{_run()}")
+
+    # Disallowed event types on any normalized onboarding route are dropped.
+    dropped_only = await api.post(
+        BATCH,
+        json=batch(
+            {"type": "click", "route": "#/onboarding?client=private", "component": "client-canary", "x_pct": 65, "y_pct": 50},
+            {"type": "rage_click", "route": "/onboarding", "component": "act:retry", "x_pct": 25, "y_pct": 75},
+            {"type": "scroll", "route": "https://app.example.test/?utm=x#/Onboarding/step?goal=QUERYCANARY", "scroll_pct": 75},
+        ),
+    )
+    assert dropped_only.status_code == 200, dropped_only.text
+    assert dropped_only.json() == {"ok": True, "accepted": 0}
+    assert await _stored() == []
+
+    # Direct synthetic mixed batch: onboarding keeps only page_view and page_leave
+    # (with clamped dwell_ms) and clears component/query/scroll/heatmap fields,
+    # while other routes and accepted counts remain intact.
+    route = "#/onboarding?goal=QUERYCANARY"
+    r = await api.post(
+        BATCH,
+        json=batch(
+            {"type": "click", "route": route, "component": "client-canary", "x_pct": 21, "y_pct": 67},
+            {"type": "rage_click", "route": "#/onboarding/step?client=private", "component": "rage-canary", "x_pct": 10, "y_pct": 20},
+            {"type": "scroll", "route": route, "scroll_pct": 75},
+            {"type": "page_view", "route": route, "component": "goal-canary", "dwell_ms": 500, "scroll_pct": 50, "x_pct": 15, "y_pct": 25},
+            {"type": "page_leave", "route": "https://app.example.test/#/Onboarding/goal?client=private", "component": "leave-canary", "dwell_ms": 18400.9, "scroll_pct": 100, "x_pct": 80, "y_pct": 90},
+            {"type": "page_leave", "route": "/onboarding", "dwell_ms": 99_999_999},
+            {"type": "page_leave", "route": "onboarding", "dwell_ms": -20},
+            {"type": "page_leave", "route": "#/onboarding"},
+            {"type": "click", "route": "#/bills", "component": "act:follow", "x_pct": 52, "y_pct": 48},
+            {"type": "scroll", "route": "#/bills", "scroll_pct": 75},
+        ),
+    )
+    assert r.status_code == 200, r.text
+    assert r.json() == {"ok": True, "accepted": 7}
+
+    rows = await _stored()
+    got = [
+        (row["event_type"], row["route"], row["component"], row["dwell_ms"], row["scroll_pct"], row["x_pct"], row["y_pct"])
+        for row in rows
+    ]
+    assert got == [
+        ("page_view", "#/onboarding", None, None, None, None, None),
+        ("page_leave", "#/onboarding", None, 18400, None, None, None),
+        ("page_leave", "#/onboarding", None, 3_600_000, None, None, None),
+        ("page_leave", "#/onboarding", None, 0, None, None, None),
+        ("page_leave", "#/onboarding", None, None, None, None, None),
+        ("click", "#/bills", "act:follow", None, None, 50.0, 50.0),
+        ("scroll", "#/bills", None, None, 75, None, None),
+    ]
+    dumped = str(rows)
+    for secret in ("QUERYCANARY", "client-canary", "rage-canary", "goal-canary", "leave-canary", "private"):
+        assert secret not in dumped
+
+    # Operator summary counts onboarding views and median dwell time, with zero
+    # clicks, rage clicks, scroll depth or onboarding component entries.
+    s = await _summary(api)
+    onboarding_page = next(p for p in s["pages"] if p["route"] == "#/onboarding")
+    assert onboarding_page == {
+        "route": "#/onboarding",
+        "label": "Onboarding",
+        "views": 1,
+        "unique_users": 1,
+        "adoption_pct": 100.0,
+        "median_dwell_ms": 18400,
+        "clicks": 0,
+        "rage_clicks": 0,
+        "avg_scroll_pct": 0.0,
+    }
+    assert all(c["route"] != "#/onboarding" for c in s["components"])
+    assert all(f["route"] != "#/onboarding" for f in s["friction"])
+
+    # Out-of-contract extra fields on onboarding are still refused with 422.
+    bad = await api.post(
+        BATCH,
+        json=batch({"type": "page_view", "route": "#/onboarding", "query": "private strategy"}),
+    )
+    assert bad.status_code == 422
+    assert len(await _stored()) == 7
 
 
 async def test_batch_stores_no_identity_and_nothing_typed(api, monkeypatch):
@@ -862,7 +1004,7 @@ async def test_heatmap_ranks_components_with_share_and_binned_points(api, usage)
     assert (empty["total_views"], empty["components"], empty["page_points"]) == (0, [], [])
 
     # Only a route template names a page.
-    for bad in ("#/bill/HB1234", "#/nowhere", "bills"):
+    for bad in ("#/bill/HB1234", "#/nowhere", "bills", "#/onboarding"):
         r = await api.get(HEATMAP, params={"route": bad}, headers=OPERATOR)
         assert r.status_code == 422, bad
     assert (await api.get(HEATMAP, headers=OPERATOR)).status_code == 422

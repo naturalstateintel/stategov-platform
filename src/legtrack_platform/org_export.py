@@ -6,7 +6,8 @@ plain JSON-ready dicts. It reads, never writes. What it holds:
 
 - the organization's record, its modules and its onboarding record
 - watch lists: each group's own fields, its follows, its alert setting, and
-  the workspace's alert settings and alert history
+  the workspace's alert settings and alert history, and deleted list IDs and
+  actors without their private Undo receipts
 - the workspace tables (account_purge.WORKSPACE_TABLES): positions, status,
   notes (organization and personal, each marked; an admin's own download holds
   organization notes and only that admin's personal ones), saved reports, branding,
@@ -63,7 +64,7 @@ _SKIP = {"token", "token_hash", "token_sealed"}
 EXPORTED = {
     "tenants", "org_modules", "onboarding_orgs", "onboarding_sends", "clip_views",
     "org_public_trackers", "tenant_watch_groups", "tenant_watch_subscriptions", "tenant_watch_group_alerts",
-    "tenant_watch_settings", "alert_events", "alert_email_receipts", "alert_email_cancellations",
+    "tenant_watch_deletions", "tenant_watch_settings", "alert_events", "alert_email_receipts", "alert_email_cancellations",
     "alert_email_batches", "notification_deliveries", "org_alert_policies", "user_alert_policies",
     "user_hot_bills",
     *WORKSPACE_TABLES,
@@ -128,6 +129,12 @@ async def export_workspace(
         db,
         "SELECT watchlist_id, label, goals, dismissed, muted_terms, app_state, created_by, updated_by, "
         "created_at, updated_at FROM tenant_watch_groups WHERE tenant_key = :tk ORDER BY created_at",
+        p,
+    )
+    out["watch_list_deletions"] = await _rows(
+        db,
+        "SELECT watchlist_id, deleted_by FROM tenant_watch_deletions "
+        "WHERE tenant_key = :tk ORDER BY watchlist_id",
         p,
     )
     out["watch_list_items"] = await _rows(

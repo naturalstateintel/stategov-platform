@@ -114,6 +114,7 @@ OWNER_TABLES: tuple[tuple[str, str], ...] = (
     ("tenant_watch_subscriptions", "tenant_key = :tk"),
     ("org_public_trackers", "tenant_key = :tk"),
     ("tenant_watch_groups", "tenant_key = :tk"),
+    ("tenant_watch_deletions", "tenant_key = :tk"),
     ("tenant_watch_group_alerts", "tenant_key = :tk"),
     ("tenant_watch_settings", "tenant_key = :tk"),
     # Constant Contact drafts name a shared report, so they go first; then the

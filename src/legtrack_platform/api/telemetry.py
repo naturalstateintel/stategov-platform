@@ -153,13 +153,13 @@ async def analytics_heatmap(
     org_id: OrgId = None,
     viewport: Viewport = "all",
 ) -> dict:
-    if route not in usage_analytics.ROUTE_LABELS:
+    if route not in usage_analytics.HEATMAP_ROUTES:
         raise HTTPException(
             status_code=422,
             detail={
                 "code": "unknown_route",
                 "message": "route must be a tracked route template.",
-                "routes": list(usage_analytics.ROUTE_LABELS),
+                "routes": list(usage_analytics.HEATMAP_ROUTES),
             },
         )
     return await usage_analytics.heatmap(

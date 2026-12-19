@@ -2256,6 +2256,17 @@ class TenantWatchGroupAlerts(Base):
     )
 
 
+class TenantWatchDeletion(Base):
+    """An owner-scoped deletion receipt. No list contents are retained."""
+
+    __tablename__ = "tenant_watch_deletions"
+
+    tenant_key: Mapped[str] = mapped_column(Text, primary_key=True)
+    watchlist_id: Mapped[str] = mapped_column(Text, primary_key=True)
+    deleted_by: Mapped[str] = mapped_column(Text, nullable=False)
+    restore_token: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
+
+
 class TenantWatchGroup(Base):
     """A follow group's own fields: goals, dismissed suggestions, skipped
     words and the app's copy of the group.

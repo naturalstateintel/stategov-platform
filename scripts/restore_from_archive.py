@@ -6,8 +6,9 @@ Usage:
     python scripts/restore_from_archive.py --tenant org:org_xxx --since 2026-12-10T15:30:00Z --apply
 
 Dry-run is the default. `--apply` restores archived rows in FK-safe order using
-`jsonb_populate_record`, bumps `updated_at = now()` on `tenant_watch_groups`
-and `revision = revision + 1` on versioned `org_*` tables so stale browser tabs
+`jsonb_populate_record`, advances `updated_at` for lists with recovered
+metadata, subscriptions or alert preferences, bumps
+`revision = revision + 1` on versioned `org_*` tables so stale browser tabs
 see server-newer state, preserves original `id` and `created_at` on
 `tenant_watch_subscriptions` (protecting alert no-backfill gates), and logs an
 `operator.archive_restore` event in `org_audit_events`.
@@ -20,8 +21,8 @@ import asyncio
 import json
 import os
 import sys
+from collections.abc import Sequence
 from datetime import UTC, datetime
-from typing import Sequence
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
@@ -114,6 +115,15 @@ async def restore_from_archive(
         "AND table_name = ANY(:tables)"
     )
 
+    # Legacy lists may consist entirely of subscriptions. Inserting either
+    # kind of row makes the list live, even for a table-filtered recovery.
+    list_tables = {"tenant_watch_groups", "tenant_watch_subscriptions"}
+    versioned_tables = list_tables | {"tenant_watch_group_alerts"}
+    if apply and versioned_tables.intersection(wanted):
+        from legtrack_platform.watch_list_scope import lock_owner_groups
+
+        await lock_owner_groups(db, tenant_key)
+
     rows = (
         await db.execute(
             text(
@@ -133,6 +143,8 @@ async def restore_from_archive(
         return {t: len(by_table[t]) for t in wanted if t in by_table}
 
     restored: dict[str, int] = {}
+    restored_lists: set[str] = set()
+    changed_lists: set[str] = set()
     for tbl in wanted:
         items = by_table.get(tbl)
         if not items:
@@ -140,8 +152,8 @@ async def restore_from_archive(
         count = 0
         for item in items:
             row_data = dict(item["row_data"])
-            if tbl == "tenant_watch_groups":
-                # Force client sync_state serverMoved=true on every open browser tab.
+            if tbl == "tenant_watch_groups" and not row_data.get("updated_at"):
+                # Keep older archives insertable before advancing the shared version.
                 row_data["updated_at"] = datetime.now(UTC).isoformat()
             if tbl in REVISIONED_TABLES and isinstance(row_data.get("revision"), int):
                 row_data["revision"] = row_data["revision"] + 1
@@ -153,9 +165,43 @@ async def restore_from_archive(
                 ),
                 {"row": json.dumps(row_data, default=str)},
             )
+            if (
+                res.rowcount == 1
+                and tbl in versioned_tables
+                and row_data.get("tenant_key") == tenant_key
+            ):
+                gid = row_data.get("watchlist_id")
+                if gid:
+                    changed_lists.add(gid)
+                    if tbl in list_tables:
+                        restored_lists.add(gid)
+                elif tbl == "tenant_watch_subscriptions":
+                    # The follows API displays ungrouped subscriptions here.
+                    changed_lists.add("default")
             count += res.rowcount or 0
         if count:
             restored[tbl] = count
+
+    # Staged recovery may change a list whose metadata was restored earlier.
+    # Advance its shared version once, without synthesizing legacy metadata.
+    if changed_lists:
+        await db.execute(
+            text(
+                "UPDATE tenant_watch_groups "
+                "SET updated_at = GREATEST(clock_timestamp(), updated_at + INTERVAL '1 microsecond') "
+                "WHERE tenant_key = :tk AND watchlist_id = ANY(:ids)"
+            ),
+            {"tk": tenant_key, "ids": sorted(changed_lists)},
+        )
+
+    # Clear each receipt once under the same lock and transaction. Skipped
+    # rows and alert preferences alone cannot bring a list back to life.
+    if restored_lists:
+        await db.execute(
+            text("DELETE FROM tenant_watch_deletions "
+                 "WHERE tenant_key = :tk AND watchlist_id = ANY(:ids)"),
+            {"tk": tenant_key, "ids": sorted(restored_lists)},
+        )
 
     if tenant_key.startswith("org:") and restored:
         await db.execute(

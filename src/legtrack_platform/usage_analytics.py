@@ -36,10 +36,13 @@ SCROLL_MARKS = frozenset({25, 50, 75, 100})
 BIN_PCT = 5.0
 
 OTHER_ROUTE = "#/other"
+ONBOARDING_ROUTE = "#/onboarding"
+ONBOARDING_EVENT_TYPES = frozenset({"page_view", "page_leave"})
 # Every route template a row may carry, with the page's name. A route outside
 # this list is stored as `#/other`.
 ROUTE_LABELS: dict[str, str] = {
     "#/today": "Today",
+    ONBOARDING_ROUTE: "Onboarding",
     "#/bills": "Bills",
     "#/bill/:id": "Bill",
     "#/hearings": "Hearings",
@@ -63,6 +66,10 @@ ROUTE_LABELS: dict[str, str] = {
     "#/hopper": "Hopper",
     OTHER_ROUTE: "Other",
 }
+# Keep the guided setup in aggregate route counts and dwell time only. Its page
+# contains client-specific drafts, so never keep components, clicks, scrolls, or
+# heatmap positions on this route.
+HEATMAP_ROUTES = tuple(route for route in ROUTE_LABELS if route != ONBOARDING_ROUTE)
 # The pages the summary always lists, viewed or not, in this order.
 CANONICAL_ROUTES: tuple[str, ...] = (
     "#/today",
@@ -164,12 +171,17 @@ def clean_event(
     """The row to keep for one event, or None when the event says nothing.
 
     Each measure is kept only on the event it belongs to: time on the page on
-    `page_leave`, depth on `scroll`, position on a click.
+    `page_leave`, depth on `scroll`, position on a click. On `#/onboarding`,
+    only `page_view` and `page_leave` (with dwell time) are kept, with no
+    component key.
     """
+    normalized_route = normalize_route(route)
+    if normalized_route == ONBOARDING_ROUTE and event_type not in ONBOARDING_EVENT_TYPES:
+        return None
     row: dict[str, Any] = {
         "event_type": event_type,
-        "route": normalize_route(route),
-        "component": sanitize_component(component),
+        "route": normalized_route,
+        "component": None if normalized_route == ONBOARDING_ROUTE else sanitize_component(component),
         "dwell_ms": None,
         "scroll_pct": None,
         "x_pct": None,
@@ -181,7 +193,11 @@ def clean_event(
         if scroll_pct not in SCROLL_MARKS:
             return None
         row["scroll_pct"] = scroll_pct
-    elif event_type in ("click", "rage_click") and x_pct is not None and y_pct is not None:
+    elif (
+        event_type in ("click", "rage_click")
+        and normalized_route in HEATMAP_ROUTES
+        and x_pct is not None and y_pct is not None
+    ):
         row["x_pct"] = bin_pct(x_pct)
         row["y_pct"] = bin_pct(y_pct)
     return row

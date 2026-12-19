@@ -207,7 +207,7 @@ async def test_group_alerts_off_keeps_inbox_quiet(as_caller, db):
     conn = await asyncpg.connect(TEST_DB_DSN)
     try:
         sess, comm, meet = await _seed_committee_meeting(conn)
-        gid = "my-quiet"
+        gid = "my-quiet-" + uuid.uuid4().hex
         r = c.put(
             f"/api/follows/groups/{gid}",
             json={"label": "Quiet", "items": [{"type": "committee", "committee_id": str(comm)}]},
