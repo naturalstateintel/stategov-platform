@@ -30,6 +30,7 @@ moment it is saved; it never replays history.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 import re
@@ -55,6 +56,7 @@ from ..models import (
     EmailCadence,
     ScheduledMeeting,
     Session,
+    TenantWatchDeletion,
     TenantWatchGroup,
     TenantWatchGroupAlerts,
     TenantWatchSettings,
@@ -62,7 +64,7 @@ from ..models import (
 )
 from ..org_ai_settings import connector_denial
 from ..org_roles import clerk_org_members, require_org_role, workspace_for
-from ..visibility import all_hidden_refs
+from ..visibility import all_hidden_refs, bill_visible
 from ..watch_list_scope import allows, lock_owner_groups, require_assignment, visible_lists
 from ..workers import watchlist_additions
 from ..workers.list_alerts import STAGES, clean_names
@@ -215,9 +217,12 @@ async def upsert_follow(db: AsyncSession, values: dict) -> None:
         if row.get(k) is None:
             row[k] = null()
     ins = pg_insert(TenantWatchSubscription).values(**row, updated_at=text("now()"))
-    await db.execute(
+    # A legacy writer can supply an arbitrary UUID. A collision must not
+    # change another tenant's row or count it toward this owner's receipt.
+    saved = await db.scalar(
         ins.on_conflict_do_update(
             index_elements=["id"],
+            where=TenantWatchSubscription.tenant_key == ins.excluded.tenant_key,
             set_={
                 k: ins.excluded[k]
                 for k in (
@@ -235,8 +240,10 @@ async def upsert_follow(db: AsyncSession, values: dict) -> None:
                     "updated_at",
                 )
             },
-        )
+        ).returning(TenantWatchSubscription.id)
     )
+    if saved is None:
+        raise HTTPException(409, detail="subscription_id_conflict")
     if values.get("bill_id") is not None:
         await insert_bill_baseline(db, values["tenant_key"], values["id"], values["bill_id"])
 
@@ -275,7 +282,7 @@ def _clean_terms(raw: list[str] | None) -> list[str]:
 
 
 async def resolve_bill(
-    db: AsyncSession, measure: str, juris: str, session_code: str | None
+    db: AsyncSession, measure: str, juris: str, session_code: str | None, *, visible_only: bool = False
 ) -> uuid.UUID | None:
     measure = re.sub(r"\s+", "", measure).upper()
     stmt = (
@@ -283,6 +290,8 @@ async def resolve_bill(
         .join(Session, Bill.session_id == Session.id)
         .where(Bill.bill_id == measure, Session.jurisdiction == juris)
     )
+    if visible_only:
+        stmt = stmt.where(bill_visible(Bill.id))
     if session_code:
         stmt = stmt.where(Session.code == session_code)
     else:
@@ -305,7 +314,7 @@ async def resolve_meeting(db: AsyncSession, ref: str, juris: str) -> uuid.UUID |
 
 
 async def _resolve_item(
-    db: AsyncSession, owner: str, group_id: str, item: FollowIn
+    db: AsyncSession, owner: str, group_id: str, item: FollowIn, *, visible_only: bool = False
 ) -> tuple[dict | None, str]:
     """Row values for one follow, or (None, reason) when it can't resolve."""
     juris = resolve_jurisdiction(item.jurisdiction) or "AR"
@@ -325,7 +334,7 @@ async def _resolve_item(
     if item.type == "bill":
         if not item.bill:
             return None, "bill: missing measure"
-        bid = await resolve_bill(db, item.bill, juris, item.session_code)
+        bid = await resolve_bill(db, item.bill, juris, item.session_code, visible_only=visible_only)
         if bid is None:
             return None, f"bill/{item.bill}"
         values["bill_id"] = bid
@@ -490,6 +499,9 @@ class GroupOut(BaseModel):
     app_state: Any | None = None
     # When the group's own fields last changed; null when it has none.
     updated_at: datetime | None = None
+    # A legacy group may never have had metadata. Its first edit is still
+    # conditional on the exact subscriptions and preferences the editor saw.
+    subscription_revision: str | None = None
 
 
 class FollowSettingsOut(BaseModel):
@@ -507,90 +519,89 @@ class FollowsOut(BaseModel):
     hidden_bills: list[str] = Field(default_factory=list)
 
 
-def _alerts_out(row: TenantWatchGroupAlerts) -> GroupAlertsOut:
-    return GroupAlertsOut(
-        mode=row.mode,  # type: ignore[arg-type]
-        stages=list(row.stages or []),
-        campuses=list(row.campuses or []),
-        excluded=list(row.excluded or []),
-    )
-
-
 async def _read_follows(db: AsyncSession, owner: str) -> FollowsOut:
+    # At READ COMMITTED each statement gets its own snapshot. Read the items,
+    # document, alerts and their shared revision in one statement. Otherwise a
+    # concurrent removal can pair yesterday's items with today's write token.
+    # Aggregate before joining so a 64 KB document travels only once per list.
     rows = (
         await db.execute(
             text(
                 """
-                SELECT s.id, s.item_type, s.label, s.jurisdiction, s.watchlist_id,
-                       s.watchlist_label, s.committee_id, s.scheduled_meeting_id,
-                       s.topic_terms, s.exclude_terms, s.legislator_ref, s.created_at,
-                       b.bill_id AS measure, b.title AS bill_title, se.code AS session_code,
-                       c.name AS committee_name
-                FROM tenant_watch_subscriptions s
-                LEFT JOIN bills b ON b.id = s.bill_id
-                LEFT JOIN sessions se ON se.id = b.session_id
-                LEFT JOIN committees c ON c.id = s.committee_id
-                WHERE s.tenant_key = :tk
-                  -- an operator-hidden bill (hide_bill) is not read back; its
-                  -- follow stays, and a group save keeps it (put_group)
-                  AND (s.bill_id IS NULL OR NOT bill_is_hidden(s.bill_id))
-                ORDER BY s.watchlist_id NULLS FIRST, s.created_at, s.id
+                WITH visible AS (
+                    SELECT s.id, s.item_type AS type, s.label, s.jurisdiction,
+                           s.watchlist_id, s.watchlist_label, s.committee_id,
+                           s.scheduled_meeting_id AS meeting_id, s.topic_terms AS terms,
+                           s.exclude_terms, s.legislator_ref AS legislator, s.created_at,
+                           b.bill_id AS bill, b.title AS bill_title, se.code AS session_code,
+                           c.name AS committee_name
+                    FROM tenant_watch_subscriptions s
+                    LEFT JOIN bills b ON b.id = s.bill_id
+                    LEFT JOIN sessions se ON se.id = b.session_id
+                    LEFT JOIN committees c ON c.id = s.committee_id
+                    WHERE s.tenant_key = :tk
+                      -- Hidden bills stay subscribed, but are not read back.
+                      AND (s.bill_id IS NULL OR NOT bill_is_hidden(s.bill_id))
+                ), grouped AS (
+                    SELECT coalesce(nullif(v.watchlist_id, ''), 'default') AS gid,
+                           bool_or(v.watchlist_id IS NULL) AS implicit_default,
+                           json_agg(v ORDER BY v.watchlist_id NULLS FIRST, v.created_at, v.id) AS follows
+                    FROM visible v
+                    GROUP BY 1
+                ), metadata AS (
+                    SELECT watchlist_id AS gid, label, goals, dismissed, muted_terms,
+                           app_state, updated_at, created_at
+                    FROM tenant_watch_groups
+                    WHERE tenant_key = :tk
+                )
+                SELECT gid, g.follows, m.label, m.goals, m.dismissed, m.muted_terms,
+                       m.app_state, m.updated_at, a.mode, a.stages, a.campuses, a.excluded,
+                       CASE WHEN m.gid IS NULL AND g.gid NOT LIKE 'sg1-%' THEN
+                           NOT EXISTS (
+                               SELECT FROM tenant_row_archive ar
+                               WHERE ar.tenant_key = :tk AND ar.table_name = 'tenant_watch_groups'
+                                 AND ar.row_data->>'watchlist_id' = g.gid
+                           )
+                       ELSE false END AS legacy_group
+                FROM grouped g
+                -- Keep both legacy follows without metadata and empty watch lists.
+                FULL JOIN metadata m USING (gid)
+                LEFT JOIN tenant_watch_group_alerts a ON a.tenant_key = :tk AND a.watchlist_id = gid
+                ORDER BY g.implicit_default DESC NULLS LAST, g.gid, m.created_at, m.gid
                 """
             ),
             {"tk": owner},
         )
     ).all()
-    groups: dict[str, GroupOut] = {}
-    for r in rows:
-        gid = r.watchlist_id or "default"
-        g = groups.get(gid)
-        if g is None:
-            g = groups[gid] = GroupOut(id=gid, label=r.watchlist_label, items=[])
-        elif g.label is None and r.watchlist_label:
-            g.label = r.watchlist_label
-        g.items.append(
-            FollowOut(
-                id=r.id,
-                type=r.item_type,
-                label=r.label,
-                jurisdiction=r.jurisdiction,
-                bill=r.measure,
-                session_code=r.session_code,
-                bill_title=r.bill_title,
-                committee_id=r.committee_id,
-                committee_name=r.committee_name,
-                meeting_id=r.scheduled_meeting_id,
-                terms=r.topic_terms,
-                exclude_terms=r.exclude_terms,
-                legislator=r.legislator_ref,
-                created_at=r.created_at,
+    groups = []
+    for row in rows:
+        items = row.follows or []
+        label = row.label or next((i["watchlist_label"] for i in items if i["watchlist_label"]), None)
+        alerts = None
+        if row.mode is not None:
+            alerts = GroupAlertsOut(
+                mode=row.mode, stages=row.stages, campuses=row.campuses, excluded=row.excluded,
+            )
+        # A subscription-first archive restore must wait for the original
+        # metadata. Creating it here could block that restore on conflict.
+        revision = None
+        if row.legacy_group and not row.gid.startswith(("priv-start-", "my-start-")):
+            snapshot = [owner, row.gid, items, row.mode, row.stages, row.campuses, row.excluded]
+            revision = "rows:" + hashlib.sha256(json.dumps(snapshot, sort_keys=True).encode()).hexdigest()
+        groups.append(
+            GroupOut(
+                id=row.gid,
+                label=label,
+                items=items,
+                goals=row.goals or [],
+                dismissed=row.dismissed or [],
+                muted_terms=row.muted_terms or [],
+                app_state=row.app_state,
+                updated_at=row.updated_at,
+                subscription_revision=revision,
+                alerts=alerts,
             )
         )
-    for meta in (
-        await db.execute(
-            select(TenantWatchGroup)
-            .where(TenantWatchGroup.tenant_key == owner)
-            .order_by(TenantWatchGroup.created_at, TenantWatchGroup.watchlist_id)
-        )
-    ).scalars():
-        g = groups.get(meta.watchlist_id)
-        if g is None:
-            # A group with its own fields and no follows yet (a new watch list).
-            g = groups[meta.watchlist_id] = GroupOut(id=meta.watchlist_id, label=meta.label, items=[])
-        elif meta.label:
-            g.label = meta.label
-        g.goals = list(meta.goals or [])
-        g.dismissed = list(meta.dismissed or [])
-        g.muted_terms = list(meta.muted_terms or [])
-        g.app_state = meta.app_state
-        g.updated_at = meta.updated_at
-    for ga in (
-        await db.execute(
-            select(TenantWatchGroupAlerts).where(TenantWatchGroupAlerts.tenant_key == owner)
-        )
-    ).scalars():
-        if ga.watchlist_id in groups:
-            groups[ga.watchlist_id].alerts = _alerts_out(ga)
     st = (
         await db.execute(
             select(TenantWatchSettings).where(TenantWatchSettings.tenant_key == owner)
@@ -598,7 +609,7 @@ async def _read_follows(db: AsyncSession, owner: str) -> FollowsOut:
     ).scalar_one_or_none()
     return FollowsOut(
         owner=owner,
-        groups=list(groups.values()),
+        groups=groups,
         hidden_bills=await all_hidden_refs(db),
         settings=FollowSettingsOut(
             cadence=st.notify_cadence if st else "immediate",
@@ -685,7 +696,29 @@ async def get_group_labels(
     return {gid: label for gid, label in rows}
 
 
+class GroupAlertsIn(BaseModel):
+    mode: Literal["all", "stages", "off"]
+    stages: list[str] = Field(default_factory=list, max_length=len(STAGES))
+    campuses: list[str] = Field(default_factory=list, max_length=60)
+    excluded: list[str] = Field(default_factory=list, max_length=60)
+
+
+# Reuse the existing conditional field so an older server rejects an
+# unfamiliar revision instead of silently making an unconditional write.
+GroupVersion = datetime | Annotated[str, Field(pattern=r"^rows:[0-9a-f]{64}$")]
+
+
+class AlertUpdateIn(GroupAlertsIn):
+    expected_updated_at: GroupVersion | None = None
+
+
 class GroupIn(BaseModel):
+    # Explicit Undo may reach either endpoint. Apply the supplied preference
+    # in the winning transaction, never on an ordinary replacement.
+    initial_alerts: GroupAlertsIn | None = None
+    replacement_alerts: GroupAlertsIn | None = None
+    restore_token: uuid.UUID | None = None
+    expected_updated_at: GroupVersion | None = None
     label: str | None = Field(default=None, max_length=200)
     items: list[FollowIn] = Field(default_factory=list)
     # The group's own fields. Absent leaves what is stored; sending any of
@@ -698,6 +731,23 @@ class GroupIn(BaseModel):
     # the app by itself ("ai", "system", "import"). A change the app made is
     # logged under the system, never under the person whose session carried it.
     origin: Literal["manual", "suggestion", "ai", "system", "import"] = "manual"
+
+
+class GuidedGroupIn(GroupIn):
+    """The account and workspace that confirmed the draft, even for a private list."""
+
+    expected_user_id: str
+    expected_org_id: str | None
+    initial_alerts: GroupAlertsIn
+    app_state: dict[str, Any]
+
+
+def _check_group_scope(group_id: str, scope: Scope) -> None:
+    # A stale client can lose the private scope on pull. Never permit a
+    # guided private ID to be replayed to a team, even via the legacy routes.
+    _check_group_id(group_id)
+    if scope == "org" and group_id.startswith("priv-start-"):
+        raise HTTPException(403, detail="guided_owner_mismatch")
 
 
 META_FIELDS = ("goals", "dismissed", "muted_terms", "app_state")
@@ -774,6 +824,56 @@ class GroupWriteOut(BaseModel):
     unresolved: list[str]
 
 
+class GroupDeleteOut(GroupWriteOut):
+    restore_token: uuid.UUID | None = None
+
+
+async def _retire_list(db: AsyncSession, owner: str, gid: str, actor: str) -> uuid.UUID | None:
+    # Caller holds the same owner lock as create/update. Repeating DELETE
+    # cannot invalidate a pending Undo. A subsequent real deletion rotates it.
+    if gid.startswith("sg1-"):
+        return None
+    token = uuid.uuid4()
+    await db.execute(
+        pg_insert(TenantWatchDeletion).values(
+            tenant_key=owner, watchlist_id=gid, deleted_by=actor, restore_token=token,
+        ).on_conflict_do_nothing()
+    )
+    marker = await db.get(TenantWatchDeletion, (owner, gid))
+    if not marker or marker.deleted_by != actor:
+        raise HTTPException(403, detail="delete_owner_mismatch")
+    return marker.restore_token
+
+
+async def _guard_list_write(
+    db: AsyncSession, owner: str, gid: str, actor: str, body: GroupIn | AlertUpdateIn,
+) -> None:
+    """Under the owner lock, reject delayed creates, edits and preferences."""
+    if gid.startswith("sg1-"):
+        return
+    deleted = await db.get(TenantWatchDeletion, (owner, gid))
+    token = body.restore_token if isinstance(body, GroupIn) else None
+    if deleted:
+        if deleted.deleted_by != actor or token != deleted.restore_token:
+            raise HTTPException(410, detail="list_deleted")
+        # This is part of the group transaction. An unresolved draft, cap
+        # or permission error rolls back the token consumption as well.
+        await db.delete(deleted)
+    elif token:
+        raise HTTPException(409, detail="restore_expired")
+    if isinstance(body.expected_updated_at, str):
+        # Only needed before this list has a metadata row. The owner lock
+        # protects the snapshot through the conditional group/alert write.
+        groups = (await _read_follows(db, owner)).groups
+        revision = next((g.subscription_revision for g in groups if g.id == gid), None)
+        if revision != body.expected_updated_at:
+            raise HTTPException(409, detail="list_changed")
+    elif body.expected_updated_at is not None:
+        current = await db.get(TenantWatchGroup, (owner, gid))
+        if not current or current.updated_at != body.expected_updated_at:
+            raise HTTPException(409, detail="list_changed")
+
+
 async def _member_name(owner: str, clerk_user_id: str) -> str | None:
     """The display name of one member of the organization `owner`, or None when
     the roster cannot say (it is only ever shown, never used to decide anything)."""
@@ -798,7 +898,52 @@ async def put_group(
     scope: Scope = "user",
 ) -> GroupWriteOut:
     """Replace one group's follows. Rows not in the payload are removed."""
-    _check_group_id(group_id)
+    return await _save_group(group_id, body, claims, db, background_tasks, scope)
+
+
+@router.put(
+    "/follows/groups/{group_id}/guided",
+    response_model=GroupWriteOut,
+    dependencies=[Depends(entitlements.require_feature("watch_lists"))],
+)
+async def create_guided_group(
+    group_id: str,
+    body: GuidedGroupIn,
+    claims: Claims,
+    db: DbSession,
+    background_tasks: BackgroundTasks,
+    scope: Scope,
+) -> GroupWriteOut:
+    """Create one reviewed list, subscriptions and alert choice in one transaction.
+
+    A repeated ID returns 409 {"detail": "guided_exists"}. Compare the scoped
+    GET before confirming a retry. Any unresolved item means nothing was saved.
+    """
+    if (
+        body.expected_user_id != claims["sub"]
+        or body.expected_org_id != active_org_id(claims)
+        or not group_id.startswith("my-start-" if scope == "org" else "priv-start-")
+    ):
+        raise HTTPException(403, detail="guided_owner_mismatch")
+    doc = body.app_state.get("list")
+    if not isinstance(doc, dict) or doc.get("id") != group_id:
+        raise HTTPException(400, detail="guided_document_mismatch")
+    keys = doc.get("bills")
+    bills = {f"{item.session_code}:{item.bill}" for item in body.items if item.type == "bill"}
+    if not isinstance(keys, list) or not all(isinstance(k, str) for k in keys) or set(keys) != bills:
+        raise HTTPException(400, detail="guided_document_mismatch")
+    return await _save_group(group_id, body, claims, db, background_tasks, scope)
+
+
+async def _save_group(
+    group_id: str,
+    body: GroupIn,
+    claims: dict,
+    db: AsyncSession,
+    background_tasks: BackgroundTasks,
+    scope: Scope,
+) -> GroupWriteOut:
+    _check_group_scope(group_id, scope)
     owner = owner_for(claims, scope)
     role = (await require_org_role(claims, "editor")).role if scope == "org" else None
     writer = claims["sub"]
@@ -810,6 +955,22 @@ async def put_group(
             detail=f"a group holds at most {MAX_ITEMS_PER_GROUP} follows",
         )
     await lock_owner_groups(db, owner)
+    await _guard_list_write(db, owner, group_id, writer, body)
+    guided = isinstance(body, GuidedGroupIn)
+    if body.replacement_alerts is not None and (guided or body.expected_updated_at is None):
+        raise HTTPException(422, detail="conditional_edit_required")
+    # The same lock also serializes the cap check. Never replay a create as
+    # an edit, even when another tab's response went missing.
+    if guided and await db.scalar(
+        text(
+            "SELECT EXISTS (SELECT 1 FROM tenant_watch_groups "
+            " WHERE tenant_key = :tk AND watchlist_id = :g) "
+            "OR EXISTS (SELECT 1 FROM tenant_watch_subscriptions "
+            " WHERE tenant_key = :tk AND watchlist_id = :g)"
+        ),
+        {"tk": owner, "g": group_id},
+    ):
+        raise HTTPException(409, detail="guided_exists")
     # The bills on the list before this save, so the ones it adds can be
     # announced to the list's other readers (organization lists only).
     bills_before = (
@@ -837,18 +998,20 @@ async def put_group(
         )
 
     label = (body.label or "").strip() or None
-    keep: list[uuid.UUID] = []
+    resolved: dict[uuid.UUID, dict] = {}
     unresolved: list[str] = []
     for item in body.items:
-        values, why = await _resolve_item(db, owner, group_id, item)
+        values, why = await _resolve_item(db, owner, group_id, item, visible_only=guided)
         if values is None:
             unresolved.append(why)
             continue
-        if values["id"] in keep:
-            continue
         values["watchlist_label"] = label
+        resolved.setdefault(values["id"], values)
+    if (guided or body.restore_token or body.expected_updated_at is not None) and unresolved:
+        return GroupWriteOut(accepted=0, removed=0, unresolved=unresolved)
+    keep = list(resolved)
+    for values in resolved.values():
         await upsert_follow(db, values)
-        keep.append(values["id"])
 
     removed = (
         await db.execute(
@@ -864,6 +1027,10 @@ async def put_group(
     ).rowcount or 0
 
     await _write_group_meta(db, owner, group_id, label, body, writer, role)
+    if (guided or body.restore_token) and body.initial_alerts is not None:
+        await _save_group_alerts(db, owner, group_id, body.initial_alerts, writer, role)
+    elif body.replacement_alerts is not None:
+        await _save_group_alerts(db, owner, group_id, body.replacement_alerts, writer, role)
     await ensure_settings(db, owner, writer)
     actor, extra = audit_actor(writer, body.origin)
     await org_audit.record(
@@ -1030,7 +1197,7 @@ async def decide_suggestion(
     return {"key": body.key, "decision": body.decision}
 
 
-@router.delete("/follows/groups/{group_id}", response_model=GroupWriteOut)
+@router.delete("/follows/groups/{group_id}", response_model=GroupDeleteOut, response_model_exclude_none=True)
 async def delete_group(
     group_id: str,
     claims: Claims,
@@ -1076,7 +1243,9 @@ async def delete_group(
             remaining_before=remaining,
         )
     else:
+        await lock_owner_groups(db, owner)
         await delete_guard.set_archive_context(db, actor_id=claims["sub"], delete_reason=org_audit.delete_reason())
+    restore_token = await _retire_list(db, owner, group_id, claims["sub"])
     removed = (
         await db.execute(
             text(
@@ -1114,7 +1283,7 @@ async def delete_group(
         background_tasks.add_task(cal_push.sync_org_if_enabled, owner[4:])
     else:
         background_tasks.add_task(cal_push.sync_clerk_user_if_enabled, claims["sub"])
-    return GroupWriteOut(accepted=0, removed=removed, unresolved=[])
+    return GroupDeleteOut(accepted=0, removed=removed, unresolved=[], restore_token=restore_token)
 
 
 class PromoteIn(BaseModel):
@@ -1199,6 +1368,7 @@ async def promote_group(
     # First, because creating the writer's account row commits on its own.
     await user_for_clerk_id(db, writer)
 
+    await lock_owner_groups(db, source)
     # The personal "default" group is the follows saved with no group id.
     sub_match = (
         TenantWatchSubscription.watchlist_id.is_(None)
@@ -1313,6 +1483,7 @@ async def promote_group(
         )
 
     if body.delete_source:
+        await _retire_list(db, source, group_id, writer)
         await db.execute(
             text(
                 "DELETE FROM tenant_watch_subscriptions WHERE tenant_key = :tk AND id = ANY(:ids)"
@@ -1361,17 +1532,10 @@ async def promote_group(
     )
 
 
-class GroupAlertsIn(BaseModel):
-    mode: Literal["all", "stages", "off"]
-    stages: list[str] = Field(default_factory=list, max_length=len(STAGES))
-    campuses: list[str] = Field(default_factory=list, max_length=60)
-    excluded: list[str] = Field(default_factory=list, max_length=60)
-
-
 @router.put("/follows/groups/{group_id}/alerts", response_model=GroupAlertsOut)
 async def put_group_alerts(
     group_id: str,
-    body: GroupAlertsIn,
+    body: AlertUpdateIn,
     claims: Claims,
     db: DbSession,
     scope: Scope = "user",
@@ -1381,9 +1545,28 @@ async def put_group_alerts(
     (workers/list_alerts.py). Saving 'all' with no campuses removes the row,
     which is the same as never having set one.
     """
-    _check_group_id(group_id)
+    _check_group_scope(group_id, scope)
     owner = owner_for(claims, scope)
     role = (await require_org_role(claims, "editor")).role if scope == "org" else None
+    writer = claims["sub"]
+    await user_for_clerk_id(db, writer)
+    await lock_owner_groups(db, owner)
+    await _guard_list_write(db, owner, group_id, writer, body)
+    result = await _save_group_alerts(db, owner, group_id, body, writer, role)
+    # Document and preference share a version, even when All removes the
+    # preference row. The owner lock serializes both kinds of edit.
+    await db.execute(
+        text("UPDATE tenant_watch_groups SET updated_at = clock_timestamp() "
+             "WHERE tenant_key = :tk AND watchlist_id = :gid"),
+        {"tk": owner, "gid": group_id},
+    )
+    await db.commit()
+    return result
+
+
+async def _save_group_alerts(
+    db: AsyncSession, owner: str, group_id: str, body: GroupAlertsIn, writer: str, role: str | None
+) -> GroupAlertsOut:
     unknown = sorted({s for s in body.stages if s not in STAGES})
     if unknown:
         raise HTTPException(status_code=400, detail=f"unknown stage(s): {', '.join(unknown)}")
@@ -1392,8 +1575,6 @@ async def put_group_alerts(
         raise HTTPException(status_code=400, detail="choose at least one stage, or turn alerts off")
     campuses = clean_names(body.campuses) if body.mode != "off" else []
     excluded = clean_names(body.excluded) if campuses else []
-    writer = claims["sub"]
-    await user_for_clerk_id(db, writer)
     if body.mode == "all" and not campuses:
         await db.execute(
             text("DELETE FROM tenant_watch_group_alerts WHERE tenant_key = :tk AND watchlist_id = :g"),
@@ -1420,7 +1601,6 @@ async def put_group_alerts(
         db, owner, writer, "list.alerts.set", role=role, object_type="list", object_id=group_id,
         detail={"mode": body.mode, "stages": stages},
     )
-    await db.commit()
     return GroupAlertsOut(mode=body.mode, stages=stages, campuses=campuses, excluded=excluded)
 
 
@@ -1452,6 +1632,9 @@ async def patch_settings(
             )
     writer = claims["sub"]
     await user_for_clerk_id(db, writer)
+    # Updating routing also changes who can receive carried subscriptions.
+    # Serialize the read and write with list edits and legacy transfers.
+    await lock_owner_groups(db, owner)
     await ensure_settings(db, owner, writer)
     await db.flush()
     row = (

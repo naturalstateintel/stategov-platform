@@ -1,9 +1,8 @@
 """Tenant watch-subscription endpoints — the stage-2 watchlists contract.
 
-Server-to-server only: the StateGov app is the sole caller, authenticated by
-the shared secret in `x-stateleg-service-token` (settings.app_sync_token).
-There is NO Clerk identity here — `tenant_key` is the app's tenant id, an
-opaque string the substrate never interprets (org-ignorance rule).
+Server-to-server only, authenticated by `x-stateleg-service-token`
+(settings.app_sync_token). This full-set writer is for legacy app tenant
+IDs only. It has no Clerk identity, list revision or Undo receipt.
 
 - PUT /api/tenants/{tenant_key}/watch-subscriptions — declarative FULL-SET
   sync: the payload is the tenant's entire subscription set; rows missing
@@ -28,6 +27,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..config import get_settings
 from ..db import get_session
+from ..email_subscribers import SUBSCRIBER_TENANT_PREFIX
 from ..models import (
     Bill,
     Committee,
@@ -39,8 +39,10 @@ from ..models import (
     TrackedBill,
     User,
 )
+from ..watch_list_scope import lock_owner_groups
 from ..workers.notifier import SUBSCRIBABLE_EVENT_TYPES
 from ._jurisdiction import resolve_jurisdiction
+from .follows import ORG_PREFIX, USER_PREFIX
 from .reviews import list_comment_alerts
 
 DbSession = Annotated[AsyncSession, Depends(get_session)]
@@ -137,6 +139,12 @@ async def sync_watch_subscriptions(
     db: DbSession,
     _auth: ServiceAuth,
 ) -> SubscriptionSyncOut:
+    # Never allow a full-set write to replace current follows or change their
+    # recipients. This applies even before the first list and after deletion.
+    if tenant_key.startswith((USER_PREFIX, ORG_PREFIX, SUBSCRIBER_TENANT_PREFIX)):
+        raise HTTPException(status_code=403, detail="reserved_watch_owner")
+
+    await lock_owner_groups(db, tenant_key)
     # A tenant whose follows were carried into the core's Clerk-keyed list
     # (scripts/carry_over_legacy_follows.py) is frozen: a late sync from the
     # retiring app must not quietly rewrite rows nobody reads any more.
@@ -260,13 +268,15 @@ async def sync_watch_subscriptions(
             continue
 
         ins = pg_insert(TenantWatchSubscription).values(**values)
-        await db.execute(
+        # IDs are global and supplied by the caller. Check ownership in the
+        # UPSERT itself, including when another writer wins a concurrent insert.
+        saved = await db.scalar(
             ins.on_conflict_do_update(
                 index_elements=["id"],
+                where=TenantWatchSubscription.tenant_key == ins.excluded.tenant_key,
                 set_={
                     k: ins.excluded[k]
                     for k in (
-                        "tenant_key",
                         "watchlist_id",
                         "item_type",
                         "jurisdiction",
@@ -277,8 +287,10 @@ async def sync_watch_subscriptions(
                         "updated_at",
                     )
                 },
-            )
+            ).returning(TenantWatchSubscription.id)
         )
+        if saved is None:
+            raise HTTPException(status_code=409, detail="subscription_id_conflict")
         keep_ids.append(item.id)
 
         # Baseline-suppress the bill's CURRENT terminal disposition (mirror of

@@ -67,9 +67,10 @@ async def _seed_session_and_bill(conn, bill_number: str = "HB1001") -> uuid.UUID
     else:
         sid_v = sid_row["id"]
 
-    # Derive bill_type / bill_number_int from the string (e.g. "HB6001")
+    # Parse only real bill codes. Synthetic IDs like HBRKabcde1 contain a
+    # hex suffix that must not become part of the eight-character bill_type.
     import re as _re
-    m = _re.match(r"([A-Za-z]+)(\d+)", bill_number)
+    m = _re.fullmatch(r"([A-Z]{1,8})(\d+)", bill_number)
     bill_type = m.group(1) if m else "HB"
     bill_num_int = int(m.group(2)) if m else 0
 
@@ -88,6 +89,22 @@ async def _seed_session_and_bill(conn, bill_number: str = "HB1001") -> uuid.UUID
         bill_number,
     )
     return row["id"]
+
+
+@pytest.mark.asyncio
+async def test_hex_fixture_suffix_is_not_a_bill_type():
+    conn = await asyncpg.connect(TEST_DB_DSN)
+    try:
+        tx = conn.transaction()
+        await tx.start()
+        try:
+            bid = await _seed_session_and_bill(conn, "HBRKabcde1")
+            row = await conn.fetchrow("SELECT bill_id, bill_type FROM bills WHERE id=$1", bid)
+            assert tuple(row) == ("HBRKabcde1", "HB")
+        finally:
+            await tx.rollback()
+    finally:
+        await conn.close()
 
 
 async def _add_action(

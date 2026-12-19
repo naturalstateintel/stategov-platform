@@ -56,9 +56,9 @@ from ..models import TenantWatchGroupAlerts
 from ..org_roles import Workspace
 from .alert_policy import NO_STORE, PolicyPatchIn, read_user_policy, update_user_policy
 from .follows import (
+    AlertUpdateIn,
     DbSession,
     FollowsOut,
-    GroupAlertsIn,
     GroupAlertsOut,
     GroupIn,
     GroupWriteOut,
@@ -284,7 +284,7 @@ async def service_delete_group(
 @router.put("/service/follows/groups/{group_id}/alerts", response_model=GroupAlertsOut)
 async def service_put_group_alerts(
     group_id: str,
-    body: GroupAlertsIn,
+    body: AlertUpdateIn,
     request: Request,
     response: Response,
     claims: ActingUser,
