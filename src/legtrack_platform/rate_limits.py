@@ -52,3 +52,6 @@ def hit(
     if len(_hits) > 50_000:
         for k in [k for k, v in _hits.items() if not v or now - v[-1] >= window]:
             _hits.pop(k, None)
+        if len(_hits) > 50_000:
+            for k in list(_hits)[: len(_hits) - 40_000]:
+                _hits.pop(k, None)

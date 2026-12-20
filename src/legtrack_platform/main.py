@@ -67,6 +67,7 @@ from .body_limit import (
     EMAIL_BODY_LIMIT_BYTES,
     ORG_REPORT_BODY_LIMIT_BYTES,
     REPORT_SEND_BODY_LIMIT_BYTES,
+    STAKEHOLDER_MATCH_BODY_LIMIT_BYTES,
     BodySizeLimitMiddleware,
 )
 from .config import get_settings
@@ -159,6 +160,12 @@ def create_app() -> FastAPI:
         BodySizeLimitMiddleware,
         path_prefix=CSP_REPORT_PATH,
         max_bytes=CSP_REPORT_MAX_BYTES,
+    )
+    # Public draft-text stakeholder matching accepts pasted bill drafts, bounded here.
+    app.add_middleware(
+        BodySizeLimitMiddleware,
+        path_prefix="/api/stakeholders/match",
+        max_bytes=STAKEHOLDER_MATCH_BODY_LIMIT_BYTES,
     )
     # The audit log's IP address and user agent for each request (org_audit.py).
     app.add_middleware(AuditContextMiddleware)
