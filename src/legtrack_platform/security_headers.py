@@ -16,10 +16,13 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 from urllib.parse import urlsplit
 
 from fastapi import APIRouter, Request, Response
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
+
+from . import rate_limits
 
 log = logging.getLogger(__name__)
 
@@ -36,6 +39,9 @@ HEADERS = [
 _NO_CSP = ("/docs", "/redoc")
 CSP_REPORT_PATH = "/api/security/csp-report"
 CSP_REPORT_MAX_BYTES = 16 * 1024
+CSP_REPORT_WINDOW_S = 60.0
+CSP_REPORT_PER_IP = 30
+_LOG_CTRL_RE = re.compile(r"[\x00-\x1f\x7f]+")
 
 
 class SecurityHeadersMiddleware:
@@ -73,18 +79,34 @@ class SecurityHeadersMiddleware:
 router = APIRouter()
 
 
+def _clean_log(value: object, limit: int) -> str:
+    """Strip control chars (CR/LF/NUL/TAB) so untrusted report fields cannot forge log lines."""
+    if not isinstance(value, str):
+        return ""
+    return _LOG_CTRL_RE.sub(" ", value).strip()[:limit]
+
+
 def _where(uri: object) -> str:
     """A report's URL without its query or fragment: review links carry their token there."""
     if not isinstance(uri, str):
         return ""
     if "://" not in uri:
-        return uri[:40]
-    p = urlsplit(uri)
-    return f"{p.scheme}://{p.netloc}{p.path}"[:200]
+        return _clean_log(uri, 40)
+    try:
+        p = urlsplit(uri)
+    except ValueError:
+        return ""
+    return _clean_log(f"{p.scheme}://{p.netloc}{p.path}", 200)
 
 
 @router.post("/security/csp-report", status_code=204)
 async def csp_report(request: Request) -> Response:
+    rate_limits.hit(
+        ("csp_report", rate_limits.client_ip(request)),
+        CSP_REPORT_WINDOW_S,
+        CSP_REPORT_PER_IP,
+        message="Too many CSP reports.",
+    )
     try:
         body = json.loads(await request.body() or b"null")
     except (ValueError, UnicodeDecodeError):
@@ -102,7 +124,7 @@ async def csp_report(request: Request) -> Response:
         page = r.get("document-uri") or r.get("documentURL")
         log.warning(
             "csp-report directive=%s blocked=%s page=%s",
-            str(directive)[:60],
+            _clean_log(str(directive) if directive is not None else "", 60),
             _where(blocked),
             _where(page),
         )

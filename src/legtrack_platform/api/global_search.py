@@ -35,11 +35,12 @@ from datetime import date, datetime
 from typing import Annotated, Any, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel
 from sqlalchemy import Date, cast, func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from .. import rate_limits
 from ..citation_index import matching_bill_ids
 from ..code_citations import CodeLocation, parse_code_query
 from ..config import get_settings
@@ -802,7 +803,24 @@ def _media_lists(media: dict, arm: str) -> list[tuple[str, list[dict]]]:
     return out
 
 
-@router.get("/search/global", response_model=GlobalSearchOut)
+GLOBAL_SEARCH_WINDOW_S = 60.0
+GLOBAL_SEARCH_PER_IP = 60
+
+
+def _rate_limit_global_search(request: Request) -> None:
+    rate_limits.hit(
+        ("global_search", rate_limits.client_ip(request)),
+        GLOBAL_SEARCH_WINDOW_S,
+        GLOBAL_SEARCH_PER_IP,
+        message="Too many searches. Try again in a minute.",
+    )
+
+
+@router.get(
+    "/search/global",
+    response_model=GlobalSearchOut,
+    dependencies=[Depends(_rate_limit_global_search)],
+)
 async def global_search(
     db: DbSession,
     q: str = Query(..., min_length=2, max_length=500),

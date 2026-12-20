@@ -19,6 +19,8 @@ EMAIL_BODY_LIMIT_BYTES = 64 * 1024
 ORG_REPORT_BODY_LIMIT_BYTES = 6 * 1024 * 1024
 # A report sent now by email, with its bills (report_send.py).
 REPORT_SEND_BODY_LIMIT_BYTES = 1024 * 1024
+# Unauthenticated draft bill stakeholder matching.
+STAKEHOLDER_MATCH_BODY_LIMIT_BYTES = 256 * 1024
 
 
 class _BodyTooLargeError(Exception):

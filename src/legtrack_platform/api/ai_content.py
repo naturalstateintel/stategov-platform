@@ -13,9 +13,10 @@ from __future__ import annotations
 from datetime import date
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from .. import rate_limits
 from ..ai import budget
 from ..ai.search_summary import cache_key, summary_for_search
 from ..db import get_session
@@ -29,7 +30,23 @@ router = APIRouter(tags=["ai-content"])
 SUMMARY_SEARCH_LIMIT = 12
 
 
-@router.get("/search/global/summary")
+SEARCH_SUMMARY_WINDOW_S = 60.0
+SEARCH_SUMMARY_PER_IP = 10
+
+
+def _rate_limit_search_summary(request: Request) -> None:
+    rate_limits.hit(
+        ("search_summary", rate_limits.client_ip(request)),
+        SEARCH_SUMMARY_WINDOW_S,
+        SEARCH_SUMMARY_PER_IP,
+        message="Too many search summaries. Try again in a minute.",
+    )
+
+
+@router.get(
+    "/search/global/summary",
+    dependencies=[Depends(_rate_limit_search_summary)],
+)
 async def global_search_summary(
     db: DbSession,
     q: str = Query(..., min_length=2, max_length=500),

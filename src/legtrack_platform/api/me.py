@@ -19,6 +19,7 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import calendar_push as cal_push
+from .. import rate_limits
 from ..alert_policy import (
     NEW_BILLS_TENANT_KEY,
     OFF,
@@ -750,6 +751,10 @@ class TestAlertOut(BaseModel):
     detail: str
 
 
+TEST_ALERT_WINDOW_S = 300.0
+TEST_ALERT_PER_USER = 5
+
+
 @router.post("/me/test-alert", response_model=TestAlertOut)
 async def send_test_alert(
     db: DbSession,
@@ -760,6 +765,12 @@ async def send_test_alert(
     from ..workers.notifier import _render_email, _send_alert_email, is_suppressed
 
     await require_email_plan(user.clerk_user_id, claims)
+    rate_limits.hit(
+        ("test_alert", str(user.id)),
+        TEST_ALERT_WINDOW_S,
+        TEST_ALERT_PER_USER,
+        message="Too many test alerts. Try again in a few minutes.",
+    )
 
     if not user.email:
         return TestAlertOut(

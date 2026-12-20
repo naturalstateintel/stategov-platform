@@ -9,11 +9,12 @@ from typing import Annotated, Any, Literal, get_args
 from urllib.parse import quote
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from pydantic import BaseModel, Field, computed_field, model_validator
 from sqlalchemy import func, or_, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from .. import rate_limits
 from ..acalink.client import ArkansasCodeCorpus
 from ..acalink.resolve import build_code_context
 from ..acts_register import ActRecord, acts_for_bills
@@ -730,10 +731,27 @@ class BillStakeholders(StakeholderMatches):
     bill_id: str
 
 
+STAKEHOLDER_MATCH_WINDOW_S = 60.0
+STAKEHOLDER_MATCH_PER_IP = 30
+
+
+def _rate_limit_stakeholder_match(request: Request) -> None:
+    rate_limits.hit(
+        ("stakeholder_match", rate_limits.client_ip(request)),
+        STAKEHOLDER_MATCH_WINDOW_S,
+        STAKEHOLDER_MATCH_PER_IP,
+        message="Too many stakeholder match requests. Try again in a minute.",
+    )
+
+
 class DraftMatchIn(BaseModel):
-    citations: list[str] = Field(default_factory=list)
-    subjects: list[str] = Field(default_factory=list)
-    text: str = ""
+    citations: list[Annotated[str, Field(max_length=120)]] = Field(
+        default_factory=list, max_length=200
+    )
+    subjects: list[Annotated[str, Field(max_length=100)]] = Field(
+        default_factory=list, max_length=100
+    )
+    text: str = Field(default="", max_length=200_000)
 
 
 MatchLimit = Annotated[int, Query(ge=1, le=100)]
@@ -755,7 +773,7 @@ async def get_bill_stakeholders(
     )
 
 
-@router.post("/stakeholders/match")
+@router.post("/stakeholders/match", dependencies=[Depends(_rate_limit_stakeholder_match)])
 async def match_draft_stakeholders(
     body: DraftMatchIn, db: DbSession, limit: MatchLimit = DEFAULT_LIMIT
 ) -> StakeholderMatches:
