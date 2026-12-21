@@ -623,14 +623,25 @@ async def sync_legacy_email_change(
 
 async def known_org_tenants(db: AsyncSession, user_id: uuid.UUID) -> list[str]:
     """Organization workspaces whose alert policy reaches this account without a
-    session to name them: ones it already has a policy row in, plus ones whose
-    alert list names it and that have set an organization policy."""
+    session to name them: ones it already has a policy row in, active org
+    memberships (excluding outside reviewers and walled-off rows), plus ones
+    whose alert list names it and that have set an organization policy."""
     return list(
         (
             await db.execute(
                 text(
                     "SELECT tenant_key FROM user_alert_policies "
                     "WHERE user_id = :uid AND tenant_key LIKE 'org:%' "
+                    "UNION "
+                    "SELECT 'org:' || r.org_id FROM org_member_roles r "
+                    "JOIN org_alert_policies p ON p.tenant_key = 'org:' || r.org_id "
+                    "JOIN users u ON u.id = :uid "
+                    "WHERE r.user_id = u.clerk_user_id AND r.role <> 'outside_reviewer' "
+                    "AND NOT EXISTS ("
+                    "  SELECT 1 FROM org_restricted_users ru "
+                    "   WHERE ru.clerk_org_id = r.org_id "
+                    "     AND (ru.clerk_user_id = r.user_id OR lower(ru.email) = lower(u.email))"
+                    ") "
                     "UNION "
                     "SELECT s.tenant_key FROM tenant_watch_settings s "
                     "JOIN org_alert_policies p ON p.tenant_key = s.tenant_key "

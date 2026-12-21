@@ -804,7 +804,7 @@ def _media_lists(media: dict, arm: str) -> list[tuple[str, list[dict]]]:
 
 
 GLOBAL_SEARCH_WINDOW_S = 60.0
-GLOBAL_SEARCH_PER_IP = 60
+GLOBAL_SEARCH_PER_IP = 120
 
 
 def _rate_limit_global_search(request: Request) -> None:

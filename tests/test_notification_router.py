@@ -103,12 +103,18 @@ async def _clean_slate():
     for v in _MADE.values():
         v.clear()
     tenants = [f"org:org_{t}" for t in made["runs"]]
+    org_ids = [f"org_{t}" for t in made["runs"]]
     emails = made["emails"]
     await _q("DELETE FROM alert_events WHERE id = ANY($1::uuid[])", made["events"])
     await _q("DELETE FROM alert_email_batches WHERE recipient = ANY($1::text[])", emails)
     await _q("DELETE FROM email_suppressions WHERE email = ANY($1::text[])", emails)
+    await _q("DELETE FROM tenant_watch_subscriptions WHERE tenant_key = ANY($1::text[])", tenants)
     await _q("DELETE FROM tenant_watch_settings WHERE tenant_key = ANY($1::text[])", tenants)
     await _q("DELETE FROM org_alert_policies WHERE tenant_key = ANY($1::text[])", tenants)
+    await _q("DELETE FROM watch_list_viewer_grants WHERE org_id = ANY($1::text[])", org_ids)
+    await _q("DELETE FROM org_member_list_scope WHERE org_id = ANY($1::text[])", org_ids)
+    await _q("DELETE FROM org_restricted_users WHERE clerk_org_id = ANY($1::text[])", org_ids)
+    await _q("DELETE FROM org_member_roles WHERE org_id = ANY($1::text[])", org_ids)
     await _q("DELETE FROM email_subscribers WHERE id = ANY($1::uuid[])", made["subs"])
     await _q("DELETE FROM users WHERE id = ANY($1::uuid[])", made["users"])
     await _q("DELETE FROM bills WHERE id = ANY($1::uuid[])", made["bills"])
@@ -159,14 +165,21 @@ async def _user(cadences: dict | None = None, *, enabled: bool = True) -> tuple[
 
 
 async def _event(
-    event_type: str = "status_changed", *, user_id=None, tenant_key=None, payload=None
+    event_type: str = "status_changed",
+    *,
+    user_id=None,
+    tenant_key=None,
+    payload=None,
+    subscription_item_id=None,
+    bill_id=None,
 ):
     rows = await _q(
-        "INSERT INTO alert_events (user_id, tenant_key, bill_id, event_type, payload) "
-        "VALUES ($1, $2, $3, $4, $5::jsonb) RETURNING id",
+        "INSERT INTO alert_events (user_id, tenant_key, bill_id, subscription_item_id, event_type, payload) "
+        "VALUES ($1, $2, $3, $4, $5, $6::jsonb) RETURNING id",
         user_id,
         tenant_key,
-        await _bill(),
+        bill_id or await _bill(),
+        subscription_item_id,
         event_type,
         json.dumps(payload or {}),
     )
@@ -462,3 +475,152 @@ async def test_flag_off_is_a_no_op(rdb, sent, monkeypatch):
     event = await _event(user_id=uid)
     assert await nr.run_notification_router(rdb) is None
     assert await _rows([event]) == []
+
+
+@pytest.mark.asyncio
+async def test_org_event_fans_out_to_all_active_members_without_notify_list(rdb, sent):
+    """Active org members in `org_member_roles` get org alerts automatically,
+    even if they never edited a watch list (not in `notify_clerk_user_ids`) or
+    if the org has no `tenant_watch_settings` row yet. Departed members left in
+    `notify_clerk_user_ids` and `outside_reviewer` rows are excluded."""
+    org_id = f"org_{_run()}"
+    org = f"org:{org_id}"
+    editor_uid, editor_clerk = await _user(IMMEDIATE_BILL_MOVES)
+    silent_uid, silent_clerk = await _user(IMMEDIATE_BILL_MOVES)
+    departed_uid, departed_clerk = await _user(IMMEDIATE_BILL_MOVES)
+    reviewer_uid, reviewer_clerk = await _user(IMMEDIATE_BILL_MOVES)
+
+    await _q(
+        "INSERT INTO org_member_roles (org_id, user_id, role) VALUES "
+        "($1, $2, 'editor'), ($1, $3, 'viewer'), ($1, $4, 'outside_reviewer')",
+        org_id,
+        editor_clerk,
+        silent_clerk,
+        reviewer_clerk,
+    )
+    # Only the editor + a departed member appear in notify_clerk_user_ids.
+    await _q(
+        "INSERT INTO tenant_watch_settings (tenant_key, notify_clerk_user_ids) VALUES ($1, $2::jsonb)",
+        org,
+        json.dumps([editor_clerk, departed_clerk]),
+    )
+
+    event = await _event(tenant_key=org)
+    await nr.route_pending_events(rdb, datetime.now(UTC))
+    rows = await _rows([event])
+    emailed = {r["user_id"] for r in rows if r["channel"] == "email"}
+    in_app = {r["user_id"] for r in rows if r["channel"] == "in_app"}
+    assert emailed == {editor_uid, silent_uid}
+    assert in_app == {editor_uid, silent_uid}
+    assert departed_uid not in emailed and departed_uid not in in_app
+    assert reviewer_uid not in emailed and reviewer_uid not in in_app
+
+    # Works even when `tenant_watch_settings` has no row at all for the org.
+    org2_id = f"org_{_run()}"
+    org2 = f"org:{org2_id}"
+    await _q(
+        "INSERT INTO org_member_roles (org_id, user_id, role) VALUES ($1, $2, 'admin')",
+        org2_id,
+        silent_clerk,
+    )
+    ev2 = await _event(tenant_key=org2)
+    await nr.route_pending_events(rdb, datetime.now(UTC))
+    rows2 = await _rows([ev2])
+    assert {r["user_id"] for r in rows2 if r["channel"] == "email"} == {silent_uid}
+    assert {r["user_id"] for r in rows2 if r["channel"] == "in_app"} == {silent_uid}
+
+
+@pytest.mark.asyncio
+async def test_org_fanout_respects_walled_users_scoped_viewers_and_superseded(rdb, sent):
+    """Tenant isolation on live org fan-out:
+    - `org_restricted_users` (by user_id OR email) gets neither member nor literal delivery;
+    - `org_member_list_scope` (`scoped=true`) gets only lists granted in `watch_list_viewer_grants`
+      and cannot bypass via `notify_emails`;
+    - a superseded org tenant (`superseded_at IS NOT NULL`) delivers to nobody."""
+    org_id = f"org_{_run()}"
+    org = f"org:{org_id}"
+    ok_uid, ok_clerk = await _user(IMMEDIATE_BILL_MOVES)
+    walled_id_uid, walled_id_clerk = await _user(IMMEDIATE_BILL_MOVES)
+    walled_em_uid, walled_em_clerk = await _user(IMMEDIATE_BILL_MOVES)
+    scoped_uid, scoped_clerk = await _user(IMMEDIATE_BILL_MOVES)
+
+    for clerk, role in (
+        (ok_clerk, "editor"),
+        (walled_id_clerk, "editor"),
+        (walled_em_clerk, "editor"),
+        (scoped_clerk, "viewer"),
+    ):
+        await _q(
+            "INSERT INTO org_member_roles (org_id, user_id, email, role) VALUES ($1, $2, $3, $4)",
+            org_id,
+            clerk,
+            f"{clerk}@example.com",
+            role,
+        )
+
+    await _q(
+        "INSERT INTO org_restricted_users (clerk_org_id, clerk_user_id) VALUES ($1, $2)",
+        org_id,
+        walled_id_clerk,
+    )
+    await _q(
+        "INSERT INTO org_restricted_users (clerk_org_id, email) VALUES ($1, $2)",
+        org_id,
+        f"{walled_em_clerk}@example.com".upper(),
+    )
+    await _q(
+        "INSERT INTO org_member_list_scope (org_id, user_id, scoped) VALUES ($1, $2, true)",
+        org_id,
+        scoped_clerk,
+    )
+    await _q(
+        "INSERT INTO watch_list_viewer_grants (org_id, user_id, list_id) VALUES ($1, $2, 'my-granted')",
+        org_id,
+        scoped_clerk,
+    )
+    # Even if their emails are explicitly in notify_emails, walled & scoped-out members stay blocked.
+    await _q(
+        "INSERT INTO tenant_watch_settings (tenant_key, notify_emails) VALUES ($1, $2::jsonb)",
+        org,
+        json.dumps([
+            f"{walled_id_clerk}@example.com",
+            f"{walled_em_clerk}@example.com",
+            f"{scoped_clerk}@example.com",
+        ]),
+    )
+
+    bill_a = await _bill()
+    bill_b = await _bill()
+    sub_granted = uuid.uuid4()
+    sub_secret = uuid.uuid4()
+    await _q(
+        "INSERT INTO tenant_watch_subscriptions (id, tenant_key, watchlist_id, item_type, jurisdiction, bill_id) "
+        "VALUES ($1, $2, 'my-granted', 'bill', 'AR', $3), ($4, $2, 'my-secret', 'bill', 'AR', $5)",
+        sub_granted,
+        org,
+        bill_a,
+        sub_secret,
+        bill_b,
+    )
+
+    ev_granted = await _event(tenant_key=org, bill_id=bill_a, subscription_item_id=sub_granted)
+    ev_secret = await _event(tenant_key=org, bill_id=bill_b, subscription_item_id=sub_secret)
+    await nr.route_pending_events(rdb, datetime.now(UTC))
+
+    granted_rows = await _rows([ev_granted])
+    secret_rows = await _rows([ev_secret])
+    assert {r["user_id"] for r in granted_rows if r["channel"] == "email"} == {ok_uid, scoped_uid}
+    assert {r["user_id"] for r in secret_rows if r["channel"] == "email"} == {ok_uid}
+    assert {r["user_id"] for r in secret_rows if r["channel"] == "in_app"} == {ok_uid}
+    # No literal addr: leak for walled or scoped-out members.
+    assert [r for r in granted_rows + secret_rows if r["user_id"] is None] == []
+
+    # Superseding the org stops all deliveries, even with active org_member_roles.
+    await _q(
+        "UPDATE tenant_watch_settings SET superseded_at = now() WHERE tenant_key = $1",
+        org,
+    )
+    ev_after = await _event(tenant_key=org, bill_id=bill_a, subscription_item_id=sub_granted)
+    await nr.route_pending_events(rdb, datetime.now(UTC))
+    after_rows = await _rows([ev_after])
+    assert len(after_rows) == 1 and after_rows[0]["last_error"] == nr.REASON_NO_RECIPIENTS

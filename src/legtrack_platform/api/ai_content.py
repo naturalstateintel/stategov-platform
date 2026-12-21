@@ -31,23 +31,25 @@ SUMMARY_SEARCH_LIMIT = 12
 
 
 SEARCH_SUMMARY_WINDOW_S = 60.0
+SEARCH_SUMMARY_READ_PER_IP = 60
 SEARCH_SUMMARY_PER_IP = 10
 
 
-def _rate_limit_search_summary(request: Request) -> None:
+def _rate_limit_search_summary_read(request: Request) -> None:
     rate_limits.hit(
-        ("search_summary", rate_limits.client_ip(request)),
+        ("search_summary_read", rate_limits.client_ip(request)),
         SEARCH_SUMMARY_WINDOW_S,
-        SEARCH_SUMMARY_PER_IP,
-        message="Too many search summaries. Try again in a minute.",
+        SEARCH_SUMMARY_READ_PER_IP,
+        message="Too many search summary requests. Try again in a minute.",
     )
 
 
 @router.get(
     "/search/global/summary",
-    dependencies=[Depends(_rate_limit_search_summary)],
+    dependencies=[Depends(_rate_limit_search_summary_read)],
 )
 async def global_search_summary(
+    request: Request,
     db: DbSession,
     q: str = Query(..., min_length=2, max_length=500),
     types: str | None = Query(None),
@@ -62,8 +64,17 @@ async def global_search_summary(
     Each citation carries the `hit_id`, `type` and `cite` of the result it
     points at, so an app can link it like the result row itself."""
     key = cache_key(q, types, jurisdiction, session_code, date_from, date_to)
+    ip = rate_limits.client_ip(request)
 
     async def run_search() -> list[dict]:
+        # Charge the tighter uncached generation cap only on cache miss, before
+        # running the global-search fan-out or calling OpenRouter.
+        rate_limits.hit(
+            ("search_summary", ip),
+            SEARCH_SUMMARY_WINDOW_S,
+            SEARCH_SUMMARY_PER_IP,
+            message="Too many search summaries. Try again in a minute.",
+        )
         out = await global_search(
             db,
             q=q,
