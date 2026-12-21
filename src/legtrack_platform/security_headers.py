@@ -40,8 +40,8 @@ _NO_CSP = ("/docs", "/redoc")
 CSP_REPORT_PATH = "/api/security/csp-report"
 CSP_REPORT_MAX_BYTES = 16 * 1024
 CSP_REPORT_WINDOW_S = 60.0
-CSP_REPORT_PER_IP = 30
-_LOG_CTRL_RE = re.compile(r"[\x00-\x1f\x7f]+")
+CSP_REPORT_PER_IP = 60
+_LOG_CTRL_RE = re.compile(r"[\x00-\x1f\x7f\x85\u2028\u2029]+")
 
 
 class SecurityHeadersMiddleware:
@@ -91,7 +91,11 @@ def _where(uri: object) -> str:
     if not isinstance(uri, str):
         return ""
     if "://" not in uri:
-        return _clean_log(uri, 40)
+        try:
+            path = urlsplit(uri).path
+        except ValueError:
+            path = uri.split("?", 1)[0].split("#", 1)[0]
+        return _clean_log(path, 40)
     try:
         p = urlsplit(uri)
     except ValueError:

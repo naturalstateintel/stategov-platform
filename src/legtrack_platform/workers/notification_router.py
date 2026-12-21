@@ -42,11 +42,15 @@ recipient), and each skips a pair the other already holds. The provider
 idempotency key is the batch id in the legacy format, so if the legacy pass
 ever re-sent one of this router's unsent batches, Resend would drop the copy.
 
-Who is told, for the types the legacy notifier used to mail: the same people.
-An account an event belongs to; the members on a tenant's notify list
-(`notify_clerk_user_ids`), in an organization on their policy there; and the
-addresses on that list that are no account's (`notify_emails`), by email on
-the tenant's own cadence. A member who muted the bill (one tap,
+Who is told, for the types the legacy notifier used to mail: an account an
+event belongs to; every active member of an organization (`org_member_roles`,
+excluding outside reviewers, walled-off `org_restricted_users`, and lists a
+scoped member in `org_member_list_scope` was not granted in
+`watch_list_viewer_grants`, falling back to `notify_clerk_user_ids` only when
+the organization has no synced roster rows), on their policy there; for
+non-organization tenants, `notify_clerk_user_ids`; and the addresses on
+`notify_emails` that are no account's (and not walled off), by email on the
+tenant's own cadence. A member who muted the bill (one tap,
 `org_bill_alert_mutes`) keeps only the in-app row. ALERT_EMAIL_ONLY_TO is
 honored at send time.
 
@@ -341,6 +345,9 @@ class _PolicyCache:
         self._orgs: dict[uuid.UUID, tuple[str, ...]] = {}
         self._scoped: dict[uuid.UUID, tuple[EffectiveAlertPolicy, tuple[dict, ...]]] = {}
         self._mutes: dict[tuple[str, str], tuple[frozenset[str], frozenset[str]]] = {}
+        self._org_members: dict[str, tuple[bool, tuple[tuple[str, str | None], ...]]] = {}
+        self._org_walled: dict[str, tuple[frozenset[str], frozenset[str]]] = {}
+        self._org_scoped: dict[str, dict[str, frozenset[str]]] = {}
         self.new_bill_audience: list[_Recipient] | None = None
 
     async def sms_allows_bill(
@@ -506,6 +513,106 @@ class _PolicyCache:
             "digest_schedule_locked_by_admin": False,
         }
         return resolve_alert_policy(org, doc, consent)
+
+    async def org_members(
+        self, db: AsyncSession, org_id: str
+    ) -> tuple[bool, tuple[tuple[str, str | None], ...]]:
+        """(has_roster, active_members) from `org_member_roles` for `org_id`.
+
+        `has_roster` is True when `org_member_roles` has at least one row for
+        `org_id` (even if every row is an `outside_reviewer`). Active members
+        exclude `outside_reviewer` and are returned as `(clerk_user_id, email)`
+        pairs in sorted user_id order. When `has_roster` is False (e.g. a
+        synthetic org with no synced roster yet), the caller falls back to
+        `tenant_watch_settings.notify_clerk_user_ids`.
+        """
+        if org_id not in self._org_members:
+            rows = (
+                await db.execute(
+                    text(
+                        "SELECT user_id, role, email FROM org_member_roles "
+                        "WHERE org_id = :org ORDER BY user_id"
+                    ),
+                    {"org": org_id},
+                )
+            ).all()
+            active = tuple(
+                (r.user_id, r.email if isinstance(r.email, str) else None)
+                for r in rows
+                if isinstance(r.user_id, str) and r.user_id and r.role != "outside_reviewer"
+            )
+            self._org_members[org_id] = (bool(rows), active)
+        return self._org_members[org_id]
+
+    async def org_walled(
+        self, db: AsyncSession, org_id: str
+    ) -> tuple[frozenset[str], frozenset[str]]:
+        """(clerk_user_ids, normalized_emails) walled off from `org_id`
+        (`org_restricted_users`). A row naming only a clerk_user_id also walls
+        off every known email for that account (`users.email`,
+        `org_member_roles.email`) so literal `notify_emails` cannot bypass the
+        wall."""
+        if org_id not in self._org_walled:
+            rows = (
+                await db.execute(
+                    text(
+                        """
+                        SELECT r.clerk_user_id, r.email, u.email, omr.email
+                          FROM org_restricted_users r
+                          LEFT JOIN users u ON u.clerk_user_id = r.clerk_user_id
+                          LEFT JOIN org_member_roles omr
+                            ON omr.org_id = r.clerk_org_id AND omr.user_id = r.clerk_user_id
+                         WHERE r.clerk_org_id = :org
+                        """
+                    ),
+                    {"org": org_id},
+                )
+            ).all()
+            ids = frozenset(r[0] for r in rows if isinstance(r[0], str) and r[0])
+            emails = frozenset(
+                normalize_email(e)
+                for r in rows
+                for e in (r[1], r[2], r[3])
+                if isinstance(e, str) and e.strip()
+            )
+            self._org_walled[org_id] = (ids, emails)
+        return self._org_walled[org_id]
+
+    async def org_scoped_lists(
+        self, db: AsyncSession, org_id: str
+    ) -> dict[str, frozenset[str]]:
+        """Scoped members in `org_id` (`org_member_list_scope.scoped = true`)
+        mapped to their granted list ids (`watch_list_viewer_grants`).
+
+        Applied regardless of stored `org_member_roles.role` (fail closed),
+        matching `workers/live_bill_pings.py` and `workers/watchlist_additions.py`.
+        """
+        if org_id not in self._org_scoped:
+            rows = (
+                await db.execute(
+                    text(
+                        """
+                        SELECT s.user_id,
+                               coalesce(
+                                   array_agg(g.list_id) FILTER (WHERE g.list_id IS NOT NULL),
+                                   '{}'
+                               ) AS lists
+                          FROM org_member_list_scope s
+                          LEFT JOIN watch_list_viewer_grants g
+                            ON g.org_id = s.org_id AND g.user_id = s.user_id
+                         WHERE s.org_id = :org AND s.scoped
+                         GROUP BY s.user_id
+                        """
+                    ),
+                    {"org": org_id},
+                )
+            ).all()
+            self._org_scoped[org_id] = {
+                r.user_id: frozenset(r.lists or ())
+                for r in rows
+                if isinstance(r.user_id, str) and r.user_id
+            }
+        return self._org_scoped[org_id]
 
     async def muted(
         self, db: AsyncSession, workspace: str, bill_key: str
@@ -709,23 +816,83 @@ async def _recipients(
         await db.execute(
             text(
                 "SELECT notify_emails, notify_clerk_user_ids, notify_event_types, "
-                "notify_cadence FROM tenant_watch_settings "
-                "WHERE tenant_key = :tk AND superseded_at IS NULL"
+                "notify_cadence, superseded_at FROM tenant_watch_settings "
+                "WHERE tenant_key = :tk"
             ),
             {"tk": tenant_key},
         )
     ).first()
-    external_ok = settings_row is not None and _type_allowed(
-        settings_row.notify_event_types, event.event_type
+    if settings_row is not None and settings_row.superseded_at is not None:
+        return out
+    in_org = tenant_key.startswith("org:")
+    external_ok = (
+        _type_allowed(settings_row.notify_event_types, event.event_type)
+        if settings_row is not None
+        else in_org
     )
     taken: set[str] = set()
+    walled_ids: frozenset[str] = frozenset()
+    walled_emails: frozenset[str] = frozenset()
     if tenant_key.startswith("user:"):
         account = await cache.account(db, clerk_id=tenant_key[5:])
         if account:
             out.append(await _personal_recipient(db, cache, account))
             taken.add(normalize_email(account.email or ""))
+    elif in_org:
+        org_id = tenant_key[4:]
+        walled_ids, walled_emails = await cache.org_walled(db, org_id)
+        scoped_lists = await cache.org_scoped_lists(db, org_id)
+        has_roster, roster_members = await cache.org_members(db, org_id)
+        if has_roster:
+            members: list[tuple[str, str | None]] = list(roster_members)
+        elif settings_row is not None:
+            members = [
+                (c, None)
+                for c in sorted(
+                    {
+                        c
+                        for c in (settings_row.notify_clerk_user_ids or [])
+                        if isinstance(c, str) and c
+                    }
+                )
+            ]
+        else:
+            members = []
+        watchlist_id = getattr(event, "watchlist_id", None)
+        for clerk_id, roster_email in members:
+            if clerk_id in walled_ids:
+                continue
+            scoped_blocked = clerk_id in scoped_lists and (
+                watchlist_id is None or watchlist_id not in scoped_lists[clerk_id]
+            )
+            account = await cache.account(db, clerk_id=clerk_id)
+            if scoped_blocked:
+                for raw in (account.email if account else None, roster_email):
+                    norm = normalize_email(raw or "")
+                    if norm:
+                        taken.add(norm)
+                continue
+            if account is None:
+                continue
+            email_norm = normalize_email(account.email or "")
+            if email_norm:
+                taken.add(email_norm)
+            if email_norm and email_norm in walled_emails:
+                continue
+            # The member's policy in THIS organization, and no other's.
+            member = _Recipient(
+                f"user:{account.id}",
+                account.id,
+                None,
+                await cache.policy(db, account, tenant_key),
+                ROUTED_CHANNELS,
+                tenant_key,
+                clerk_user_id=account.clerk_user_id,
+            )
+            if not external_ok:
+                member.channels = ("in_app",)
+            out.append(member)
     elif settings_row is not None:
-        in_org = tenant_key.startswith("org:")
         clerk_ids = sorted(
             {c for c in (settings_row.notify_clerk_user_ids or []) if isinstance(c, str) and c}
         )
@@ -734,19 +901,7 @@ async def _recipients(
             if account is None:
                 continue
             taken.add(normalize_email(account.email or ""))
-            if in_org:
-                # The member's policy in THIS organization, and no other's.
-                member = _Recipient(
-                    f"user:{account.id}",
-                    account.id,
-                    None,
-                    await cache.policy(db, account, tenant_key),
-                    ROUTED_CHANNELS,
-                    tenant_key,
-                    clerk_user_id=account.clerk_user_id,
-                )
-            else:
-                member = await _personal_recipient(db, cache, account)
+            member = await _personal_recipient(db, cache, account)
             if not external_ok:
                 member.channels = ("in_app",)
             out.append(member)
@@ -758,7 +913,7 @@ async def _recipients(
                 continue
             address = normalize_email(raw_address)
             # `|` separates the parts of a batch key, where the address is kept.
-            if address in taken or "|" in address:
+            if address in taken or address in walled_emails or "|" in address:
                 continue
             taken.add(address)
             out.append(
@@ -770,7 +925,7 @@ async def _recipients(
                         db, tenant_key, settings_row.notify_cadence, address
                     ),
                     ("email",),
-                    tenant_key if tenant_key.startswith("org:") else None,
+                    tenant_key if in_org else None,
                 )
             )
     return await _apply_mutes(db, event, cache, out)
@@ -954,10 +1109,15 @@ async def route_pending_events(
                 SELECT e.id, e.user_id, e.tenant_key, e.event_type, e.bill_id, e.payload,
                        e.subscription_item_id, e.created_at, b.disposition,
                        s.code || ':' || b.bill_id AS bill_key,
-                       (e.bill_id IS NOT NULL AND bill_is_hidden(e.bill_id)) AS bill_hidden
+                       (e.bill_id IS NOT NULL AND bill_is_hidden(e.bill_id)) AS bill_hidden,
+                       CASE
+                           WHEN ws.id IS NOT NULL THEN coalesce(ws.watchlist_id, 'default')
+                           ELSE NULL
+                       END AS watchlist_id
                 FROM alert_events e
                 LEFT JOIN bills b ON b.id = e.bill_id
                 LEFT JOIN sessions s ON s.id = b.session_id
+                LEFT JOIN tenant_watch_subscriptions ws ON ws.id = e.subscription_item_id
                 WHERE {UNROUTED_SQL}
                   -- The cutover boundary: a policy-routed type is always this
                   -- router's; any other type only inside a router window, and

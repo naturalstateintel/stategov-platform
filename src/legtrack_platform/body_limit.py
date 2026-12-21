@@ -19,8 +19,10 @@ EMAIL_BODY_LIMIT_BYTES = 64 * 1024
 ORG_REPORT_BODY_LIMIT_BYTES = 6 * 1024 * 1024
 # A report sent now by email, with its bills (report_send.py).
 REPORT_SEND_BODY_LIMIT_BYTES = 1024 * 1024
-# Unauthenticated draft bill stakeholder matching.
-STAKEHOLDER_MATCH_BODY_LIMIT_BYTES = 256 * 1024
+# Unauthenticated draft bill stakeholder matching. Independent byte ceiling (512 KiB)
+# alongside DraftMatchIn.text's 200,000-char ceiling: covers standard 200k-char ASCII and
+# 2-byte UTF-8 bill drafts plus citations/subjects, while rejecting >512 KiB bodies with 413.
+STAKEHOLDER_MATCH_BODY_LIMIT_BYTES = 512 * 1024
 
 
 class _BodyTooLargeError(Exception):
