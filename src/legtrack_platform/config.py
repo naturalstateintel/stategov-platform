@@ -366,11 +366,11 @@ class Settings(BaseSettings):
     # off, POST /api/reviews still creates each recipient's link and returns it
     # so the sender sends it themselves, and NO email is sent to anyone, neither
     # the invitation nor the "new comment" notice to the sender. On, both go
-    # through the alert send path (Resend, unsubscribe headers and footer,
-    # email_suppressions honored; the sender notice also needs
+    # through organization mail (org_mail/send.py, so ORG_MAIL_MODE=live is
+    # needed too) and ALERT_EMAIL_ONLY_TO (the sender notice also needs
     # users.email_enabled). Env: REVIEW_EMAIL_ENABLED.
     review_email_enabled: bool = False
-    # Where a review link opens: review.html?t=<token> in StateGov One. The
+    # Where a review link opens: review.html?t=<token> in StateGov. The
     # token rides the query string, never a fragment: enterprise link rewriters
     # (Proofpoint, SafeLinks) mangle "#", which broke review links.
     review_page_url: str = "https://app.stategov.io/review.html"

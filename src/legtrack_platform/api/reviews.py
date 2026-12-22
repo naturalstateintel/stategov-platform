@@ -2,7 +2,7 @@
 
 A signed-in reader sends one bill to one or more email addresses. Each
 recipient gets a link with their own unguessable token. The link opens a public
-page in StateGov One (review.html) that shows the bill's text and takes
+page in StateGov (review.html) that shows the bill's text and takes
 comments on the whole bill, a printed line, or a section. Comments come back to
 the sender through GET /api/me/reviews.
 
@@ -23,9 +23,11 @@ Routes:
 
 Email is behind REVIEW_EMAIL_ENABLED (default off). Off, nothing is mailed to
 anyone: POST /api/reviews returns each link and the sender sends it. On, the
-invitation and the sender's "new comment" notice go through the alert send
-path (unsubscribe headers and footer, suppressions honored, and the sender
-notice only when their account has email turned on).
+invitation and the sender's "new comment" notice go through organization mail
+(org_mail/send.py: logged, idempotent, suppressions and its gates honored,
+Reply-To the other person, and the sender notice only when their account has
+email turned on). `send_email: false` on one send creates its links and emails
+nobody, whatever the settings say.
 
 Each send keeps the bill's newest version and amendment count from when it
 went out (or what the sender's app says it showed). Read back, a send carries
@@ -61,6 +63,8 @@ from ..db import get_session
 from ..email_links import normalize_email
 from ..entitlements import require_feature
 from ..models import Bill, BillVersion, BillVersionText, Session
+from ..org_mail import templates
+from ..org_mail.send import UNNAMED_SENDER, Message, deliver
 from ..org_roles import require_tenant_role, workspace_for
 from ..review_text import bill_lines, find_line, find_section
 from ..review_tokens import seal, token_hash, unseal
@@ -172,9 +176,14 @@ def email_ready() -> bool:
     return bool(s.review_email_enabled and s.resend_api_key and s.email_link_secret)
 
 
-async def _deliver(to: str, subject: str, html: str, text_body: str) -> bool:
-    """The one send call. Tests replace it with a fake."""
-    return await notifier._send_alert_email(get_settings(), to, subject, html, text_body)
+async def _deliver(db: AsyncSession, m: Message) -> str:
+    """The one send call: organization mail (logged, idempotent, suppression
+    and its own gates), behind ALERT_EMAIL_ONLY_TO as well. Returns its status.
+    Tests replace it with a fake."""
+    if not notifier._alert_email_allowed(get_settings(), m.to):
+        logger.info("review mail held: not on ALERT_EMAIL_ONLY_TO")
+        return "held"
+    return await deliver(db, m)
 
 
 def _review_link(token: str) -> str:
@@ -183,32 +192,8 @@ def _review_link(token: str) -> str:
     return f"{base}{sep}t={quote(token, safe='')}"
 
 
-def _esc(value: str) -> str:
-    return (
-        value.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace('"', "&quot;")
-    )
-
-
 def _day(dt: datetime) -> str:
     return f"{dt.strftime('%b')} {dt.day}, {dt.year}"
-
-
-def _mail(lines: list[str], link_label: str, link: str, to: str) -> tuple[str, str]:
-    """A short plain message from StateGov: paragraphs, one link, the footer."""
-    body_text = "\n\n".join([*lines, f"{link_label}: {link}"])
-    body_text += "\n\n" + "\n".join(notifier._footer_text_lines(to))
-    paras = "".join(
-        f'<p style="margin:0 0 14px;white-space:pre-wrap;">{_esc(p)}</p>' for p in lines
-    )
-    html = (
-        '<div style="font-family:Helvetica Neue,Arial,sans-serif;font-size:16px;line-height:1.5;'
-        'color:#14161A;max-width:560px;">'
-        f"{paras}"
-        f'<p style="margin:0 0 14px;"><a href="{_esc(link)}" style="color:#14161A;font-weight:600;">'
-        f"{_esc(link_label)}</a></p>"
-        f"{notifier._footer_html(to)}</div>"
-    )
-    return html, body_text
 
 
 async def _org_name_for(db: AsyncSession, tenant_key: str | None) -> str | None:
@@ -224,28 +209,44 @@ async def _org_name_for(db: AsyncSession, tenant_key: str | None) -> str | None:
         return None
 
 
-async def _email_invitation(db: AsyncSession, row: dict[str, Any], bill: dict[str, Any]) -> bool:
+async def _email_invitation(
+    db: AsyncSession, row: dict[str, Any], bill: dict[str, Any], sender: dict[str, str | None]
+) -> str:
+    """Email one reviewer their link. Its org mail status, or "off"."""
     if not email_ready():
-        return False
+        return "off"
     to = normalize_email(row["email"])
-    if await notifier.is_suppressed(db, to):
-        return False
-    from ..org_mail import templates
-
     r = templates.review_invitation_email(
         to=to,
         first_name=_first_name(row.get("name")),
         sender_name=row["sender_name"],
         org_name=bill.get("org_name"),
         bill_id=bill["bill_id"],
-        bill_title=_clean_line(bill.get("title"), 160),
+        bill_title=bill.get("title"),
         question=row.get("question"),
         note=row.get("note"),
         link=_review_link(row["token"]),
         expires_text=_day(row["expires_at"]),
         pdf_url=bill.get("pdf_url"),
     )
-    return await _deliver(to, r.subject, r.html, r.text)
+    return await _deliver(
+        db,
+        Message(
+            kind="review_invitation",
+            dedupe_key=f"review_invitation:{row['id']}",
+            to=to,
+            subject=r.subject,
+            html=r.html,
+            text=r.text,
+            owner_key=sender["owner_key"],
+            org_id=sender["org_id"],
+            org_name=bill.get("org_name"),
+            reply_to=sender["email"],
+            from_person=row["sender_name"],
+            items=[str(row["id"])],
+            meta={"bill": bill["bill_id"]},
+        ),
+    )
 
 
 def _first_name(name: str | None) -> str | None:
@@ -257,8 +258,6 @@ def _first_name(name: str | None) -> str | None:
 
 def _feedback_link(row: dict[str, Any]) -> str:
     """The sender's own page for one send's replies, opened at that bill's feedback."""
-    from ..org_mail import templates
-
     route = f"#/bill/{row['session_code']}:{row['bill_number']}?feedback={row['request_id']}"
     try:
         return templates.app_url(route)
@@ -268,14 +267,17 @@ def _feedback_link(row: dict[str, Any]) -> str:
 
 async def _notify_sender(db: AsyncSession, recipient_id: uuid.UUID, comment: dict[str, Any]) -> bool:
     """Email the sender that a comment came back, at most once per window per
-    recipient. Needs the flag, the sender's own email opt-in and an address."""
+    recipient. Needs the flag, the sender's own email opt-in and an address.
+    Reply-To is the address the sender typed for that reviewer, never one given
+    on the public page."""
     if not email_ready():
         return False
     row = (
         await db.execute(
             text(
                 """
-                SELECT u.email, u.email_enabled, rr.sender_notified_at, b.bill_id AS bill_number,
+                SELECT u.email, u.email_enabled, u.clerk_user_id, r.sender_tenant_key,
+                       rr.sender_notified_at, b.bill_id AS bill_number,
                        rr.email AS recipient_email, rr.name AS recipient_name,
                        s.code AS session_code, r.id AS request_id
                 FROM review_recipients rr
@@ -296,13 +298,31 @@ async def _notify_sender(db: AsyncSession, recipient_id: uuid.UUID, comment: dic
     if last is not None and datetime.now(UTC) - last < SENDER_NOTICE_EVERY:
         return False
     to = normalize_email(row["email"])
-    if await notifier.is_suppressed(db, to):
-        return False
     who = comment.get("reviewer_name") or row["recipient_name"] or row["recipient_email"]
     where = comment.get("where") or "the bill"
-    lines = [f"{who} commented on {row['bill_number']}, {where}:", comment["body"][:600]]
-    html, body_text = _mail(lines, "Read the comments", _feedback_link(dict(row)), to)
-    ok = await _deliver(to, f"{who} commented on {row['bill_number']}", html, body_text)
+    r = templates.review_comment_email(
+        to=to, who=who, bill_id=row["bill_number"], where=where, comment=comment["body"][:600],
+        link=_feedback_link(dict(row)), settings_url=templates.app_url("#/settings?section=alerts"),
+    )
+    tenant = row["sender_tenant_key"] or ""
+    org_id = tenant[4:] if tenant.startswith("org:") else None
+    st = await _deliver(
+        db,
+        Message(
+            kind="review_comment",
+            dedupe_key=f"review_comment:{comment['id']}",
+            to=to,
+            subject=r.subject,
+            html=r.html,
+            text=r.text,
+            owner_key=f"user:{row['clerk_user_id']}",
+            org_id=org_id,
+            reply_to=row["recipient_email"],
+            items=[str(recipient_id)],
+            meta={"bill": row["bill_number"]},
+        ),
+    )
+    ok = st == "sent"
     if ok:
         await db.execute(
             text("UPDATE review_recipients SET sender_notified_at = now() WHERE id = :rid"),
@@ -410,10 +430,12 @@ class ReviewIn(BaseModel):
     question: str | None = Field(default=None, max_length=QUESTION_MAX * 2)
     # Used only when the account has no name on file.
     sender_name: str | None = Field(default=None, max_length=200)
-    # "feedback": an expert-feedback request from StateGov One. Its invitation
-    # goes through organization mail (org_mail: logged, dry run and kill switch,
-    # sent as "StateGov One for <organization>"), whatever REVIEW_EMAIL_ENABLED says.
+    # "feedback": an expert-feedback request from the app, answered with a stance.
+    # Its invitation goes out whatever REVIEW_EMAIL_ENABLED says; organization
+    # mail's own mode, kill switch and allowlist still apply.
     purpose: str | None = Field(default=None, pattern="^(review|feedback)$")
+    # False: create the links and email nobody. The sender passes them on.
+    send_email: bool = True
     # The answer-by day as the reader sees it, for the email ("Friday, Nov 20").
     due_text: str | None = Field(default=None, max_length=60)
     # The bill as the sender saw it, for "amended since review". Left out, the
@@ -513,7 +535,7 @@ async def create_review(body: ReviewIn, claims: Claims, db: DbSession) -> dict:
     sender_name = (
         await _clerk_name(sub)
         or _clean_line(body.sender_name, NAME_MAX)
-        or "A StateGov reader"
+        or UNNAMED_SENDER
     )
     note = _clean(body.note, NOTE_MAX)
     question = _clean(body.question, QUESTION_MAX)
@@ -555,7 +577,8 @@ async def create_review(body: ReviewIn, claims: Claims, db: DbSession) -> dict:
     await org_audit.record(
         db, _owner(claims), sub, "review.send", role=ws.role, object_type="review",
         object_id=request_id,
-        detail={"bill": bill.bill_id, "recipients": len(rows), "purpose": body.purpose or "review"},
+        detail={"bill": bill.bill_id, "recipients": len(rows), "purpose": body.purpose or "review",
+                "emailed": body.send_email},
     )
     await db.commit()
 
@@ -567,9 +590,17 @@ async def create_review(body: ReviewIn, claims: Claims, db: DbSession) -> dict:
     }
     # The send's own response carries every link, sealed copy or not.
     fresh = {row["id"]: row["token"] for row in rows}
-    if body.purpose == "feedback":
-        from ..org_mail import api as org_mail_api
+    from ..org_mail import api as org_mail_api
 
+    if not body.send_email:
+        out = await _one(db, user.id, request_id, fresh)
+        out["mail"] = {
+            "mode": org_mail_api.mode(),
+            "status": {str(row["id"]): "link_only" for row in rows},
+        }
+        out["email_sent"] = False
+        return out
+    if body.purpose == "feedback":
         statuses = await org_mail_api.feedback_requests(
             db, claims, rows, bill_info, due_text=_clean_line(body.due_text, 60)
         )
@@ -577,17 +608,26 @@ async def create_review(body: ReviewIn, claims: Claims, db: DbSession) -> dict:
         out["mail"] = {"mode": org_mail_api.mode(), "status": statuses}
         out["email_sent"] = any(v == "sent" for v in statuses.values())
         return out
+    org = active_org_id(claims)
+    sender = {"owner_key": f"user:{sub}", "org_id": org, "email": user.email}
+    statuses = {}
     for row in rows:
         try:
-            if await _email_invitation(db, row, bill_info):
+            st = await _email_invitation(db, row, bill_info, sender)
+            statuses[str(row["id"])] = st
+            if st == "sent":
                 await db.execute(
                     text("UPDATE review_recipients SET emailed_at = now(), updated_at = now() WHERE id = :id"),
                     {"id": row["id"]},
                 )
                 await db.commit()
         except Exception:
+            statuses[str(row["id"])] = "failed"
             logger.exception("review invitation send failed")
-    return await _one(db, user.id, request_id, fresh)
+    out = await _one(db, user.id, request_id, fresh)
+    out["mail"] = {"mode": org_mail_api.mode(), "status": statuses}
+    out["email_sent"] = any(v == "sent" for v in statuses.values())
+    return out
 
 
 # ---------------------------------------------------------------------------
@@ -1227,7 +1267,7 @@ async def public_comment(token: str, body: CommentIn, request: Request, db: DbSe
     try:
         if await _notify_sender(
             db, row["recipient_id"],
-            {"body": text_body, "reviewer_name": name, "where": _where(kind, page, line, section)},
+            {"id": comment_id, "body": text_body, "reviewer_name": name, "where": _where(kind, page, line, section)},
         ):
             await db.commit()
     except Exception:

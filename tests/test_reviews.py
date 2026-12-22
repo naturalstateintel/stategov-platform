@@ -1,8 +1,8 @@
 """Bill reviews (api/reviews.py): send a bill to anyone, they comment with no login.
 
 Every test runs against the real routes and the test database. Mail never
-leaves the process: `reviews._deliver` is replaced by a fake that records what
-would have been sent, and the tests prove it records nothing while
+leaves the process: org mail's one Resend call is replaced by a fake that records
+what would have been sent, and the tests prove it records nothing while
 REVIEW_EMAIL_ENABLED is off.
 """
 
@@ -22,6 +22,7 @@ from legtrack_platform.api import reviews, tenant_watch
 from legtrack_platform.auth import get_clerk_claims, get_clerk_user_id, get_or_create_user
 from legtrack_platform.config import get_settings
 from legtrack_platform.main import app
+from legtrack_platform.org_mail import send
 from legtrack_platform.review_text import bill_lines, find_line, find_section
 from legtrack_platform.review_tokens import seal, token_hash, unseal
 from tests.conftest import TEST_DB_DSN
@@ -55,15 +56,15 @@ class FakeMail:
     def __init__(self) -> None:
         self.sent: list[dict] = []
 
-    async def __call__(self, to, subject, html, text_body) -> bool:
-        self.sent.append({"to": to, "subject": subject, "html": html, "text": text_body})
-        return True
+    async def __call__(self, payload, idem):
+        self.sent.append({**payload, "to": payload["to"][0], "idem": idem})
+        return True, f"re_{len(self.sent)}", None
 
 
 @pytest.fixture
 def mail(monkeypatch) -> FakeMail:
     fake = FakeMail()
-    monkeypatch.setattr(reviews, "_deliver", fake)
+    monkeypatch.setattr(send, "resend_post", fake)
 
     async def _no_name(_sub):
         return None
@@ -79,9 +80,12 @@ def email_on(monkeypatch):
     """Turn review mail on for one test, with a fake Resend key. The fake
     sender still catches every message."""
     s = get_settings().model_copy(
-        update={"review_email_enabled": True, "resend_api_key": "re_test_fake"}
+        update={"review_email_enabled": True, "resend_api_key": "re_test_fake",
+                "org_mail_mode": "live", "org_mail_kill": False, "org_mail_only_to": "",
+                "alert_email_only_to": ""}
     )
     monkeypatch.setattr(reviews, "get_settings", lambda: s)
+    monkeypatch.setattr(send, "get_settings", lambda: s)
     return s
 
 
@@ -619,9 +623,98 @@ async def test_sender_notice_needs_their_email_turned_on(as_caller, mail, email_
     assert [m["to"] for m in mail.sent] == [f"sender-{run}@example.com"]
     assert "page 2, line 2" in mail.sent[0]["text"] and "Second thought." in mail.sent[0]["text"]
 
+    # A reply goes to the reviewer. The note carries no signed link a reply would quote.
+    note = mail.sent[0]
+    assert note["reply_to"] == "ann@example.com" and note["from"].startswith("StateGov <")
+    assert "List-Unsubscribe" in note["headers"]
+    for part in (note["text"], note["html"]):
+        assert "unsubscribe?token=" not in part and "review.html" not in part
+        assert "Email settings" in part
+
     # A third comment inside the window does not mail again.
     assert endpoint_client.post(pub, json={"body": "Third."}).status_code == 201
     assert len(mail.sent) == 1
+
+
+def test_typed_line_breaks_survive_in_the_html_part():
+    from legtrack_platform.org_mail.templates import review_comment_email
+
+    r = review_comment_email(
+        to="a@example.com", who="Ann", bill_id="HB1", where="the bill", comment="One <b>\nTwo",
+        link="https://app.stategov.io/", settings_url="https://app.stategov.io/",
+    )
+    assert "One &lt;b&gt;<br>Two" in r.html and "One <b>\nTwo" in r.text
+
+
+async def _account(sub: str, email: str) -> None:
+    await _sql("INSERT INTO users (id, clerk_user_id, email) VALUES ($1, $2, $3) "
+               "ON CONFLICT (clerk_user_id) DO UPDATE SET email = $3", uuid.uuid4(), sub, email)
+
+
+@pytest.mark.parametrize("purpose", ["review", "feedback"])
+@pytest.mark.asyncio
+async def test_a_request_reads_as_person_to_person_mail(as_caller, mail, email_on, review_seed, purpose):
+    run, seed = review_seed
+    sub = f"user_rv_{run}"
+    c = as_caller(sub)
+    await _account(sub, f"sam-{run}@sender.example")
+    r = _send(c, seed, [f"ann-{run}@reader.example"], sender_name='Sam "S", Lee', purpose=purpose)
+    assert r.status_code == 201, r.text
+    (m,) = mail.sent
+    assert m["from"].startswith("Sam S Lee via StateGov <")
+    assert m["reply_to"] == f"sam-{run}@sender.example"
+    assert "headers" not in m  # not a subscription: no List-Unsubscribe
+    assert m["idem"].startswith("orgmail-")
+    # Both parts are complete, and the opt-out is visible in each.
+    link = r.json()["recipients"][0]["link"]
+    for part in (m["text"], m["html"]):
+        assert link in part and seed["measure"] in part
+        assert "Unsubscribe from StateGov email" in part and "/api/email/unsubscribe?token=" in part
+        assert "\u2014" not in part
+    assert r.json()["mail"]["status"] == {r.json()["recipients"][0]["id"]: "sent"}
+
+
+@pytest.mark.asyncio
+async def test_a_colleague_or_your_own_address_never_sees_a_familiar_name_on_outside_mail(
+    as_caller, mail, email_on, review_seed
+):
+    run, seed = review_seed
+    sub, me = f"user_rv_{run}", f"sam-{run}@office.example"
+    c = as_caller(sub)
+    await _account(sub, me)
+    assert _send(c, seed, [f"ann-{run}@office.example", me], sender_name="Sam Lee").status_code == 201
+    by = {m["to"]: m for m in mail.sent}
+    assert all(m["from"].startswith("StateGov <") for m in by.values())
+    assert by[f"ann-{run}@office.example"]["reply_to"] == me
+    assert "reply_to" not in by[me]
+
+
+@pytest.mark.parametrize("purpose", ["review", "feedback"])
+@pytest.mark.asyncio
+async def test_links_without_email(as_caller, mail, email_on, endpoint_client, review_seed, purpose):
+    run, seed = review_seed
+    c = as_caller(f"user_rv_{run}")
+    r = _send(c, seed, ["ann@example.com", "bo@example.com"], purpose=purpose, send_email=False)
+    assert r.status_code == 201, r.text
+    body = r.json()
+    assert mail.sent == [] and body["email_sent"] is False
+    assert set(body["mail"]["status"].values()) == {"link_only"}
+    links = [x["link"] for x in body["recipients"]]
+    assert len(set(links)) == 2 and all(x["emailed_at"] is None for x in body["recipients"])
+    ids = [x["id"] for x in body["recipients"]]
+    assert await _sql("SELECT 1 FROM org_mail_sends WHERE items && $1::text[]", ids) == []
+    for link in links:
+        assert endpoint_client.get(f"/api/reviews/public/{_token(link)}").status_code == 200
+
+
+@pytest.mark.asyncio
+async def test_alert_allowlist_still_holds_review_mail(as_caller, mail, email_on, monkeypatch, review_seed):
+    run, seed = review_seed
+    s = email_on.model_copy(update={"alert_email_only_to": "ok@example.com"})
+    monkeypatch.setattr(reviews, "get_settings", lambda: s)
+    body = _send(as_caller(f"user_rv_{run}"), seed, ["ok@example.com", "other@example.com"]).json()
+    assert [m["to"] for m in mail.sent] == ["ok@example.com"]
+    assert sorted(body["mail"]["status"].values()) == ["held", "sent"]
 
 
 def test_email_ready_needs_flag_key_and_secret(monkeypatch):

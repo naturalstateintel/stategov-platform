@@ -22,6 +22,11 @@ Every message goes through `deliver`. In order:
    dedupe_key, the RFC 8058 unsubscribe headers, a plain-text part, and the
    sender shown as "StateGov on behalf of <organization>".
 
+A PERSONAL_KINDS message is one person asking another about one bill, not
+subscription mail: it is shown as "<member> via StateGov" with Reply-To set to
+that member, and has no List-Unsubscribe headers. The visible opt-out stays in
+its footer and suppression still stops it.
+
 killed, held and dry_run are final, so turning mail on later never replays a
 backlog of stale alerts.
 """
@@ -80,7 +85,16 @@ KINDS = (
     # Clerk's own email (ORG_MAIL_MEMBER_INVITES, api/org_members.py). Anything
     # short of "sent" falls back to Clerk's email, so nobody goes uninvited.
     "member_invite",
+    # A bill review request (POST /api/reviews without purpose "feedback") and
+    # the note to its sender that a comment came back. Also behind
+    # REVIEW_EMAIL_ENABLED and ALERT_EMAIL_ONLY_TO (api/reviews.py).
+    "review_invitation",
+    "review_comment",
 )
+# One member writing to one person about one bill.
+PERSONAL_KINDS = ("feedback_request", "feedback_nudge", "review_invitation")
+# The sender name on a review whose account has no name on file.
+UNNAMED_SENDER = "A StateGov reader"
 # Kinds behind the pilot gate (ORG_MAIL_NEW_KINDS_ONLY_TO) as well as every other rule.
 NEW_KINDS = ("agenda_now", "evening_digest", "member_signin_link")
 # Alert mail: sent only when the owning workspace's plan includes alerts_email.
@@ -95,6 +109,7 @@ PLAN_KINDS = (
 PLAN_NOT_ENTITLED = "plan_not_entitled"
 
 _NAME_BAD = re.compile(r'[\r\n"<>\\]')
+_PERSON_BAD = re.compile(r"[,;:()\[\]@]")
 _HEADER_CRLF = re.compile(r"[\r\n]+")
 
 
@@ -114,6 +129,8 @@ class Message:
     org_id: str | None = None
     org_name: str | None = None
     reply_to: str | None = None
+    # PERSONAL_KINDS only: the member who sent it, by name.
+    from_person: str | None = None
     items: list[str] = field(default_factory=list)
     meta: dict[str, Any] = field(default_factory=dict)
 
@@ -130,6 +147,23 @@ def from_name(org_name: str | None) -> str:
     base = get_settings().org_mail_from_name or "StateGov"
     org = _NAME_BAD.sub("", (org_name or "").strip())[:80]
     return f"{base} on behalf of {org}" if org else base
+
+
+def _domain(email: str | None) -> str:
+    return normalize_email(email or "").rpartition("@")[2]
+
+
+def personal_from_name(m: Message) -> str:
+    """'<member> via StateGov'. Inside one mail domain it is only 'StateGov': an
+    outside address carrying a colleague's or the reader's own name is what
+    impersonation filters look for, and the subject already names the member."""
+    base = get_settings().org_mail_from_name or "StateGov"
+    if m.reply_to and _domain(m.reply_to) == _domain(m.to):
+        return base
+    person = " ".join(_PERSON_BAD.sub(" ", _NAME_BAD.sub("", m.from_person or "")).split())[:80]
+    if not person or person == UNNAMED_SENDER:
+        return from_name(m.org_name)
+    return f"{person} via {base}"
 
 
 def _only_to() -> set[str]:
@@ -311,15 +345,21 @@ async def deliver(db: AsyncSession, m: Message) -> str:
     if not s.resend_api_key or not s.email_link_secret:
         await _finish(db, rid, "failed", error="Resend key or email link secret missing")
         return "failed"
+    personal = m.kind in PERSONAL_KINDS
+    sender = personal_from_name(m) if personal else from_name(m.org_name)
     payload: dict[str, Any] = {
-        "from": f"{from_name(m.org_name)} <{s.org_mail_from_email or s.resend_from_email}>",
+        "from": f"{sender} <{s.org_mail_from_email or s.resend_from_email}>",
         "to": [m.to],
         "subject": m.subject,
         "html": m.html,
         "text": m.text,
-        "headers": notifier._unsubscribe_headers(m.to),
     }
-    if m.reply_to:
+    if not personal:
+        payload["headers"] = notifier._unsubscribe_headers(m.to)
+    # Someone who sends a review to themselves has nobody else to reply to.
+    if m.reply_to and not (
+        m.kind in (*PERSONAL_KINDS, "review_comment") and normalize_email(m.reply_to) == m.to
+    ):
         payload["reply_to"] = normalize_email(m.reply_to)
     ok, pid, err = await resend_post(payload, idempotency_key(m.dedupe_key))
     await _finish(db, rid, "sent" if ok else "failed", error=err, provider_id=pid)

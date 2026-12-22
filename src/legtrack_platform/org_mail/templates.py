@@ -120,6 +120,10 @@ class Footer:
     # A preview is shown to whoever asked for it, not to `to`, so it must not
     # carry a credential signed for `to`. Delivery is the only path that mints one.
     preview: bool = False
+    # False for mail whose reader has an account and is likely to reply: a reply
+    # quotes the footer, and the signed link in it would go to someone else.
+    # `change_url` is then the way out, behind sign-in.
+    signed_unsubscribe: bool = True
 
 
 # Stands in for the signed unsubscribe link in a preview. Not actionable.
@@ -169,7 +173,6 @@ def _brand(org_name: str | None, what: str) -> str:
 
 
 def _footer_html(f: Footer) -> str:
-    unsub = _unsub_link(f)
     why = sentence(f.why)
     label = f.change_label.rstrip(".")
     change = (
@@ -179,9 +182,13 @@ def _footer_html(f: Footer) -> str:
     )
     note = f" {e(f.change_note)}" if f.change_note else ""
     postal = get_settings().org_mail_postal_address
+    leave = (
+        f'<br><a href="{e(_unsub_link(f))}" style="{S["a2"]}">Unsubscribe from StateGov email</a>'
+        if f.signed_unsubscribe
+        else ""
+    )
     return (
-        f'<p style="{S["foot"]}">Why you got this: {e(why)}<br>{change}.{note}<br>'
-        f'<a href="{e(unsub)}" style="{S["a2"]}">Unsubscribe from StateGov email</a>'
+        f'<p style="{S["foot"]}">Why you got this: {e(why)}<br>{change}.{note}{leave}'
         + (f"<br>{e(postal)}" if postal else "")
         + "</p>"
     )
@@ -194,19 +201,21 @@ def _footer_text(f: Footer) -> list[str]:
     out.append(f"{label}: {f.change_url}" if f.change_url else f"{label}.")
     if f.change_note:
         out.append(f.change_note)
-    out.append(f"Unsubscribe from StateGov email: {_unsub_link(f)}")
+    if f.signed_unsubscribe:
+        out.append(f"Unsubscribe from StateGov email: {_unsub_link(f)}")
     if postal:
         out.append(postal)
     return out
 
 
-def _page(subject: str, brand: str, inner: str, f: Footer) -> str:
+def _page(subject: str, brand: str | None, inner: str, f: Footer) -> str:
+    head = f'<p style="{S["brand"]}">{e(brand)}</p>' if brand else ""
     return (
         '<!doctype html><html><head><meta charset="utf-8">'
         '<meta name="viewport" content="width=device-width">'
         f"<title>{e(subject)}</title></head>"
         f'<body style="{S["body"]}"><div style="{S["wrap"]}">'
-        f'<p style="{S["brand"]}">{e(brand)}</p>{inner}{_footer_html(f)}</div></body></html>'
+        f"{head}{inner}{_footer_html(f)}</div></body></html>"
     )
 
 
@@ -342,6 +351,51 @@ def amendment_email(
 # ---------------------------------------------------------------------------
 
 
+def _short_title(title: str | None, most: int = 140) -> str:
+    """The official title, cut at a word when it runs long."""
+    t = " ".join((title or "").split())
+    if len(t) <= most:
+        return t
+    return t[: most - 3].rsplit(" ", 1)[0].rstrip(" ,;:.") + "..."
+
+
+def _lines(value: str) -> str:
+    """Typed text, escaped, with its line breaks kept."""
+    return "<br>".join(e(x) for x in value.splitlines())
+
+
+def _letter(
+    subject: str, paras: list[str], link_label: str, link: str, pdf_url: str | None, f: Footer
+) -> Rendered:
+    """One person's message to another: paragraphs, one link, the footer. No
+    heading or banner, so both parts read the same."""
+    safe_pdf = _safe_https(pdf_url)
+    inner = (
+        "".join(f'<p style="{S["p"]}">{_lines(p)}</p>' for p in paras)
+        + f'<p style="{S["p"]}"><a href="{e(link)}" style="{S["a"]}">{e(link_label)}</a></p>'
+        + _official_pdf_html(safe_pdf)
+    )
+    links = [f"{link_label}: {link}"]
+    if safe_pdf:
+        links.append(f"Official PDF: {safe_pdf}")
+    body = "\n\n".join([*paras, *links]) + "\n" + "\n".join(_footer_text(f))
+    return Rendered(subject, _page(subject, None, inner, f), body)
+
+
+def _ask_footer(to: str, sender_name: str, bill_id: str) -> Footer:
+    return Footer(
+        to=to,
+        why=f"{sender_name} asked you about {bill_id} through StateGov.",
+        change_label=f"To stop these requests, tell {sender_name}",
+    )
+
+
+def _no_account(expires_text: str | None) -> str:
+    return "You do not need an account." + (
+        f" The link works until {expires_text}." if expires_text else ""
+    )
+
+
 def feedback_email(
     kind: str,
     *,
@@ -360,49 +414,30 @@ def feedback_email(
 ) -> Rendered:
     """kind 'request' (the first message) or 'nudge' (the reminder). `pdf_url`
     is ArkLeg's official FTPDocument PDF, shown under the answer link."""
+    who = f"{sender_name} at {org_name}" if org_name else sender_name
     hi = greeting(first_name)
     if kind == "nudge":
         subject = f"Reminder: how does {bill_id} affect us?"
         paras = [
             hi,
-            f"A reminder from {sender_name}: they asked how {bill_id} affects your area"
+            f"A reminder from {who}: they asked how {bill_id} affects your area"
             + (f". Please answer by {sentence(due_text)}" if due_text else "."),
             "It takes about a minute. Pick one answer and add a comment if you have one.",
         ]
-        what = "Reminder"
     else:
         subject = f"{sender_name} asked how {bill_id} affects your area"
+        title = _short_title(bill_title)
         paras = [
             hi,
-            f"{sender_name} asked for your view on {bill_id}"
-            + (f", {sentence(bill_title)}" if bill_title and bill_title.strip() else "."),
+            f"{who} asked for your view on {bill_id}" + (f", {sentence(title)}" if title else "."),
         ]
         if question:
             paras.append(question)
         if note:
             paras.append(note)
-        paras.append(
-            "Answer on the StateGov website. You do not need an account."
-            + (f" The link works until {expires_text}." if expires_text else "")
-        )
-        what = "Expert feedback"
-    f = Footer(
-        to=to,
-        why=f"{sender_name} asked you about {bill_id} through StateGov.",
-        change_label=f"To stop these requests, tell {sender_name}",
-    )
-    safe_pdf = _safe_https(pdf_url)
-    inner = (
-        f'<h1 style="{S["h1"]}">{e(subject)}</h1>'
-        + "".join(f'<p style="{S["p"]}">{e(p)}</p>' for p in paras)
-        + f'<p style="{S["p"]}"><a href="{e(link)}" style="{S["a"]}">Open the bill and answer</a></p>'
-        + _official_pdf_html(safe_pdf)
-    )
-    links = [f"Open the bill and answer: {link}"]
-    if safe_pdf:
-        links.append(f"Official PDF: {safe_pdf}")
-    body = "\n\n".join([*paras, *links]) + "\n" + "\n".join(_footer_text(f))
-    return Rendered(subject, _page(subject, _brand(org_name, what), inner, f), body)
+        paras.append(_no_account(expires_text))
+    f = _ask_footer(to, sender_name, bill_id)
+    return _letter(subject, paras, "Open the bill and answer", link, pdf_url, f)
 
 
 def _safe_https(url: str | None) -> str | None:
@@ -433,53 +468,36 @@ def review_invitation_email(
     expires_text: str | None,
     pdf_url: str | None = None,
 ) -> Rendered:
-    """A bill review request (POST /api/reviews): who asked, the bill as a card,
-    the sender's question and note set apart, and one button."""
-    subject = f"{sender_name} asked for your comments on {bill_id}"
+    """A bill review request (POST /api/reviews): who asked, the bill, their
+    question and note, and the reader's own link."""
     who = f"{sender_name} at {org_name}" if org_name else sender_name
-    paras = [greeting(first_name), f"{who} asked for your comments on this bill."]
-    card = (
-        f'<div style="{S["row"]};border-top:1px solid {RULE};margin:0 0 14px">'
-        f'<p style="{S["no_plain"]};margin:0">{e(bill_id)}</p>'
-        + (f'<p style="{S["title"]}">{e(sentence(bill_title))}</p>' if bill_title else "")
-        + "</div>"
+    title = _short_title(bill_title)
+    paras = [
+        greeting(first_name),
+        f"{who} asked for your comments on {bill_id}" + (f", {sentence(title)}" if title else "."),
+        *[x for x in (question, note) if x and x.strip()],
+        _no_account(expires_text),
+    ]
+    return _letter(
+        f"{sender_name} asked for your comments on {bill_id}",
+        paras, "Open the bill", link, pdf_url, _ask_footer(to, sender_name, bill_id),
     )
-    asks = [x for x in (question, note) if x and x.strip()]
-    callout = "".join(callout_html(x) for x in asks)
-    closing = "Read it and comment on the StateGov website. You do not need an account." + (
-        f" The link works until {expires_text}." if expires_text else ""
-    )
-    button = (
-        f'<p style="margin:20px 0"><a href="{e(link)}" style="display:inline-block;background:{INK};'
-        f"color:{PAPER};font-weight:600;font-size:15px;text-decoration:none;padding:12px 20px;"
-        f'border-radius:6px">Open the bill</a></p>'
-    )
-    safe_pdf = _safe_https(pdf_url)
-    pdf_html = (
-        f'<p style="{S["meta"]}"><a href="{e(safe_pdf)}" style="{S["a2"]}">Official PDF on arkleg.state.ar.us</a></p>'
-        if safe_pdf
-        else ""
-    )
+
+
+def review_comment_email(
+    *, to: str, who: str, bill_id: str, where: str, comment: str, link: str, settings_url: str
+) -> Rendered:
+    """To the sender of a review: a comment came back. Its Reply-To is the
+    reviewer, so nothing in the body is a credential."""
     f = Footer(
         to=to,
-        why=f"{sender_name} asked you about {bill_id} through StateGov.",
-        change_label=f"To stop these requests, tell {sender_name}",
+        why=f"{who} commented on a bill you sent for review.",
+        change_label="Email settings",
+        change_url=settings_url,
+        signed_unsubscribe=False,
     )
-    inner = (
-        f'<h1 style="{S["h1"]}">{e(subject)}</h1>'
-        + "".join(f'<p style="{S["p"]}">{e(p)}</p>' for p in paras)
-        + card
-        + callout
-        + f'<p style="{S["p"]}">{e(closing)}</p>'
-        + button
-        + pdf_html
-    )
-    lines = [*paras, bill_id + (f": {sentence(bill_title)}" if bill_title else ""), *asks, closing]
-    lines.append(f"Open the bill: {link}")
-    if safe_pdf:
-        lines.append(f"Official PDF: {safe_pdf}")
-    body = "\n\n".join(lines) + "\n" + "\n".join(_footer_text(f))
-    return Rendered(subject, _page(subject, _brand(org_name, "Comments requested"), inner, f), body)
+    paras = [f"{who} commented on {bill_id}, {where}:", comment]
+    return _letter(f"{who} commented on {bill_id}", paras, "Read the comments", link, None, f)
 
 
 # ---------------------------------------------------------------------------

@@ -59,9 +59,9 @@ def _no_clerk(monkeypatch):
 def review_mail(monkeypatch):
     sent: list = []
 
-    async def fake(to, subject, html, text_body):
-        sent.append((to, subject, html, text_body))
-        return True
+    async def fake(_db, m):
+        sent.append((m.to, m.subject, m.html, m.text))
+        return "sent"
 
     async def no_name(_sub):
         return None

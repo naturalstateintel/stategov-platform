@@ -12,7 +12,8 @@ A request is due at the end of its due day, America/Chicago. Two reminders:
 
 - pre_due_24h: each reviewer who has not answered gets one short note in the
   24 hours before the request is due, with their own review link. Not sent to
-  someone invited in the last INVITE_GRACE (they just got the invitation).
+  someone invited in the last INVITE_GRACE (they just got the invitation), or to
+  someone StateGov never emailed (the sender passed the link on themselves).
 - overdue_admin_digest: for each workspace with reviewers more than a day past
   due (and no more than OVERDUE_MAX past), one summary to each admin of the
   organization and to each request's sender (a sender who is not an admin
@@ -180,6 +181,8 @@ class Reviewer:
     sender_email: str | None
     bill_number: str
     bill_title: str | None
+    # False: StateGov never emailed the request (the sender passed the link on).
+    emailed: bool = True
 
     @property
     def respond_by(self) -> datetime:
@@ -222,7 +225,7 @@ _OPEN_REVIEWERS = text(
     )
     SELECT DISTINCT ON (rr.id)
            pe.tenant_key, pe.due, rr.id AS recipient_id, rr.request_id, rr.email, rr.name,
-           rr.token_sealed, rr.created_at AS invited_at,
+           rr.token_sealed, rr.created_at AS invited_at, rr.emailed_at IS NOT NULL AS emailed,
            r.sender_name, u.email AS sender_email,
            b.bill_id AS bill_number, b.title AS bill_title
     FROM people pe
@@ -263,6 +266,7 @@ async def open_reviewers(db: AsyncSession, now: datetime) -> list[Reviewer]:
                 sender_email=normalize_email(r["sender_email"]) if r["sender_email"] else None,
                 bill_number=plain(r["bill_number"], 40),
                 bill_title=plain(r["bill_title"], 160) or None,
+                emailed=r["emailed"],
             )
         )
     return out
@@ -272,7 +276,7 @@ def due_soon(reviewers: list[Reviewer], now: datetime) -> list[Reviewer]:
     return [
         x
         for x in reviewers
-        if now < x.respond_by <= now + PRE_DUE and x.invited_at <= now - INVITE_GRACE
+        if x.emailed and now < x.respond_by <= now + PRE_DUE and x.invited_at <= now - INVITE_GRACE
     ]
 
 
