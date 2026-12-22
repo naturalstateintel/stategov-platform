@@ -190,9 +190,14 @@ async def _scope():
         await engine.dispose()
 
 
+# Drawn without replacement: some tests here commit their session, so a repeat
+# would break the unique (jurisdiction, code) constraint.
+_CODES = iter(random.sample(range(3001, 9999, 2), 500))
+
+
 def _code() -> str:
     """A session code ArkLeg's pattern accepts and no other test uses."""
-    return f"{random.randrange(3001, 9999, 2)}R"
+    return f"{next(_CODES)}R"
 
 
 async def _session(db, code: str | None = None, jurisdiction: str = "AR") -> tuple[uuid.UUID, str]:

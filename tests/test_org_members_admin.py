@@ -66,6 +66,7 @@ class FakeClerk:
         self.calls: list[tuple[str, str, dict | None]] = []
         self.tokens: list[str] = []
         self.fail_members = False
+        self.unverified: set[str] = set()
         # email -> (HTTP status, Clerk error code) for an invitation Clerk refuses.
         self.invite_errors: dict[str, tuple[int, str]] = {}
 
@@ -116,7 +117,12 @@ class FakeClerk:
                 for i in ids if i in self.users
             ])
         if parts[:1] == ["users"] and len(parts) == 2 and parts[1] in self.users:
-            return httpx.Response(200, json={"id": parts[1], "created_at": 1_780_000_000_000})
+            status = "unverified" if parts[1] in self.unverified else "verified"
+            return httpx.Response(200, json={
+                "id": parts[1], "created_at": 1_780_000_000_000,
+                "email_addresses": [{"email_address": self.users[parts[1]]["email"],
+                                     "verification": {"status": status}}],
+            })
         if parts[:1] == ["users"] and parts[2:] == ["organization_memberships"]:
             uid = parts[1]
             data = [self._membership(o, uid) for o, v in self.orgs.items() if uid in v["members"]]
@@ -457,6 +463,10 @@ async def test_remove_member_keeps_the_last_admin(as_caller, firm, clerk):
     assert r.status_code == 200 and r.json() == {"ok": True, "user_id": firm["editor"]}
     assert r.headers["cache-control"] == "private, no-store"
     assert firm["editor"] not in clerk.orgs[org]["members"]
+    assert await _sql(
+        "SELECT 1 FROM mcp_revocations WHERE member_org=$1 AND member_user=$2",
+        org, firm["editor"],
+    )
     assert not await _sql(
         "SELECT 1 FROM org_alert_levels WHERE tenant_key = $1 AND person_key = $2",
         f"org:{org}", f"u:{firm['editor']}",
@@ -516,52 +526,8 @@ async def test_signin_link_only_for_this_organizations_members(as_caller, firm, 
     assert await _events(firm["org"]) == []
 
 
-async def test_signin_link_returns_url_and_never_stores_the_token(as_caller, firm, clerk):
-    c = as_caller(firm["admin"], firm["org"])
-    r = c.post(f"/api/org/members/{firm['editor']}/signin-link", json={"send_email": False})
-    assert r.status_code == 200, r.text
-    assert r.headers["cache-control"] == "private, no-store"
-    out = r.json()
-    token = clerk.tokens[-1]
-    assert out["ok"] is True and out["user_id"] == firm["editor"]
-    assert out["email"] == f"eli.{firm['run']}@firm.example"
-    assert out["expires_in_seconds"] == 3600 and out["emailed"] is False
-    u = urlparse(out["url"])
-    assert f"{u.scheme}://{u.netloc}{u.path}" == get_settings().org_member_signin_url
-    assert parse_qs(u.query)["__clerk_ticket"] == [token]
-    assert clerk.calls[-1] == (
-        "POST", "/v1/sign_in_tokens", {"user_id": firm["editor"], "expires_in_seconds": 3600})
-
-    events = await _events(firm["org"])
-    assert [(e["action"], e["object_type"], e["object_id"]) for e in events] == [
-        ("member.signin_link_sent", "member", firm["editor"])]
-    raw = await _sql("SELECT row_to_json(e)::text AS j FROM org_audit_events e WHERE tenant_key = $1",
-                     f"org:{firm['org']}")
-    assert token not in raw[0]["j"] and "__clerk_ticket" not in raw[0]["j"]
-    assert events[0]["detail"]["emailed"] is False
-    assert not await _sql("SELECT 1 FROM org_mail_sends WHERE org_id = $1", firm["org"])
-
-
-async def test_signin_link_email_respects_the_mail_gates(as_caller, firm, clerk, monkeypatch):
-    org = firm["org"]
-    c = as_caller(firm["admin"], org)
-
-    # Default dry run: logged, not sent.
-    r = c.post(f"/api/org/members/{firm['editor']}/signin-link", json={"send_email": True})
-    assert r.status_code == 200
-    assert r.json()["emailed"] is False and r.json()["mail_status"] == "dry_run"
-
-    # Kill switch.
-    _settings(monkeypatch, ORG_MAIL_KILL="true")
-    r = c.post(f"/api/org/members/{firm['editor']}/signin-link", json={"send_email": True})
-    assert r.json()["mail_status"] == "killed"
-
-    # Live, but the pilot gate is unset: held.
-    _settings(monkeypatch, ORG_MAIL_KILL="false", ORG_MAIL_MODE="live", RESEND_API_KEY="re_test_fake")
-    r = c.post(f"/api/org/members/{firm['editor']}/signin-link", json={"send_email": True})
-    assert r.json()["mail_status"] == "held"
-
-    # Live and open: sent through Resend with the link in the body only.
+def _mail_open(monkeypatch) -> list[dict]:
+    """Live mail with every gate open; returns the payloads handed to Resend."""
     sent: list[dict] = []
 
     async def _resend(payload, idem):
@@ -569,8 +535,78 @@ async def test_signin_link_email_respects_the_mail_gates(as_caller, firm, clerk,
         return True, "re_msg_1", None
 
     monkeypatch.setattr(org_mail_send, "resend_post", _resend)
-    _settings(monkeypatch, ORG_MAIL_NEW_KINDS_ONLY_TO="*")
-    r = c.post(f"/api/org/members/{firm['editor']}/signin-link", json={"send_email": True})
+    _settings(monkeypatch, ORG_MAIL_KILL="false", ORG_MAIL_MODE="live",
+              RESEND_API_KEY="re_test_fake", ORG_MAIL_NEW_KINDS_ONLY_TO="*")
+    return sent
+
+
+@pytest.mark.parametrize("body", [None, {"send_email": False}, {"send_email": True}])
+async def test_signin_link_goes_to_the_member_and_never_to_the_admin(
+    as_caller, firm, clerk, monkeypatch, body
+):
+    sent = _mail_open(monkeypatch)
+    c = as_caller(firm["admin"], firm["org"])
+    r = _call(c, "POST", f"/api/org/members/{firm['editor']}/signin-link", body)
+    assert r.status_code == 200, r.text
+    assert r.headers["cache-control"] == "private, no-store"
+    token = clerk.tokens[-1]
+    assert r.json() == {
+        "ok": True, "user_id": firm["editor"], "email": f"eli.{firm['run']}@firm.example",
+        "expires_in_seconds": 3600, "emailed": True, "mail_status": "sent",
+    }
+    assert token not in r.text and "__clerk_ticket" not in r.text
+    assert ("POST", "/v1/sign_in_tokens",
+            {"user_id": firm["editor"], "expires_in_seconds": 3600}) in clerk.calls
+    assert [x["to"] for x in sent] == [[f"eli.{firm['run']}@firm.example"]]
+    link = next(w for w in sent[0]["text"].split() if "__clerk_ticket" in w)
+    u = urlparse(link)
+    assert f"{u.scheme}://{u.netloc}{u.path}" == get_settings().org_member_signin_url
+    assert parse_qs(u.query)["__clerk_ticket"] == [token]
+
+    events = await _events(firm["org"])
+    assert [(e["action"], e["object_type"], e["object_id"]) for e in events] == [
+        ("member.signin_link_sent", "member", firm["editor"])]
+    raw = await _sql("SELECT row_to_json(e)::text AS j FROM org_audit_events e WHERE tenant_key = $1",
+                     f"org:{firm['org']}")
+    assert token not in raw[0]["j"] and "__clerk_ticket" not in raw[0]["j"]
+
+
+async def test_signin_link_needs_the_members_own_verified_email(as_caller, firm, clerk, monkeypatch):
+    sent = _mail_open(monkeypatch)
+    clerk.unverified.add(firm["editor"])
+    r = as_caller(firm["admin"], firm["org"]).post(f"/api/org/members/{firm['editor']}/signin-link")
+    assert r.status_code == 409 and r.json()["detail"]["code"] == "no_verified_email"
+    assert clerk.tokens == [] and sent == []
+
+
+async def test_signin_link_is_rate_limited_per_member(as_caller, firm, clerk, monkeypatch):
+    sent = _mail_open(monkeypatch)
+    c = as_caller(firm["admin"], firm["org"])
+    path = f"/api/org/members/{firm['editor']}/signin-link"
+    assert [c.post(path).status_code for _ in range(6)] == [200] * 5 + [429]
+    assert len(clerk.tokens) == len(sent) == 5
+    assert c.post(f"/api/org/members/{firm['viewer']}/signin-link").status_code == 200
+
+
+async def test_signin_link_email_respects_the_mail_gates(as_caller, firm, clerk, monkeypatch):
+    org = firm["org"]
+    c = as_caller(firm["admin"], org)
+    path = f"/api/org/members/{firm['editor']}/signin-link"
+
+    def not_sent():
+        r = c.post(path)
+        assert r.status_code == 409 and r.json()["detail"]["code"] == "signin_link_not_sent"
+        assert clerk.tokens[-1] not in r.text
+
+    not_sent()  # Default dry run: logged, not sent.
+    _settings(monkeypatch, ORG_MAIL_KILL="true")
+    not_sent()  # Kill switch.
+    _settings(monkeypatch, ORG_MAIL_KILL="false", ORG_MAIL_MODE="live", RESEND_API_KEY="re_test_fake")
+    not_sent()  # Live, but the pilot gate is unset: held.
+
+    # Live and open: sent through Resend with the link in the body only.
+    sent = _mail_open(monkeypatch)
+    r = c.post(path)
     assert r.status_code == 200
     assert r.json()["emailed"] is True and r.json()["mail_status"] == "sent"
     token = clerk.tokens[-1]

@@ -68,6 +68,7 @@ from .follows import (
     get_follows,
     put_group,
     put_group_alerts,
+    read_org_follows,
 )
 
 router = APIRouter(tags=["follows-service"])
@@ -154,7 +155,7 @@ async def _service_workspace(
             },
             headers=NO_STORE,
         )
-    role = await org_roles.clerk_member_role(org, user_id)
+    role = await org_roles.fresh_member_role(db, org, user_id)
     if role is None:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
@@ -164,7 +165,6 @@ async def _service_workspace(
             },
             headers=NO_STORE,
         )
-    role = await org_roles.lower_to_viewer(org, user_id, role) or "viewer"
     return Workspace(
         tenant_key=f"org:{org}",
         user_id=user_id,
@@ -228,12 +228,14 @@ async def service_get_follows(
 ) -> FollowsOut | JSONResponse:
     if denial is not None:
         return denial
-    effective_claims, _ws = await _resolve_follows_scope(
+    effective_claims, ws = await _resolve_follows_scope(
         request, db, claims, x_stategov_acting_org, scope
     )
-    if scope == "org":
+    if ws is not None:
         response.headers.update(NO_STORE)
-    return await get_follows(effective_claims, db, scope=scope)
+        # Keep the verified role for this read instead of resolving it again.
+        return await read_org_follows(db, ws)
+    return await get_follows(effective_claims, db, scope="user")
 
 
 @router.put("/service/follows/groups/{group_id}", response_model=GroupWriteOut)

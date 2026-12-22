@@ -483,7 +483,7 @@ async def test_labels_for_a_carried_tenant(endpoint_client, monkeypatch):
     )
     run = _run()
     legacy, other = str(uuid.uuid4()), str(uuid.uuid4())
-    owner = f"org:org_l_{run}"
+    owner = f"org:org_l{run}"
     mine, theirs = str(uuid.uuid4()), str(uuid.uuid4())
     conn = await asyncpg.connect(TEST_DB_DSN)
     try:
@@ -503,7 +503,16 @@ async def test_labels_for_a_carried_tenant(endpoint_client, monkeypatch):
     finally:
         await conn.close()
 
-    svc = {"x-stateleg-feed-token": "feed"}
+    async def role(org, user, *, fresh):
+        return "viewer"
+
+    async def cleared(db, claims):
+        return claims
+
+    monkeypatch.setattr(tenant_changes.org_roles, "clerk_member_role", role)
+    monkeypatch.setattr(tenant_changes, "recheck_restricted_org", cleared)
+    svc = {"x-stateleg-feed-token": "feed", "x-stategov-acting-org": owner[4:],
+           "x-stategov-acting-user": "user_testmember123"}
     r = endpoint_client.get(
         f"/api/follows/labels?tenant={legacy}&ids={mine},{theirs},nope", headers=svc
     )
@@ -525,8 +534,7 @@ async def test_labels_for_a_carried_tenant(endpoint_client, monkeypatch):
     r = endpoint_client.get(
         f"/api/follows/labels?tenant={uuid.uuid4()}&ids={mine}", headers=svc
     )
-    assert r.status_code == 200
-    assert r.json() == {}
+    assert r.status_code == 403
     assert endpoint_client.get(
         f"/api/follows/labels?tenant={legacy}&ids=", headers=svc
     ).status_code == 400
@@ -555,7 +563,16 @@ async def test_labels_for_an_org_owner(endpoint_client, monkeypatch):
     finally:
         await conn.close()
 
-    svc = {"x-stateleg-feed-token": "feed"}
+    async def role(org, user, *, fresh):
+        return "viewer"
+
+    async def cleared(db, claims):
+        return claims
+
+    monkeypatch.setattr(tenant_changes.org_roles, "clerk_member_role", role)
+    monkeypatch.setattr(tenant_changes, "recheck_restricted_org", cleared)
+    svc = {"x-stateleg-feed-token": "feed", "x-stategov-acting-org": owner[4:],
+           "x-stategov-acting-user": "user_testmember123"}
     r = endpoint_client.get(f"/api/follows/labels?tenant={owner}&ids={mine},{theirs}", headers=svc)
     assert r.status_code == 200
     assert r.json() == {mine: "Serverfarm"}

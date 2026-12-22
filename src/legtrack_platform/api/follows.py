@@ -39,7 +39,7 @@ from datetime import datetime
 from typing import Annotated, Any, Literal
 
 import httpx
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Response, status
+from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException, Response, status
 from pydantic import BaseModel, Field
 from sqlalchemy import null, select, text
 from sqlalchemy.dialects.postgresql import insert as pg_insert
@@ -63,14 +63,14 @@ from ..models import (
     TenantWatchSubscription,
 )
 from ..org_ai_settings import connector_denial
-from ..org_roles import clerk_org_members, require_org_role, workspace_for
+from ..org_roles import Workspace, clerk_org_members, require_org_role, workspace_for
 from ..visibility import all_hidden_refs, bill_visible
 from ..watch_list_scope import allows, lock_owner_groups, require_assignment, visible_lists
 from ..workers import watchlist_additions
 from ..workers.list_alerts import STAGES, clean_names
 from ..workers.notifier import SUBSCRIBABLE_EVENT_TYPES
 from ._jurisdiction import resolve_jurisdiction
-from .tenant_changes import FeedAuth
+from .tenant_changes import FeedAuth, feed_lists
 
 logger = logging.getLogger(__name__)
 
@@ -622,20 +622,26 @@ async def _read_follows(db: AsyncSession, owner: str) -> FollowsOut:
 async def get_follows(
     claims: Claims, db: DbSession, scope: Scope = "user"
 ) -> FollowsOut:
-    out = await _read_follows(db, owner_for(claims, scope))
     if scope == "org":
-        # A viewer an admin scoped reads only the lists granted to them.
-        ws = await workspace_for(claims)
-        visible = await visible_lists(db, ws)
-        if visible is not None:
-            out.groups = [g for g in out.groups if allows(visible, g.id)]
-            for group in out.groups:
-                group.assigned = ws.membership_verified and group.id in visible
-    else:
-        dates = await db.execute(select(Session.code, Session.start_date).where(
-            Session.jurisdiction == "AR", Session.start_date.is_not(None)
-        ))
-        out.session_starts = {code: day.isoformat() for code, day in dates}
+        return await read_org_follows(db, await workspace_for(claims))
+    out = await _read_follows(db, owner_for(claims, scope))
+    dates = await db.execute(select(Session.code, Session.start_date).where(
+        Session.jurisdiction == "AR", Session.start_date.is_not(None)
+    ))
+    out.session_starts = {code: day.isoformat() for code, day in dates}
+    return out
+
+
+async def read_org_follows(db: AsyncSession, ws: Workspace) -> FollowsOut:
+    """Read and filter the same organization using the caller's resolved role."""
+    if not ws.is_org:
+        raise HTTPException(status_code=403, detail="scope=org needs an active organization on the session")
+    out = await _read_follows(db, ws.tenant_key)
+    visible = await visible_lists(db, ws)
+    if visible is not None:
+        out.groups = [g for g in out.groups if allows(visible, g.id)]
+        for group in out.groups:
+            group.assigned = ws.membership_verified and group.id in visible
     return out
 
 
@@ -644,7 +650,9 @@ MAX_LABEL_IDS = 200
 
 @router.get("/follows/labels", response_model=dict[str, str | None])
 async def get_group_labels(
-    _auth: FeedAuth, db: DbSession, tenant: str, ids: str
+    _auth: FeedAuth, db: DbSession, tenant: str, ids: str, response: Response,
+    x_stategov_acting_user: Annotated[str | None, Header()] = None,
+    x_stategov_acting_org: Annotated[str | None, Header()] = None,
 ) -> dict[str, str | None] | Response:
     """Group names for a firm, for the paid MCP (feed token).
 
@@ -683,7 +691,13 @@ async def get_group_labels(
     if denial is not None:
         return denial
     if owner is None:
-        return {}
+        raise HTTPException(403, "organization membership required")
+    response.headers["Cache-Control"] = "private, no-store"
+    visible = await feed_lists(db, owner, x_stategov_acting_user, x_stategov_acting_org)
+    if visible is not None:
+        wanted = [gid for gid in wanted if gid in visible]
+        if not wanted:
+            return {}
     rows = (
         await db.execute(
             text(

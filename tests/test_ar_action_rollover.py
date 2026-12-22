@@ -36,20 +36,38 @@ async def isolated_db():
             await conn.exec_driver_sql(f'CREATE SCHEMA "{schema}"')
             for ddl in [
                 "CREATE TABLE bill_action_import_baselines (action_id uuid PRIMARY KEY)",
-                "CREATE TABLE sessions (id uuid PRIMARY KEY, jurisdiction text NOT NULL)",
+                "CREATE TABLE sessions (id uuid PRIMARY KEY, jurisdiction text NOT NULL, code text)",
                 "CREATE TABLE bills (id uuid PRIMARY KEY, session_id uuid REFERENCES sessions, "
-                "status text, disposition text, last_action_date timestamptz)",
+                "status text, disposition text, last_action_date timestamptz, bill_id text, "
+                "chamber varchar(8), bill_type varchar(8), introduced_date date)",
                 "CREATE TABLE bill_actions (id uuid PRIMARY KEY, bill_id uuid REFERENCES bills, "
                 "action_date timestamptz NOT NULL, chamber varchar(8), action_code varchar(32), "
                 "action_description text, sequence integer NOT NULL, arkleg_rcs varchar(32), "
+                "validation_status varchar(16) NOT NULL DEFAULT 'clean', "
                 "created_at timestamptz NOT NULL DEFAULT now(), UNIQUE(bill_id,action_date,sequence))",
                 "CREATE TABLE bill_watchers (bill_id uuid, user_id uuid, tenant_key text, "
                 "subscription_item_id uuid, watcher_since timestamptz)",
                 "CREATE TABLE alert_events (id uuid PRIMARY KEY, user_id uuid, tenant_key text, "
                 "subscription_item_id uuid, bill_id uuid, event_type text, payload jsonb, "
                 "created_at timestamptz)",
-                "CREATE TABLE anomalies (id uuid PRIMARY KEY, jurisdiction text, rule varchar(64), "
+                "CREATE TABLE anomalies (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), "
+                "jurisdiction text, rule varchar(64), "
                 "surfaced_at timestamptz DEFAULT now(), payload jsonb)",
+                # BLR validation reads these (workers/blr_validator.py).
+                "CREATE TABLE amendments (bill_id uuid, chamber varchar(8), "
+                "amendment_number varchar(32))",
+                "CREATE TABLE roll_call_votes (bill_id uuid, chamber varchar(8), "
+                "arkleg_rcs varchar(32), yeas int, nays int, present int, non_voting int, "
+                "excused int)",
+                "CREATE TABLE editorial_overlays (target_id uuid, target_type text, "
+                "overlay_kind text, status text, expires_at timestamptz)",
+                "CREATE TABLE bill_action_quarantine (id uuid PRIMARY KEY "
+                "DEFAULT gen_random_uuid(), action_id uuid NOT NULL, bill_id uuid NOT NULL, "
+                "rule varchar(8) NOT NULL, detail text, status varchar(16) NOT NULL, "
+                "polls_seen int NOT NULL DEFAULT 1, suspect_row jsonb NOT NULL, "
+                "prior_state jsonb, candidate_bills jsonb, anomaly_id uuid, "
+                "first_seen_at timestamptz, last_seen_at timestamptz, "
+                "resolved_at timestamptz, resolution text)",
             ]:
                 await conn.exec_driver_sql(ddl)
         async with AsyncSession(engine) as db:
@@ -65,9 +83,13 @@ async def seed(db):
     sessions = {code: uuid4() for code in ("2025R", "2026F", "2027R", "MS2026")}
     bills = {code: uuid4() for code in sessions}
     for code, sid in sessions.items():
-        await db.execute(text("INSERT INTO sessions VALUES (:sid, :juris)"),
-                         {"sid": sid, "juris": "MS" if code.startswith("MS") else "AR"})
-        await db.execute(text("INSERT INTO bills VALUES (:bid,:sid,'Historical','historical',NULL)"),
+        await db.execute(text("INSERT INTO sessions (id,jurisdiction,code) "
+                              "VALUES (:sid,:juris,:code)"),
+                         {"sid": sid, "juris": "MS" if code.startswith("MS") else "AR",
+                          "code": code})
+        await db.execute(text("INSERT INTO bills "
+                              "(id,session_id,status,disposition,bill_id,chamber,bill_type) "
+                              "VALUES (:bid,:sid,'Historical','historical','HB1','H','HB')"),
                          {"bid": bills[code], "sid": sid})
         if code != "2027R":
             await db.execute(text("INSERT INTO bill_actions "
@@ -131,7 +153,10 @@ async def test_rollover_replay_holds_removals_and_corrections_for_review(isolate
     await _ingest_bill_actions(db, source("Corrected", width), index)
     assert await emit_action_added_events(db) == 0
     assert await history(db, [bills["2027R"]]) == complete
-    assert (await db.execute(text("SELECT count(*) FROM anomalies"))).scalar_one() == 2
+    # Count held snapshots only: the validator also flags these rows as future-dated
+    # (BLR-07) until 2027-01-01, so an unfiltered count would change with the clock.
+    assert (await db.execute(text("SELECT count(*) FROM anomalies WHERE "
+                                  "rule='source_snapshot_rejected'"))).scalar_one() == 2
     assert await history(db, historical_ids) == before
     assert len(before) == 3  # AR2025, AR2026, MS all retained byte-for-byte here.
 

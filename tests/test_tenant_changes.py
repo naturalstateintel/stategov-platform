@@ -34,7 +34,18 @@ def feed(monkeypatch):
             tenant_feed_token=FEED_TOKEN, app_sync_token=SYNC_TOKEN
         ),
     )
-    return {"x-stateleg-feed-token": FEED_TOKEN}
+    from legtrack_platform import org_roles
+
+    async def member(org, actor, *, fresh):
+        assert fresh
+        return "editor"
+
+    async def cleared(db, claims):
+        return claims
+
+    monkeypatch.setattr(org_roles, "clerk_member_role", member)
+    monkeypatch.setattr(tenant_changes, "recheck_restricted_org", cleared)
+    return {"x-stateleg-feed-token": FEED_TOKEN, "x-stategov-acting-user": "user_testmember123"}
 
 
 async def _seed_session(conn) -> uuid.UUID:
@@ -97,6 +108,7 @@ async def _event(conn, tenant, event_type, payload, *, bill=None, committee=None
 
 
 def _get(client, tenant, headers, **params):
+    headers = {**headers, "x-stategov-acting-org": tenant.removeprefix("org:")}
     return client.get(f"/api/tenants/{tenant}/changes", headers=headers, params=params)
 
 
@@ -114,16 +126,17 @@ def test_unconfigured_feed_503(endpoint_client, monkeypatch):
 
 
 def test_wrong_or_missing_feed_token_403(endpoint_client, feed):
-    assert _get(endpoint_client, "t1", {"x-stateleg-feed-token": "wrong"}).status_code == 403
-    assert _get(endpoint_client, "t1", {}).status_code == 403
+    for headers in ({"x-stateleg-feed-token": "wrong"}, {}):
+        r = _get(endpoint_client, "t1", headers)
+        assert (r.status_code, r.json()["detail"]) == (403, "invalid feed token")
 
 
 def test_app_sync_token_does_not_open_the_feed(endpoint_client, feed):
     # The write-capable app token is a different secret on a different header.
     r = _get(endpoint_client, "t1", {"x-stateleg-service-token": SYNC_TOKEN})
-    assert r.status_code == 403
     r2 = _get(endpoint_client, "t1", {"x-stateleg-feed-token": SYNC_TOKEN})
-    assert r2.status_code == 403
+    for denied in (r, r2):
+        assert (denied.status_code, denied.json()["detail"]) == (403, "invalid feed token")
 
 
 def test_subscriber_keys_are_refused(endpoint_client, feed):
@@ -135,7 +148,7 @@ def test_subscriber_keys_are_refused(endpoint_client, feed):
 
 
 def test_no_watch_list_reports_zero(endpoint_client, feed):
-    r = _get(endpoint_client, f"tc_empty_{uuid.uuid4().hex[:8]}", feed)
+    r = _get(endpoint_client, f"org:org_empty{uuid.uuid4().hex[:8]}", feed)
     assert r.status_code == 200
     body = r.json()
     assert body["watching"] == {
@@ -149,8 +162,8 @@ def test_no_watch_list_reports_zero(endpoint_client, feed):
 @pytest.mark.asyncio
 async def test_feed_is_tenant_scoped_newest_first_and_hides_baselines(endpoint_client, feed):
     run = uuid.uuid4().hex[:8]
-    firm = f"tc_firm_{run}"
-    other = f"tc_other_{run}"
+    firm = f"org:org_firm{run}"
+    other = f"org:org_other{run}"
 
     conn = await asyncpg.connect(TEST_DB_DSN)
     try:
@@ -206,7 +219,7 @@ async def test_feed_is_tenant_scoped_newest_first_and_hides_baselines(endpoint_c
 @pytest.mark.asyncio
 async def test_paging_goes_older_and_filters_apply(endpoint_client, feed):
     run = uuid.uuid4().hex[:8]
-    firm = f"tc_page_{run}"
+    firm = f"org:org_page{run}"
 
     conn = await asyncpg.connect(TEST_DB_DSN)
     try:
@@ -236,3 +249,55 @@ async def test_paging_goes_older_and_filters_apply(endpoint_client, feed):
 
     bad = _get(endpoint_client, firm, feed, types="not_a_type")
     assert bad.status_code == 400
+
+
+@pytest.mark.asyncio
+async def test_private_feed_requires_fresh_actor_and_filters_before_paging(
+    endpoint_client, feed, monkeypatch
+):
+    from legtrack_platform import org_roles
+
+    run = uuid.uuid4().hex[:8]
+    org = f"org_test{run}"
+    owner = f"org:{org}"
+    url = f"/api/tenants/{owner}/changes"
+    headers = {**feed, "x-stategov-acting-org": org}
+    assert endpoint_client.get(url, headers=feed).status_code == 403
+    assert endpoint_client.get(url, headers={**headers, "x-stategov-acting-user": ""}).status_code == 403
+    assert endpoint_client.get(url, headers={**headers, "x-stategov-acting-org": "org_other"}).status_code == 403
+    role = "viewer"
+
+    async def member(org, actor, *, fresh):
+        assert fresh
+        return role
+
+    monkeypatch.setattr(org_roles, "clerk_member_role", member)
+    conn = await asyncpg.connect(TEST_DB_DSN)
+    try:
+        bill, _ = await _seed_bill(conn, run, "Scoped")
+        sub = await _watch(conn, owner, "topic", terms=["visible"])
+        await _event(conn, owner, "topic_match", {"nested": {"other": "secret"}}, bill=bill, sub=sub)
+        hidden = await _watch(conn, owner, "topic", terms=["private"])
+        await conn.execute("UPDATE tenant_watch_subscriptions SET watchlist_id='hidden' WHERE id=$1", hidden)
+        await _event(conn, owner, "topic_match", {"watchlist_id": "hidden"}, bill=bill, sub=hidden)
+        await _event(conn, owner, "topic_match", {"watchlist_id": "wl-1"}, bill=bill)
+        await conn.execute("INSERT INTO org_member_list_scope (org_id,user_id,scoped) VALUES ($1,$2,true)",
+                           org, feed["x-stategov-acting-user"])
+        assert endpoint_client.get(url, headers=headers).json()["events"] == []
+        await conn.execute("INSERT INTO watch_list_viewer_grants (org_id,user_id,list_id) VALUES ($1,$2,'wl-1')",
+                           org, feed["x-stategov-acting-user"])
+        r = endpoint_client.get(url + "?limit=1", headers=headers)
+        assert r.status_code == 200
+        assert r.headers["cache-control"] == "private, no-store"
+        body = r.json()
+        assert body["watching"]["total"] == 1
+        assert [e["watchlist_id"] for e in body["events"]] == ["wl-1"]
+        assert body["events"][0]["payload"] == {}
+        assert not body["has_more"] and body["next_cursor"] is None
+        labels = f"/api/follows/labels?tenant={owner}&ids=wl-1,hidden"
+        assert endpoint_client.get(labels, headers=headers).json() == {"wl-1": None}
+        role = None
+        for path in (url, labels):
+            assert endpoint_client.get(path, headers=headers).status_code == 403
+    finally:
+        await conn.close()
