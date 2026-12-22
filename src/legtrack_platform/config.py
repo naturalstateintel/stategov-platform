@@ -633,6 +633,15 @@ class Settings(BaseSettings):
     # holds the same value as STATELEG_FOLLOWS_SERVICE_TOKEN (environment secrets stategov).
     follows_service_token: str = ""
 
+    # Dedicated secret for reading an org's AI controls
+    # (GET /api/service/org-ai-policy/{tenant_key}, api/org_ai_policy.py), so a
+    # caller that only needs the policy holds no follows or billing token.
+    # Accepted there alongside follows_service_token and
+    # entitlements_service_token, and nowhere else. Shorter than 32 characters
+    # or empty = not accepted. The entitlements service holds the same value
+    # under the same name, ORG_AI_POLICY_SERVICE_TOKEN.
+    org_ai_policy_service_token: str = ""
+
     # Shared secret for server-to-server platform identity reads such as
     # the-clip-api reading admin-verified legislator links
     # (`GET /api/service/legislator-link/{clerk_user_id}`, header

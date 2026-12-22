@@ -10,11 +10,12 @@ from unittest.mock import AsyncMock
 from uuid import UUID, uuid4
 
 import pytest
+from fastapi import HTTPException
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError, OperationalError
 
 from legtrack_platform import account_purge, auth, org_ai_settings, org_audit, org_export, org_roles
-from legtrack_platform.api import org_ai_policy, org_workspace, tenant_changes
+from legtrack_platform.api import follows_service, org_ai_policy, org_workspace, tenant_changes
 
 URL = "/api/org/settings"
 H = {"Authorization": "Bearer member"}
@@ -247,10 +248,11 @@ TOKEN_HEADER = "x-stategov-service-token"
 
 @pytest.fixture
 def service_tokens(monkeypatch):
-    tokens = (uuid4().hex, uuid4().hex)
+    tokens = (uuid4().hex, uuid4().hex, uuid4().hex)
     settings = org_ai_policy.get_settings()
     monkeypatch.setattr(settings, "follows_service_token", tokens[0])
     monkeypatch.setattr(settings, "entitlements_service_token", tokens[1])
+    monkeypatch.setattr(settings, "org_ai_policy_service_token", tokens[2])
     return tokens
 
 
@@ -263,11 +265,23 @@ def test_policy_credentials(endpoint_client, org, service_tokens, monkeypatch):
         }
     for headers in ({}, {TOKEN_HEADER: uuid4().hex}, {TOKEN_HEADER: "short"}):
         check(endpoint_client.get(url, headers=headers), 401)
-    for field in ("follows_service_token", "entitlements_service_token"):
+    for field in (
+        "follows_service_token", "entitlements_service_token", "org_ai_policy_service_token"
+    ):
         monkeypatch.setattr(settings, field, "x" * 31)
         check(endpoint_client.get(url, headers={TOKEN_HEADER: "x" * 31}), 401)
         monkeypatch.setattr(settings, field, "")
-    check(endpoint_client.get(url, headers={TOKEN_HEADER: service_tokens[0]}), 401)
+    for token in service_tokens:
+        check(endpoint_client.get(url, headers={TOKEN_HEADER: token}), 401)
+
+
+def test_policy_token_opens_only_the_policy_read(service_tokens):
+    """The dedicated token must not reach the follows surface."""
+    user = "user_2abcdefghijklmnop"
+    assert follows_service.require_acting_user(service_tokens[0], user) == {"sub": user}
+    with pytest.raises(HTTPException) as exc:
+        follows_service.require_acting_user(service_tokens[2], user)
+    assert (exc.value.status_code, exc.value.detail) == (401, "invalid service token")
 
 
 @pytest.mark.parametrize(
