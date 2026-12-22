@@ -271,6 +271,7 @@ class Settings(BaseSettings):
     clerk_secret_key: str = ""
     entitlements_url: str = ""
     entitlements_service_token: str = ""
+    mcp_revocation_token: str = ""
     # Clerk issuer URL — e.g. "https://<instance>.clerk.accounts.dev" for
     # dev or "https://clerk.<your-domain>.com" for prod. Empty disables
     # auth-required endpoints (they return 401). JWKS is fetched from

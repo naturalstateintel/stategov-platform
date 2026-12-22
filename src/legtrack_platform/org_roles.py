@@ -209,6 +209,18 @@ async def clerk_member_role(org_id: str, user_id: str, *, fresh: bool = False) -
     return role
 
 
+async def fresh_member_role(db: Any, org_id: str, user_id: str) -> str | None:
+    """Resolve an acting member without trusting cached Clerk or app permissions.
+
+    The fresh Clerk response already includes membership metadata. Only an
+    editor can be further limited by the application role in this transaction.
+    """
+    role = await clerk_member_role(org_id, user_id, fresh=True)
+    if role != "editor":
+        return role
+    return effective_role(role, app_role=await read_app_role(db, org_id, user_id))
+
+
 async def clerk_org_name(org_id: str) -> str | None:
     hit = _NAME_CACHE.get(org_id)
     if hit and time.monotonic() - hit[1] < 600:

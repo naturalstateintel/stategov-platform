@@ -31,7 +31,7 @@ import httpx
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from . import usage_analytics
+from . import mcp_revocations, usage_analytics
 from .config import get_settings
 
 logger = logging.getLogger(__name__)
@@ -289,6 +289,7 @@ async def _purge_batches(db: AsyncSession, ids: list) -> int:
 
 async def purge_clerk_user(db: AsyncSession, clerk_user_id: str) -> dict[str, int]:
     """Remove everything follow-shaped the core holds for one Clerk user."""
+    await mcp_revocations.enqueue(db, user=clerk_user_id)
     follows = (await _purge_owner(db, f"user:{clerk_user_id}"))["tenant_watch_subscriptions"]
     await db.execute(text("DELETE FROM clip_views WHERE clerk_user_id = :uid"), {"uid": clerk_user_id})
     # Their own alert level on each organization's lists is theirs, and goes with them.
@@ -376,6 +377,7 @@ async def purge_clerk_org(db: AsyncSession, clerk_org_id: str) -> dict[str, int]
 
     The caller commits. Run by Clerk's `organization.deleted` webhook, the daily
     sweep (sweep_deleted_orgs) and staff deletion (scripts/delete_org.py)."""
+    await mcp_revocations.enqueue(db, org=clerk_org_id)
     counts = await _purge_owner(db, f"org:{clerk_org_id}")
     # Enterprise onboarding for the workspace (counted only when there was any).
     counts.update(await _purge_self_serve_onboarding(db, "org_id", clerk_org_id))
@@ -397,7 +399,9 @@ async def purge_clerk_org(db: AsyncSession, clerk_org_id: str) -> dict[str, int]
     return counts
 
 
-async def remove_org_member(db: AsyncSession, clerk_org_id: str, clerk_user_id: str) -> None:
+async def remove_org_member(
+    db: AsyncSession, clerk_org_id: str, clerk_user_id: str, *, removed_at: float | None = None
+) -> None:
     """A member left a firm: stop sending them the firm's alerts."""
     await db.execute(
         text(
@@ -409,6 +413,7 @@ async def remove_org_member(db: AsyncSession, clerk_org_id: str, clerk_user_id: 
         ),
         {"tk": f"org:{clerk_org_id}", "uid": clerk_user_id},
     )
+    await mcp_revocations.enqueue(db, org=clerk_org_id, user=clerk_user_id, removed_at=removed_at)
     # Their own amendment alert levels on the firm's lists stop with them.
     await db.execute(
         text("DELETE FROM org_alert_levels WHERE tenant_key = :tk AND person_key = :pk"),

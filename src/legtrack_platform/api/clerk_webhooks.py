@@ -38,7 +38,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import attribution as attr_mod
-from .. import lead_provisioning, org_audit
+from .. import lead_provisioning, mcp_revocations, org_audit
 from ..account_purge import purge_clerk_org, purge_clerk_user, remove_org_member
 from ..clerk_admin import ClerkError, ClerkNotConfiguredError
 from ..config import get_settings
@@ -325,9 +325,15 @@ async def clerk_webhook(
             return {"ok": True, "ignored": kind}
         if kind == "organizationMembership.deleted":
             if await stale_removal(db, org, uid, event):
+                # The newer membership keeps its role. Credentials from before the
+                # removal still go: the cutoff is the event's own time.
+                await mcp_revocations.enqueue(
+                    db, org=org, user=uid, removed_at=_ms(event.get("timestamp"))
+                )
+                await db.commit()
                 logger.info("clerk webhook: membership removal older than the stored role; ignored")
                 return {"ok": True, "ignored": "stale"}
-            await remove_org_member(db, org, uid)
+            await remove_org_member(db, org, uid, removed_at=_ms(event.get("timestamp")))
             forget_member(org, uid)
         else:
             created = kind == "organizationMembership.created"

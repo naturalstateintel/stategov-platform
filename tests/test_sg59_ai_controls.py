@@ -221,7 +221,10 @@ async def test_existing_connector_reads_follow_policy(
         {"legacy": legacy, "tk": f"org:{org}"},
     )
     await db.commit()
-    feed_headers = {"x-stateleg-feed-token": "test-feed"}
+    monkeypatch.setattr(tenant_changes.org_roles, "clerk_member_role", AsyncMock(return_value="viewer"))
+    monkeypatch.setattr(tenant_changes, "recheck_restricted_org", AsyncMock(return_value={"org_id": org}))
+    feed_headers = {"x-stateleg-feed-token": "test-feed", "x-stategov-acting-org": org,
+                    "x-stategov-acting-user": "user_testmember123"}
     for enabled in (True, False, True):
         check(c.patch(URL, headers=H, json={"ai_connectors_enabled": enabled}), 200)
         for tenant in (f"org:{org}", legacy):
@@ -231,7 +234,10 @@ async def test_existing_connector_reads_follow_policy(
             ):
                 response = c.get(url, headers=feed_headers)
                 if enabled:
-                    assert response.status_code == 200
+                    if tenant == legacy and url.endswith("/changes"):
+                        assert response.status_code == 403
+                    else:
+                        assert response.status_code == 200
                 else:
                     assert check(response, 403) == {"code": "ai_connectors_blocked"}
     monkeypatch.setattr(
@@ -265,6 +271,12 @@ def test_policy_credentials(endpoint_client, org, service_tokens, monkeypatch):
         }
     for headers in ({}, {TOKEN_HEADER: uuid4().hex}, {TOKEN_HEADER: "short"}):
         check(endpoint_client.get(url, headers=headers), 401)
+    denied = endpoint_client.get(
+        "/api/service/follows",
+        headers={TOKEN_HEADER: service_tokens[2], "x-stategov-acting-user": "user_" + uuid4().hex},
+    )
+    assert denied.status_code == 401
+    assert denied.json()["detail"] == "invalid service token"
     for field in (
         "follows_service_token", "entitlements_service_token", "org_ai_policy_service_token"
     ):

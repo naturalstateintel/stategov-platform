@@ -275,6 +275,9 @@ async def test_membership_created_stores_editors_and_a_late_removal_is_ignored(e
         "data": _membership(org, uid, "org:member", None, now_ms - 120_000)})
     assert r.json() == {"ok": True, "ignored": "stale"}
     assert await _sql("SELECT 1 FROM org_member_roles WHERE org_id = $1 AND user_id = $2", org, uid)
+    # Credentials from the earlier membership are still revoked, up to the removal only.
+    jobs = await _sql("SELECT cutoff FROM mcp_revocations WHERE member_org = $1 AND member_user = $2", org, uid)
+    assert [round(x["cutoff"].timestamp() * 1000) for x in jobs] == [now_ms - 60_000]
 
     # A removal after it goes through.
     r = _post_event(endpoint_client, secret, {

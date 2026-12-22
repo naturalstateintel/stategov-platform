@@ -223,6 +223,55 @@ def test_acting_org_refused_db_connection_returns_503(service):
 
 
 @pytest.mark.asyncio
+async def test_org_read_rechecks_membership_and_stored_role(service, db, monkeypatch):
+    org, user = f"org_{_run()}", f"user_{_run()}"
+    headers = {**_as(user), "x-stategov-acting-org": org}
+    path = "/api/service/follows?scope=org"
+    member = AsyncMock(return_value="editor")
+    monkeypatch.setattr(org_roles, "clerk_member_role", member)
+    # Simulate an editor grant still cached in another process.
+    cached = AsyncMock(return_value="editor")
+    monkeypatch.setattr(org_roles, "app_role", cached)
+    params = {"org": org, "user": user}
+    await db.execute(
+        text("INSERT INTO org_member_roles (org_id, user_id, role) VALUES (:org, :user, 'editor')"),
+        params,
+    )
+    await db.execute(
+        text("INSERT INTO org_member_list_scope (org_id, user_id, scoped) VALUES (:org, :user, true)"),
+        params,
+    )
+    await db.execute(
+        text("INSERT INTO tenant_watch_groups (tenant_key, watchlist_id, label) "
+             "VALUES (:tenant, 'my-team', 'Team')"),
+        {"tenant": f"org:{org}"},
+    )
+    await db.commit()
+
+    before = service.get(path, headers=headers)
+    assert before.status_code == 200
+    assert [g["id"] for g in before.json()["groups"]] == ["my-team"]
+    member.assert_awaited_once_with(org, user, fresh=True)
+
+    # The Clerk role stays the same. Only the local application role changes.
+    await db.execute(
+        text("UPDATE org_member_roles SET role='viewer' WHERE org_id=:org AND user_id=:user"),
+        params,
+    )
+    await db.commit()
+    after = service.get(path, headers=headers)
+    assert after.status_code == 200 and after.json()["groups"] == []
+    cached.assert_not_awaited()
+    assert service.delete(
+        "/api/service/follows/groups/my-team?scope=org", headers=headers
+    ).status_code == 403
+
+    member.return_value = None
+    assert service.get(path, headers=headers).status_code == 403
+    member.assert_awaited_with(org, user, fresh=True)
+
+
+@pytest.mark.asyncio
 async def test_org_scope_reads_writes_alerts_and_enforces_roles_and_viewer_scoping(
     service, db, monkeypatch
 ):

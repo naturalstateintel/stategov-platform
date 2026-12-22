@@ -2591,6 +2591,18 @@ async def poll_once(*, full: bool = True) -> None:
     logger.info("arkleg ingester: poll_once complete (%s)", "full" if full else "fast")
 
 
+async def _dispatch_revocations() -> None:
+    # Retry even on quiet days or when the FTP source is unavailable. Keep
+    # network delivery out of the ingestion transaction and its write locks.
+    try:
+        from ..mcp_revocations import dispatch
+
+        async with session_scope() as db:
+            await dispatch(db)
+    except Exception:
+        logger.exception("MCP revocation dispatch failed")
+
+
 async def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(description="ArkLeg FTP ingester")
     ap.add_argument("--once", action="store_true", help="run one poll pass and exit (for Railway cron)")
@@ -2601,6 +2613,7 @@ async def main(argv: list[str] | None = None) -> None:
         format="%(asctime)s %(levelname)s %(name)s: %(message)s",
     )
     if args.once:
+        await _dispatch_revocations()
         await poll_once(full=not args.fast)
         return
     logger.info(
@@ -2620,6 +2633,8 @@ async def step(*, last_full_at: float) -> str:
     check and a fast poll if a file changed. Returns what ran: full,
     full-failed, fast, fast-failed, quiet or idle. A failed full poll still
     waits its interval, as before, so a broken source is not hammered."""
+    await _dispatch_revocations()
+
     if time.monotonic() - last_full_at >= POLL_INTERVAL_SECONDS:
         try:
             await poll_once(full=True)

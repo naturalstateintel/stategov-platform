@@ -1,17 +1,8 @@
 """GET /api/tenants/{tenant_key}/changes — a firm's change feed, read headlessly.
 
-The StateGov MCP serves everyone at a firm through one credential, so it reads
-the FIRM's alert outbox (the tenant-keyed rows the watch-subscription emitters
-write) rather than one person's /me/diff-events. A firm's watch list is shared
-by all its members, so there is exactly one feed per tenant_key and no "whose
-list is this" question.
-
-Auth: `x-stateleg-feed-token` (settings.tenant_feed_token), a dedicated
-READ-ONLY secret. Deliberately NOT app_sync_token, which also rewrites watch
-lists and recipients; the MCP must never hold that. The token does not name a
-tenant: the caller derives tenant_key from its own authenticated customer
-credential, server-side, and never from anything its client sent. Same
-org-ignorance rule as tenant_watch: tenant_key is opaque here.
+Private feeds require both the feed service credential and the person and
+organization resolved by MCP. Authorize before counts, filters and pagination.
+Unbound legacy credentials cannot read private feeds.
 
 Reserved `sub:` keys (email-only subscribers, see email_subscribers.py) are
 refused. Those people have no firm and nothing reads their feed headlessly.
@@ -24,6 +15,7 @@ first. `cursor` pages to OLDER events.
 from __future__ import annotations
 
 import hmac
+import re
 from datetime import date, datetime
 from typing import Annotated
 from uuid import UUID
@@ -33,11 +25,14 @@ from pydantic import BaseModel
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from .. import org_roles
+from ..auth import active_org_id, recheck_restricted_org
 from ..config import get_settings
 from ..cursor import decode_diff_cursor, encode_diff_cursor
 from ..db import get_session
 from ..email_subscribers import SUBSCRIBER_TENANT_PREFIX
 from ..org_ai_settings import connector_denial
+from ..watch_list_scope import visible_lists
 from ..workers.notifier import SUBSCRIBABLE_EVENT_TYPES
 from .diff_events import ALLOWED_EVENT_TYPES, _arkleg_bill_url
 
@@ -75,6 +70,25 @@ def require_feed_token(
 
 
 FeedAuth = Annotated[None, Depends(require_feed_token)]
+
+
+async def feed_lists(
+    db: AsyncSession, owner: str, actor: str | None, org: str | None
+) -> frozenset[str] | None:
+    """Never treat a missing actor or failed membership lookup as unrestricted."""
+    denied = HTTPException(403, "organization membership required")
+    if not org or owner != f"org:{org}" or not re.fullmatch(r"org_[A-Za-z0-9]{1,100}", org):
+        raise denied
+    if not actor or not re.fullmatch(r"user_[A-Za-z0-9]{10,60}", actor):
+        raise denied
+    role = await org_roles.fresh_member_role(db, org, actor)
+    if role is None:
+        raise denied
+    claims = await recheck_restricted_org(db, {"sub": actor, "org_id": org})
+    if active_org_id(claims) != org:
+        raise denied
+    ws = org_roles.Workspace(owner, actor, org, role, membership_verified=True)
+    return await visible_lists(db, ws)
 
 
 class WatchingOut(BaseModel):
@@ -137,6 +151,9 @@ async def list_tenant_changes(
     tenant_key: str,
     db: DbSession,
     _auth: FeedAuth,
+    response: Response,
+    x_stategov_acting_user: Annotated[str | None, Header()] = None,
+    x_stategov_acting_org: Annotated[str | None, Header()] = None,
     cursor: str | None = Query(default=None),
     limit: int = Query(default=100, ge=1, le=500),
     types: str | None = Query(default=None),
@@ -152,6 +169,13 @@ async def list_tenant_changes(
     if denial is not None:
         return denial
 
+    response.headers["Cache-Control"] = "private, no-store"
+    visible = await feed_lists(db, tenant_key, x_stategov_acting_user, x_stategov_acting_org)
+    scope_sql = ""
+    scope_params = {}
+    if visible is not None:
+        scope_sql = "AND coalesce(watchlist_id, 'default') = ANY(:allowed) "
+        scope_params["allowed"] = list(visible)
     try:
         before_seq = decode_diff_cursor(cursor)
     except ValueError as e:
@@ -174,9 +198,9 @@ async def list_tenant_changes(
                 text(
                     "SELECT item_type, count(*) AS n FROM tenant_watch_subscriptions "
                     "WHERE tenant_key = :tk AND (bill_id IS NULL OR NOT bill_is_hidden(bill_id)) "
-                    "GROUP BY item_type"
+                    + scope_sql + "GROUP BY item_type"
                 ),
-                {"tk": tenant_key},
+                {"tk": tenant_key, **scope_params},
             )
         ).all()
     }
@@ -193,6 +217,16 @@ async def list_tenant_changes(
         "e.tenant_key = :tk",
         "coalesce(e.payload->>'baseline', 'false') != 'true'",
     ]
+    if visible is not None:
+        # Authorize through a current subscription owned by this organization.
+        # A stale payload cannot assign an orphan or a moved event to a viewer.
+        where_parts.extend([
+            "tws.tenant_key = :tk",
+            "coalesce(tws.watchlist_id, 'default') = ANY(:allowed)",
+            "(e.payload->>'watchlist_id' IS NULL OR "
+            "e.payload->>'watchlist_id' = coalesce(tws.watchlist_id, 'default'))",
+        ])
+        params.update(scope_params)
     if before_seq is not None:
         where_parts.append("e.seq < :before_seq")
         params["before_seq"] = before_seq
@@ -237,6 +271,9 @@ async def list_tenant_changes(
     events: list[ChangeOut] = []
     for r in rows:
         payload = r.payload if isinstance(r.payload, dict) else {}
+        if visible is not None:
+            # Free-form metadata can reference other clients. Return typed fields only.
+            payload = {}
         bill = None
         arkleg_url = None
         if r.bill_number is not None:

@@ -11,7 +11,7 @@ everyone else its alerts and review links reach.
     POST   /api/org/invitations/{id}/resend             revoke and re-send an invitation (admin)
     PATCH  /api/org/members/{user_id}/role              change a member's role (admin)
     DELETE /api/org/members/{user_id}                   remove a member (admin)
-    POST   /api/org/members/{user_id}/signin-link       a one-time sign-in link (admin)
+    POST   /api/org/members/{user_id}/signin-link       email a one-time sign-in link (admin)
     GET    /api/org/access-roster                       everyone touching the account (member)
 
 Admin actions use the active organization. A personal workspace gets 403
@@ -28,8 +28,10 @@ Guards:
   otherwise), and never to a person who also belongs to another organization:
   the link signs into the whole account, and so into every organization on it.
   Prior personal accounts and people who claimed lead grants are ineligible.
-  The token is returned once and never logged, stored or written to the audit
-  log. Emailing it goes through org_mail's send path with every gate on it.
+  The link opens the member's personal workspace too, so it is emailed to
+  their own verified address and never returned to the admin who asked. The
+  token is never logged, stored or written to the audit log. The email goes
+  through org_mail's send path with every gate on it; 409 when it was not sent.
 
 Viewer. Clerk's custom roles need a paid add-on (production answers 402), so
 a viewer is invited and stored in Clerk as the built-in `org:member` with
@@ -70,7 +72,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import calendar_push as cal_push
-from .. import clerk_admin, lead_provisioning, org_audit
+from .. import clerk_admin, lead_provisioning, org_audit, rate_limits
 from ..account_purge import remove_org_member
 from ..auth import get_clerk_claims
 from ..clerk_admin import ClerkError, ClerkNotConfiguredError
@@ -619,20 +621,13 @@ async def remove_member(
     return {"ok": True, "user_id": user_id}
 
 
-class SigninLinkIn(BaseModel):
-    send_email: bool = False
-
-
 def _signin_url(token: str) -> str:
     base = get_settings().org_member_signin_url
     return f"{base}{'&' if '?' in base else '?'}__clerk_ticket={quote(token, safe='')}"
 
 
 @router.post("/org/members/{user_id}/signin-link")
-async def signin_link(
-    user_id: UserId, ws: Admin, db: DbSession, body: SigninLinkIn | None = None
-) -> dict:
-    body = body or SigninLinkIn()
+async def signin_link(user_id: UserId, ws: Admin, db: DbSession) -> dict:
     members = await _members(ws, db)
     target = _find(members, user_id)
     _not_outranked(ws, target)
@@ -653,45 +648,46 @@ async def signin_link(
                 "This person also belongs to another organization, so a sign-in link "
                 "from here is not allowed.",
             )
-        created = (await clerk_admin.clerk_user(user_id)).get("created_at")
+        user = await clerk_admin.clerk_user(user_id)
+        created = user.get("created_at")
         joined = memberships.get(ws.org_id, {}).get("created_at")
         # Clerk timestamps are milliseconds. Missing evidence cannot authorize a ticket.
         if (type(created) is not int or type(joined) is not int
                 or min(created, joined) <= 0 or joined - created > 600_000):
             raise forbidden
+        email = lead_provisioning.address(target.get("email"))
+        if not email or email not in lead_provisioning.verified_addresses(user):
+            raise _err(409, "no_verified_email", "That person has no verified email address.")
+        rate_limits.hit(("signin-link", f"{ws.org_id}:{user_id}"), 3600, 5)
         ttl = clerk_admin.SIGN_IN_TOKEN_TTL_S
         minted = await clerk_admin.clerk_create_sign_in_token(user_id, ttl)
     except (ClerkNotConfiguredError, ClerkError) as e:
         raise _clerk_http(e) from e
-    url = _signin_url(minted["token"])
-    email = target.get("email")
-    mail_status: str | None = None
-    if body.send_email and email:
-        org_name = await clerk_org_name(ws.org_id or "")
-        admin = next((m for m in members if m["user_id"] == ws.user_id), None)
-        r = templates.signin_link_email(
+    org_name = await clerk_org_name(ws.org_id or "")
+    admin = next((m for m in members if m["user_id"] == ws.user_id), None)
+    r = templates.signin_link_email(
+        to=email,
+        first_name=(target.get("name") or "").split(" ")[0] or None,
+        admin_name=(admin or {}).get("name"),
+        org_name=org_name,
+        link=_signin_url(minted["token"]),
+        minutes=ttl // 60,
+    )
+    mail_status = await deliver(
+        db,
+        Message(
+            kind="member_signin_link",
+            dedupe_key=f"member_signin_link:{ws.org_id}:{user_id}:{uuid.uuid4().hex}",
             to=email,
-            first_name=(target.get("name") or "").split(" ")[0] or None,
-            admin_name=(admin or {}).get("name"),
+            subject=r.subject,
+            html=r.html,
+            text=r.text,
+            owner_key=ws.tenant_key,
+            org_id=ws.org_id,
             org_name=org_name,
-            link=url,
-            minutes=ttl // 60,
-        )
-        mail_status = await deliver(
-            db,
-            Message(
-                kind="member_signin_link",
-                dedupe_key=f"member_signin_link:{ws.org_id}:{user_id}:{uuid.uuid4().hex}",
-                to=email,
-                subject=r.subject,
-                html=r.html,
-                text=r.text,
-                owner_key=ws.tenant_key,
-                org_id=ws.org_id,
-                org_name=org_name,
-                meta={"user_id": user_id, "by": ws.user_id},
-            ),
-        )
+            meta={"user_id": user_id, "by": ws.user_id},
+        ),
+    )
     emailed = mail_status == "sent"
     await _audit(
         db, ws, "member.signin_link_sent", "member", user_id,
@@ -699,13 +695,14 @@ async def signin_link(
          "sign_in_token_id": minted.get("id")},
     )
     await db.commit()
+    if not emailed:
+        raise _err(409, "signin_link_not_sent", "The sign-in link could not be emailed.")
     return {
         "ok": True,
         "user_id": user_id,
         "email": email,
-        "url": url,
         "expires_in_seconds": ttl,
-        "emailed": emailed,
+        "emailed": True,
         "mail_status": mail_status,
     }
 
