@@ -20,7 +20,11 @@ def require_policy_service(
 ) -> None:
     settings = get_settings()
     presented = (x_stategov_service_token or "").encode()
-    for token in (settings.follows_service_token, settings.entitlements_service_token):
+    for token in (
+        settings.org_ai_policy_service_token,
+        settings.follows_service_token,
+        settings.entitlements_service_token,
+    ):
         expected = token.strip()
         if len(expected) >= MIN_SERVICE_TOKEN_CHARS and hmac.compare_digest(
             presented, expected.encode()
