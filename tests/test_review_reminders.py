@@ -165,7 +165,7 @@ async def _seed(
         email = p.get("email") or f"reader{i}-{run}@example.org"
         await _sql(
             "INSERT INTO review_recipients (id, request_id, token_hash, token_sealed, email, name, "
-            "status, expires_at, revoked_at, created_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)",
+            "status, expires_at, revoked_at, created_at, emailed_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)",
             rid,
             req,
             token_hash(token),
@@ -176,6 +176,7 @@ async def _seed(
             p.get("expires_at", NOW + timedelta(days=20)),
             NOW - timedelta(days=1) if p.get("status") == "revoked" else None,
             p.get("invited_at", NOW - timedelta(days=5)),
+            None if p.get("link_only") else p.get("invited_at", NOW - timedelta(days=5)),
         )
         entry = {"id": f"p{i}", "rid": str(rid), "name": p.get("name"), "email": email}
         entry.update(p.get("doc", {}))
@@ -415,6 +416,15 @@ async def test_live_send_carries_the_reviewers_own_link(monkeypatch):
         assert not DASHES.search(part) and not JARGON.search(part)
     (row,) = await _sends(seed["tk"])
     assert row["status"] == "sent" and row["resend_id"].startswith("re_test_")
+
+
+@pytest.mark.asyncio
+async def test_someone_stategov_never_emailed_gets_no_reminder(monkeypatch):
+    run = _run()
+    s = _settings(monkeypatch)
+    seed = await _seed(run, due=DUE_TODAY, people=[{"name": "Reader A", "link_only": True}])
+    await _pass(s, run=run)
+    assert await _sends(seed["tk"]) == []
 
 
 @pytest.mark.asyncio
