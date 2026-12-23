@@ -67,8 +67,8 @@ from ..org_roles import (
     overlay_app_roles,
     workspace_for,
 )
-from ..team_roles import require_markup, tier
-from ..visibility import all_hidden_refs, hidden_refs
+from ..team_roles import bills_on_lists, require_markup, tier
+from ..visibility import all_hidden_refs, hidden_refs, ref_key
 from ..watch_list_scope import (
     allows,
     require_assignment,
@@ -863,6 +863,14 @@ def _coll_select(c: Collection) -> str:
     return f"SELECT {c.key}, doc, revision, created_by, updated_by, updated_at FROM {c.table} WHERE tenant_key = :tk"
 
 
+def _request_ref(doc: Any) -> str | None:
+    """The bill a feedback request is about."""
+    if not isinstance(doc, dict):
+        return None
+    ref = doc.get("key") or doc.get("bill_ref")
+    return ref if isinstance(ref, str) else None
+
+
 async def _list_coll(
     db: AsyncSession, ws: Workspace, c: Collection, visible: frozenset[str] | None = None
 ) -> list[dict]:
@@ -918,6 +926,15 @@ async def _list_coll(
         hidden = await hidden_refs(db, [r["id"] for r in out])
         if hidden:
             out = [r for r in out if r["id"] not in hidden]
+    if visible is not None and c.table in ("org_feedback_requests", "org_feedback_positions"):
+        # Reviewer feedback on a bill that is on none of a scoped viewer's lists stays out.
+        on_lists = await bills_on_lists(db, ws.tenant_key, visible)
+        by_request = c.table == "org_feedback_requests"
+        out = [
+            r
+            for r in out
+            if ref_key(_request_ref(r["doc"]) if by_request else r["id"]) in on_lists
+        ]
     return out
 
 
@@ -1146,9 +1163,16 @@ async def _allowed_features(ws: Workspace) -> frozenset[str]:
 async def read_workspace(db: AsyncSession, ws: Workspace) -> dict:
     """Everything in the workspace the caller reads. For a viewer an admin
     scoped to some lists, nothing tied to another list: its alert routing and
-    levels, notes and saved reports scoped to it."""
+    levels, notes and saved reports scoped to it, and nothing on a bill that
+    is on none of their lists except their own notes and notes filed under one
+    of those lists."""
     allowed = await _allowed_features(ws)
     visible = await visible_lists(db, ws)
+    on_lists = None if visible is None else await bills_on_lists(db, ws.tenant_key, visible)
+
+    def readable(ref: str | None) -> bool:
+        return on_lists is None or ref_key(ref) in on_lists
+
     notes = (
         (
             await db.execute(
@@ -1171,7 +1195,13 @@ async def read_workspace(db: AsyncSession, ws: Workspace) -> dict:
         "notes": [
             _note_out(dict(r))
             for r in notes
-            if scope_allowed(visible, r["scope"]) and r["bill_ref"] not in hidden
+            if scope_allowed(visible, r["scope"])
+            and r["bill_ref"] not in hidden
+            and (
+                readable(r["bill_ref"])
+                or r["author_id"] == ws.user_id
+                or (visible is not None and r["scope"] in visible)
+            )
         ],
     }
     if "bills" in allowed:
@@ -1186,7 +1216,11 @@ async def read_workspace(db: AsyncSession, ws: Workspace) -> dict:
             .all()
         )
         hidden_bills = await hidden_refs(db, [r["bill_ref"] for r in bills])
-        out["bills"] = [_bill_out(dict(r)) for r in bills if r["bill_ref"] not in hidden_bills]
+        out["bills"] = [
+            _bill_out(dict(r))
+            for r in bills
+            if r["bill_ref"] not in hidden_bills and readable(r["bill_ref"])
+        ]
     if "reports" in allowed:
         brand = (
             (

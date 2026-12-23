@@ -354,7 +354,10 @@ def test_priority_needs_an_editor_and_stays_in_its_org(as_member):
     # HB34 is on list-a -> team leader can set and clear priority without touching other fields
     assert v.put("/api/org/bills/bill:2025R:HB34", json={"priority": "watch"}).json()["priority"] == "watch"
     assert v.put("/api/org/bills/bill:2025R:HB34", json={"priority": ""}).json()["priority"] is None
+    # the scoped team leader reads only the bill on their list
+    assert [b["bill_ref"] for b in v.get("/api/org/workspace").json()["bills"]] == ["bill:2025R:HB34"]
     # Restore HB33 check: untouched
+    ed = as_member(f"user_{run}e", org, "org:member")
     by_ref = {b["bill_ref"]: b for b in ed.get("/api/org/workspace").json()["bills"]}
     assert by_ref["bill:2025R:HB33"]["priority"] == "top"
     assert by_ref["bill:2025R:HB34"]["priority"] is None
