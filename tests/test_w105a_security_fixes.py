@@ -83,15 +83,19 @@ async def test_scoped_viewer_sets_levels_on_their_lists_only(as_caller, firm, cl
 async def test_workspace_hides_another_lists_reports_notes_and_levels(as_caller, firm, clerk):
     org, tk = firm["org"], f"org:{firm['org']}"
     vw = await _scoped_viewer(clerk, firm)
+    # A general note reads only for a bill on one of the viewer's lists.
+    await _sql("UPDATE tenant_watch_groups SET app_state = $1::jsonb WHERE tenant_key = $2 AND watchlist_id = 'alpha'",
+               json.dumps({"list": {"bills": ["bill:2027R:HB1"]}}), tk)
     for rid, scope in (("r-alpha", "alpha"), ("r-beta", "beta"), ("r-all", "all"),
                        ("r-client", "client:c1"), ("r-gone", "deleted-list")):
         await _sql("INSERT INTO org_saved_reports (tenant_key, report_id, doc) VALUES ($1, $2, $3::jsonb)",
                    tk, rid, json.dumps({"kind": "weekly", "scope": scope, "title": rid}))
-    for nid, scope in (("n-general", None), ("n-alpha", "alpha"), ("n-beta", "beta")):
+    for nid, bill, scope in (("n-general", "HB1", None), ("n-alpha", "HB1", "alpha"), ("n-beta", "HB1", "beta"),
+                             ("n-off-list", "HB2", None), ("n-off-alpha", "HB2", "alpha")):
         await _sql(
             "INSERT INTO org_bill_notes (tenant_key, note_id, bill_ref, author_id, author_name, "
-            "visibility, body, scope) VALUES ($1, $2, '2027R:HB1', $3, 'Ada', 'organization', 'Note', $4)",
-            tk, nid, firm["admin"], scope,
+            "visibility, body, scope) VALUES ($1, $2, $5, $3, 'Ada', 'organization', 'Note', $4)",
+            tk, nid, firm["admin"], scope, f"2027R:{bill}",
         )
     for lid in ("alpha", "beta"):
         await _sql("INSERT INTO org_alert_levels (tenant_key, list_id, person_key, level) VALUES ($1, $2, $3, 'now')",
@@ -100,14 +104,14 @@ async def test_workspace_hides_another_lists_reports_notes_and_levels(as_caller,
     v = as_caller(vw, org, "org:member")
     body = v.get("/api/org/workspace").json()
     assert sorted(r["id"] for r in body["reports"]) == ["r-all", "r-alpha", "r-client"]
-    assert sorted(n["id"] for n in body["notes"]) == ["n-alpha", "n-general"]
+    assert sorted(n["id"] for n in body["notes"]) == ["n-alpha", "n-general", "n-off-alpha"]
     assert set(body["alert_levels"]) == {"alpha"}
     items = v.get("/api/org/saved-reports").json()["items"]
     assert sorted(r["id"] for r in items) == ["r-all", "r-alpha", "r-client"]
 
     a = as_caller(firm["admin"], org)
     body = a.get("/api/org/workspace").json()
-    assert len(body["reports"]) == 5 and len(body["notes"]) == 3
+    assert len(body["reports"]) == 5 and len(body["notes"]) == 5
     assert len(a.get("/api/org/saved-reports").json()["items"]) == 5
 
 

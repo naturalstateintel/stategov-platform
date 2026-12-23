@@ -1250,6 +1250,42 @@ async def test_scoped_team_leader_read_isolation_and_org_reviews_membership(
         assert any(hb_key in n["bill_ref"] for n in rep_notes)
         assert not any(sb_key in n["bill_ref"] for n in rep_notes)
 
+        # The workspace read holds the same line: stances, general notes and reviewer
+        # feedback on a bill that is on none of their lists stay out.
+        admin = as_caller(seed["owner"], org, "org:admin")
+        for key in (hb_key, sb_key):
+            ref = f"bill:{key}"
+            assert (
+                admin.put(f"/api/org/bills/{ref}", json={"position": "oppose"}).status_code == 200
+            )
+            assert (
+                admin.put(
+                    f"/api/org/feedback-requests/rq-{key.replace(':', '-')}", json={"doc": {"key": ref}}
+                ).status_code
+                == 200
+            )
+            assert (
+                admin.put(f"/api/org/feedback-positions/{ref}", json={"doc": {"x": 1}}).status_code
+                == 200
+            )
+        await _sql(
+            "INSERT INTO org_bill_notes (tenant_key, note_id, bill_ref, author_id, author_name, "
+            "visibility, body, revision) VALUES ($1,'n-own',$2,$3,'Leader','personal','Mine',1)",
+            tk,
+            f"bill:{sb_key}",
+            leader,
+        )
+        full = admin.get("/api/org/workspace").json()
+        tl = as_caller(leader, org, "org:viewer")
+        mine = tl.get("/api/org/workspace").json()
+        for part in ("bills", "feedback_requests", "feedback_positions"):
+            assert hb_key in json.dumps(mine[part]) and sb_key not in json.dumps(mine[part]), part
+            assert sb_key in json.dumps(full[part]), part
+        for path in ("feedback-requests", "feedback-positions"):
+            got = json.dumps(tl.get(f"/api/org/{path}").json())
+            assert hb_key in got and sb_key not in got, path
+        assert {n["body"] for n in mine["notes"] if sb_key in n["bill_ref"]} == {"Mine"}
+
         # Unverified org member is refused on GET /api/org/reviews.
         unverified = as_caller(f"user_unv_{run}", org, "")
         assert unverified.get("/api/org/reviews").status_code == 403
