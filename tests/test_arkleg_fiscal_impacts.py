@@ -238,6 +238,29 @@ async def test_ingest_api_alerts_and_revisions(db, endpoint_client, test_user, m
                 expected, fiscal_impact_id=statement_id, content_hash=initial.content_hash
             )
 
+            # A PDF library upgrade can read the same file differently. The text
+            # refreshes, but someone who started watching later gets no alert.
+            late = TenantWatchSubscription(
+                id=uuid4(),
+                tenant_key=str(uuid4()),
+                item_type="bill",
+                jurisdiction="AR",
+                bill_id=bill.id,
+                created_at=datetime.now(UTC),
+            )
+            db.add(late)
+            await db.commit()
+            with monkeypatch.context() as patch:
+                patch.setattr(fiscal, "extract_text", lambda pdf: extract_text(pdf) + "\nreread")
+                assert await poll() == 1
+            await db.refresh(initial)
+            assert initial.extracted_text.endswith("reread")
+            assert initial.updated_at == initial_stamp
+            assert await emit_fiscal_impact_events(db) == 0
+            assert len(await events()) == 2
+            await db.delete(late)
+            await db.commit()
+
             # ArkLeg can replace PDF bytes at the same URL without changing the estimate.
             routes[DFA.pdf_url] = httpx.Response(200, content=PDF + b"\n% corrected filing\n")
             assert await poll() == 1

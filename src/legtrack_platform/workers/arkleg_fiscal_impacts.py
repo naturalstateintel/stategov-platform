@@ -259,7 +259,15 @@ async def upsert_filing(db: AsyncSession, bill_id: UUID, filing: Filing, pdf: by
     written = await db.scalar(
         stmt.on_conflict_do_update(
             index_elements=[table.c.bill_id, table.c.source_key],
-            set_={**values, "updated_at": func.now()},
+            # Alerts reach anyone watching before updated_at, so only a new file
+            # moves it. Reading the same PDF differently is not a new posting.
+            set_={
+                **values,
+                "updated_at": case(
+                    (table.c.content_hash == new.content_hash, table.c.updated_at),
+                    else_=func.now(),
+                ),
+            },
             where=changed,
         ).returning(table.c.id)
     )
