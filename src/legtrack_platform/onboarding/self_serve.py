@@ -210,7 +210,7 @@ Email preferences
     "free_2": Template(
         subject="When to move up to StateGov Pro",
         text="""\
-If you need to see a filing or amendment while you're away from the app, Pro can send it by text or email. You can also keep a private whip count and cut a hearing clip with captions in Clip Studio.
+Pro can email you about new filings and amendments while you're away from the app. You can also keep a private whip count and cut a hearing clip with captions in Clip Studio.
 
 Pro is $297 a month for one person.
 
@@ -227,7 +227,7 @@ Unsubscribe from onboarding emails
 """,
         html="""\
 <div style="font-family:Arial,Helvetica,sans-serif">
-<p>If you need to see a filing or amendment while you're away from the app, Pro can send it by text or email. You can also keep a private whip count and cut a hearing clip with captions in Clip Studio.</p>
+<p>Pro can email you about new filings and amendments while you're away from the app. You can also keep a private whip count and cut a hearing clip with captions in Clip Studio.</p>
 <p>Pro is $297 a month for one person.</p>
 <p><a href="https://stategov.io/upgrade/pro/?src=free-onboarding">See StateGov Pro</a></p>
 <p>Thanks,<br>Records Reviewer, founder, StateGov</p>
@@ -239,11 +239,11 @@ Unsubscribe from onboarding emails
     "pro_0": Template(
         subject="You're in. Pro is active.",
         text="""\
-Your Pro account is active. Open StateGov with the email you used at checkout.
+Pro is active. Open StateGov with the same account you signed in with before checkout.
 
 Start with this three-minute setup.
 
-1. Turn on text or email alerts for a bill you follow.
+1. Turn on email alerts for a bill you follow.
 2. Open your personal whip count and record a position.
 3. Try Clip Studio on a hearing you follow, then open Connect your AI to link your AI tool.
 
@@ -255,10 +255,10 @@ Records Reviewer, founder, StateGov
 """,
         html="""\
 <div style="font-family:Arial,Helvetica,sans-serif">
-<p>Your Pro account is active. Open StateGov with the email you used at checkout.</p>
+<p>Pro is active. Open StateGov with the same account you signed in with before checkout.</p>
 <p>Start with this three-minute setup.</p>
 <ol>
-  <li>Turn on text or email alerts for a bill you follow.</li>
+  <li>Turn on email alerts for a bill you follow.</li>
   <li>Open your personal whip count and record a position.</li>
   <li>Try Clip Studio on a hearing you follow, then open Connect your AI to link your AI tool.</li>
 </ol>
@@ -291,7 +291,7 @@ Email preferences
         text="""\
 {{pro_session_note}}
 
-Check that your text or email alerts are on for the bills that need a same-day response. Open your whip count and mark the members you still need to call.
+Check that your email alerts are on for the bills that need a same-day response. Open your whip count and mark the members you still need to call.
 
 Open StateGov
 https://app.stategov.io/
@@ -305,7 +305,7 @@ Email preferences
         html="""\
 <div style="font-family:Arial,Helvetica,sans-serif">
 <p>{{pro_session_note}}</p>
-<p>Check that your text or email alerts are on for the bills that need a same-day response. Open your whip count and mark the members you still need to call.</p>
+<p>Check that your email alerts are on for the bills that need a same-day response. Open your whip count and mark the members you still need to call.</p>
 <p><a href="https://app.stategov.io/">Open StateGov</a></p>
 <p>Thanks,<br>Records Reviewer, founder, StateGov</p>
 <p><a href="{{unsubscribe_url}}">Email preferences</a></p>

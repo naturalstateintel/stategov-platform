@@ -42,7 +42,7 @@ from ..models import (
 from ..watch_list_scope import lock_owner_groups
 from ..workers.notifier import SUBSCRIBABLE_EVENT_TYPES
 from ._jurisdiction import resolve_jurisdiction
-from .follows import ORG_PREFIX, USER_PREFIX
+from .follows import ORG_PREFIX, USER_PREFIX, TopicTerm
 from .reviews import list_comment_alerts
 
 DbSession = Annotated[AsyncSession, Depends(get_session)]
@@ -89,7 +89,7 @@ class SubscriptionItemIn(BaseModel):
     # committee items: the substrate committee uuid (the app already holds it)
     committee_id: UUID | None = None
     # topic items
-    topic_terms: list[str] | None = None
+    topic_terms: list[TopicTerm] | None = None
     # hearing items: scheduled_meetings ref — the substrate uuid or the
     # ArkLeg numeric meeting id, resolved server-side
     meeting_id: str | None = None

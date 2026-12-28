@@ -40,6 +40,7 @@ from .api import (
     legislators,
     live,
     me,
+    member_access,
     money,
     org_ai_policy,
     org_audit,
@@ -224,6 +225,7 @@ def create_app() -> FastAPI:
     app.include_router(money.router, prefix="/api")
     # Before org_workspace, whose GET /org/{collection} would otherwise take /org/audit.
     app.include_router(org_ai_policy.router, prefix="/api")
+    app.include_router(member_access.router, prefix="/api")
     app.include_router(org_audit.router, prefix="/api")
     # Also before org_workspace: /org/invitations, /org/access-roster and
     # DELETE /org/members/{id} would otherwise match its /org/{collection} routes.

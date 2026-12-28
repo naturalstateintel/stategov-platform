@@ -44,6 +44,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import ProgrammingError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from .. import report_access
 from ..config import get_settings
 from ..watch_list_scope import caller_visible_lists, list_not_found
 from ..workers.list_alerts import campus_allows
@@ -586,6 +587,16 @@ async def weekly_reports(db: AsyncSession, now: datetime) -> dict[str, int]:
         if local.isoweekday() != sch.day or (local.hour, local.minute) < (hh, mm):
             continue
         o = await sources.owner(db, sch.owner_key)
+        # Reports kept with the admins: only a report a current admin last saved
+        # goes out. An unreadable roster names no admin, so it waits for the next pass.
+        if await report_access.admin_only(db, sch.owner_key) and not o.is_admin(sch.saved_by):
+            logger.warning(
+                "org mail: weekly report %s for %s not sent, not saved by an admin",
+                sch.report_id,
+                o.org_id,
+            )
+            counts["weekly_report:not_admin"] += len(sch.to)
+            continue
         keys, list_name = await report_bills(db, sch.owner_key, sch.scopes or sch.scope)
         end = local.date()
         reply_to = sch.reply_to or o.email

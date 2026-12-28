@@ -56,7 +56,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from .. import org_audit, review_baseline
+from .. import org_audit, report_access, review_baseline
 from ..auth import active_org_id, get_clerk_claims, user_for_clerk_id
 from ..config import get_settings
 from ..db import get_session
@@ -480,6 +480,7 @@ async def create_review(body: ReviewIn, claims: Claims, db: DbSession) -> dict:
     ws = await workspace_for(claims)
     if ws.is_org and not ws.can("editor") and not ws.membership_verified:
         ws.require("editor")
+    await report_access.require(db, ws)
     _limit(("send", sub), SEND_WINDOW_S, SENDS_PER_WINDOW, "rate_limited",
            "Too many sends in a few minutes. Try again shortly.")
 
@@ -593,7 +594,7 @@ async def create_review(body: ReviewIn, claims: Claims, db: DbSession) -> dict:
     from ..org_mail import api as org_mail_api
 
     if not body.send_email:
-        out = await _one(db, user.id, request_id, fresh)
+        out = await _one(db, user.id, request_id, claims, fresh)
         out["mail"] = {
             "mode": org_mail_api.mode(),
             "status": {str(row["id"]): "link_only" for row in rows},
@@ -604,7 +605,7 @@ async def create_review(body: ReviewIn, claims: Claims, db: DbSession) -> dict:
         statuses = await org_mail_api.feedback_requests(
             db, claims, rows, bill_info, due_text=_clean_line(body.due_text, 60)
         )
-        out = await _one(db, user.id, request_id, fresh)
+        out = await _one(db, user.id, request_id, claims, fresh)
         out["mail"] = {"mode": org_mail_api.mode(), "status": statuses}
         out["email_sent"] = any(v == "sent" for v in statuses.values())
         return out
@@ -624,7 +625,7 @@ async def create_review(body: ReviewIn, claims: Claims, db: DbSession) -> dict:
         except Exception:
             statuses[str(row["id"])] = "failed"
             logger.exception("review invitation send failed")
-    out = await _one(db, user.id, request_id, fresh)
+    out = await _one(db, user.id, request_id, claims, fresh)
     out["mail"] = {"mode": org_mail_api.mode(), "status": statuses}
     out["email_sent"] = any(v == "sent" for v in statuses.values())
     return out
@@ -644,9 +645,16 @@ def _where(kind: str, page: int | None, line: int | None, section: str | None) -
 
 
 async def list_comment_alerts(
-    db: AsyncSession, tenant_keys: list[str], limit: int, *, sender_id: uuid.UUID | None = None
+    db: AsyncSession,
+    tenant_keys: list[str],
+    limit: int,
+    *,
+    sender_id: uuid.UUID | None = None,
+    allowed_bills: set[str] | None = None,
 ) -> list[dict[str, Any]]:
-    """Read replies for these workspaces and, in a personal inbox, the caller's own sends."""
+    """Read replies for these workspaces and, in a personal inbox, the caller's own
+    sends. `allowed_bills` (a scoped viewer) limits the workspaces' replies to
+    those bills; the caller's own sends always show."""
     rows = await db.execute(
         text(
             """
@@ -660,13 +668,22 @@ async def list_comment_alerts(
             JOIN review_recipients rr ON rr.id = c.recipient_id AND rr.request_id = r.id
             JOIN bills b ON b.id = r.bill_id
             JOIN sessions s ON s.id = b.session_id
-            WHERE (r.sender_user_id = :sender_id OR r.sender_tenant_key = ANY(:tenant_keys))
+            WHERE (r.sender_user_id = :sender_id OR (
+                    r.sender_tenant_key = ANY(:tenant_keys)
+                    AND (CAST(:allowed_bills AS text[]) IS NULL
+                         OR upper(s.code || ':' || b.bill_id) = ANY(CAST(:allowed_bills AS text[])))
+                  ))
               AND NOT bill_is_hidden(b.id)
             ORDER BY c.created_at DESC, c.id
             LIMIT :limit
             """
         ),
-        {"sender_id": sender_id, "tenant_keys": tenant_keys, "limit": limit},
+        {
+            "sender_id": sender_id,
+            "tenant_keys": tenant_keys,
+            "limit": limit,
+            "allowed_bills": None if allowed_bills is None else sorted(allowed_bills),
+        },
     )
     return [
         {
@@ -706,9 +723,12 @@ async def _load(
     tenant_key: str | None = None,
     fresh: dict[uuid.UUID, str] | None = None,
     allowed_bills: set[str] | None = None,
+    claims: dict | None = None,
 ) -> list[dict]:
     """Requests the user sent; with tenant_key, every request sent in that
-    workspace. Only the sender is given the reviewers' links."""
+    workspace. Only the sender is given the reviewers' links, and in an
+    organization that keeps reports with its admins (report_access.py) only
+    while they are an admin signed in to it."""
     if allowed_bills is not None and not allowed_bills:
         return []
     who = "r.sender_tenant_key = :tk" if tenant_key else "r.sender_user_id = :uid"
@@ -717,7 +737,8 @@ async def _load(
             text(
                 f"""
                 SELECT r.id, r.created_at, r.doc_id, r.version_label, r.note, r.question,
-                       r.sender_name, r.sender_user_id, b.bill_id AS bill_number, b.title,
+                       r.sender_name, r.sender_user_id, r.sender_tenant_key,
+                       b.bill_id AS bill_number, b.title,
                        s.code AS session_code, s.jurisdiction, r.bill_id AS bill_uuid,
                        r.reviewed_version_id, r.reviewed_amendment_count
                 FROM review_requests r
@@ -773,6 +794,7 @@ async def _load(
             {"ids": ids},
         )
     ).mappings().all()
+    held = await _held_workspaces(db, {r["sender_tenant_key"] for r in reqs}, claims)
     now = datetime.now(UTC)
     current = await review_baseline.revisions(db, [r["bill_uuid"] for r in reqs])
     still = await review_baseline.existing_versions(db, [r["reviewed_version_id"] for r in reqs])
@@ -786,7 +808,9 @@ async def _load(
                 "email": x["email"],
                 "name": x["name"],
                 "status": "revoked" if x["status"] == "revoked" else ("expired" if x["expires_at"] <= now else "open"),
-                "link": _sender_link(x, fresh) if r["sender_user_id"] == user_id else None,
+                "link": _sender_link(x, fresh)
+                if r["sender_user_id"] == user_id and r["sender_tenant_key"] not in held
+                else None,
                 "expires_at": x["expires_at"],
                 "revoked_at": x["revoked_at"],
                 "opened_at": x["opened_at"],
@@ -845,15 +869,31 @@ async def _load(
     return out
 
 
+async def _held_workspaces(
+    db: AsyncSession, tenant_keys: set[str | None], claims: dict | None
+) -> set[str | None]:
+    """The organizations among these whose review links this caller may not have."""
+    held = {k for k in tenant_keys if await report_access.admin_only(db, k)}
+    if held and claims:
+        ws = await workspace_for(claims)
+        if ws.can("admin"):
+            held.discard(ws.tenant_key)
+    return held
+
+
 def _sender_link(x: Any, fresh: dict[uuid.UUID, str] | None) -> str | None:
     token = (fresh or {}).get(x["id"]) or unseal(x["token_sealed"])
     return _review_link(token) if token else None
 
 
 async def _one(
-    db: AsyncSession, user_id: uuid.UUID, request_id: uuid.UUID, fresh: dict[uuid.UUID, str] | None = None
+    db: AsyncSession,
+    user_id: uuid.UUID,
+    request_id: uuid.UUID,
+    claims: dict,
+    fresh: dict[uuid.UUID, str] | None = None,
 ) -> dict:
-    found = await _load(db, user_id, [request_id], 1, fresh=fresh)
+    found = await _load(db, user_id, [request_id], 1, fresh=fresh, claims=claims)
     if not found:
         raise _err(404, "not_found", "No such review.")
     return found[0]
@@ -869,7 +909,7 @@ def _uuid(value: str) -> uuid.UUID:
 @router.get("/me/reviews")
 async def list_reviews(claims: Claims, db: DbSession, limit: int = 50) -> dict:
     user = await user_for_clerk_id(db, claims["sub"])
-    items = await _load(db, user.id, None, max(1, min(limit, 200)))
+    items = await _load(db, user.id, None, max(1, min(limit, 200)), claims=claims)
     return {
         "reviews": items,
         "new_count": sum(i["new_count"] for i in items),
@@ -900,6 +940,7 @@ async def list_org_reviews(claims: Claims, db: DbSession, limit: int = 100) -> d
         max(1, min(limit, 300)),
         tenant_key=ws.tenant_key,
         allowed_bills=allowed_bills,
+        claims=claims,
     )
     return {"reviews": items, "workspace": ws.tenant_key, "email_enabled": email_ready()}
 
@@ -907,7 +948,7 @@ async def list_org_reviews(claims: Claims, db: DbSession, limit: int = 100) -> d
 @router.get("/me/reviews/{review_id}")
 async def get_review(review_id: str, claims: Claims, db: DbSession) -> dict:
     user = await user_for_clerk_id(db, claims["sub"])
-    return await _one(db, user.id, _uuid(review_id))
+    return await _one(db, user.id, _uuid(review_id), claims)
 
 
 async def _sender_tenant_key(db: AsyncSession, rid: uuid.UUID) -> str | None:
@@ -922,7 +963,7 @@ async def mark_seen(review_id: str, claims: Claims, db: DbSession) -> Response:
     shared on the workspace's review desk, so only an editor may set them."""
     user = await user_for_clerk_id(db, claims["sub"])
     rid = _uuid(review_id)
-    await _one(db, user.id, rid)
+    await _one(db, user.id, rid, claims)
     await require_tenant_role(claims, await _sender_tenant_key(db, rid), "editor")
     await db.execute(
         text("UPDATE review_comments SET seen_at = now() WHERE request_id = :rid AND seen_at IS NULL"),
@@ -944,7 +985,7 @@ async def revoke_review(
     admin or another teammate sent is never theirs to close."""
     user = await user_for_clerk_id(db, claims["sub"])
     rid = _uuid(review_id)
-    sent = await _one(db, user.id, rid)
+    sent = await _one(db, user.id, rid, claims)
     tk = await _sender_tenant_key(db, rid)
     ws = await require_tenant_role(claims, tk, "viewer")
     if ws.is_org and not ws.can("editor"):
@@ -969,7 +1010,7 @@ async def revoke_review(
         detail={"recipient": recipient_id} if recipient_id else {"bill": (sent.get("bill") or {}).get("bill_id")},
     )
     await db.commit()
-    return await _one(db, user.id, rid)
+    return await _one(db, user.id, rid, claims)
 
 
 # ---------------------------------------------------------------------------

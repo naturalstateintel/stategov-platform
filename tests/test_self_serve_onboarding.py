@@ -9,6 +9,7 @@ import base64
 import hashlib
 import hmac
 import json
+import re
 import time
 import types
 import uuid
@@ -225,6 +226,30 @@ def test_free_0_copy_is_exact():
     assert "\u2014" not in r.text and "\u2013" not in r.text
     assert "\u2014" not in r.html and "\u2013" not in r.html
     assert r.headers == {}
+
+
+def test_pro_welcome_directs_buyers_to_the_account_that_started_checkout():
+    message = _render("pro_0", recipient_email="billing@example.com")
+    for body in (message.text, message.html):
+        assert "Open StateGov with the same account you signed in with before checkout." in body
+        assert "https://app.stategov.io/?welcome=pro" in body
+        assert "email you used at checkout" not in body
+        assert "billing@example.com" not in body
+
+
+@pytest.mark.parametrize(
+    ("key", "instruction"),
+    [
+        ("free_2", "Pro can email you about new filings and amendments"),
+        ("pro_0", "Turn on email alerts for a bill you follow."),
+        ("pro_2", "Check that your email alerts are on"),
+    ],
+)
+def test_pro_alert_instructions_offer_email_only(key, instruction):
+    message = _render(key)
+    for body in (message.text, message.html):
+        assert instruction in body
+        assert not re.search(r"\b(?:text|sms)\b", body, re.IGNORECASE)
 
 
 def test_day_zero_has_no_unsubscribe_headers_and_follow_ups_do():
@@ -1519,3 +1544,37 @@ def test_unsigned_welcome_is_an_ordinary_link():
 def test_welcome_limits_oversized_bodies(endpoint_client):
     r = endpoint_client.post("/api/onboarding/welcome", json={"token": "x" * 1_000_000})
     assert r.status_code == 413
+
+
+def test_payment_link_alert_uses_only_the_private_signup_inbox(api, monkeypatch):
+    url = "/api/internal/onboarding/payment-link-alerts"
+    key = str(uuid.uuid4())
+    headers = {"Authorization": f"Bearer {TOKEN}", "Idempotency-Key": key}
+    notice = dict(amount_cents=24700, currency="usd", plan="pro", outcome="unclaimed",
+                  paid_at="2026-12-26T16:00:00Z", stripe_checkout_session_id="cs_test_private")
+    api.settings.signup_join_alert_to = "operator@example.test"
+    api.settings.signup_join_alert_enabled = True
+
+    def post(**changes):
+        return api.client.post(url, headers=headers, json={**notice, **changes})
+
+    assert api.client.post(url, json=notice).status_code == 401
+    assert post(email="buyer@example.test").status_code == 422
+    assert post(stripe_checkout_session_id="cs_test\nother").status_code == 422
+    api.settings.signup_join_alert_enabled = False
+    assert post().status_code == 503
+    assert not api.sent
+    api.settings.signup_join_alert_enabled = True
+    assert post().json() == {"accepted": True}
+    assert post().json() == {"accepted": True}
+    first, retry = api.sent
+    assert first == retry
+    assert first["idempotency_key"] == f"payment-link-{key}"
+    assert first["to"] == "operator@example.test"
+    for field in ("html", "text_body"):
+        for expected in ("USD 247.00", "pro", "unclaimed", "2026-12-26T16:00:00", "cs_test_private"):
+            assert expected in first[field]
+        assert "@" not in first[field]
+    monkeypatch.setattr(ss, "ResendMailer", lambda _: FakeMailer(ss.SendError("fail")))
+    failed = post()
+    assert failed.status_code == 503 and "cs_test_private" not in failed.text

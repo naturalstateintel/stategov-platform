@@ -513,6 +513,75 @@ async def test_bad_event_type_rejected_before_the_destructive_item_sync(
 # ── topic_match emitter ────────────────────────────────────────────────────
 
 
+def test_overlong_topic_term_is_refused(endpoint_client, svc):
+    r = _put(
+        endpoint_client, f"tw_long_{uuid.uuid4().hex[:8]}",
+        [{"id": str(uuid.uuid4()), "item_type": "topic", "topic_terms": ["x" * 301]}],
+        svc,
+    )
+    assert r.status_code == 422
+
+
+@pytest.mark.asyncio
+async def test_longest_allowed_topic_term_still_matches(endpoint_client, svc, db):
+    run = uuid.uuid4().hex[:8]
+    # Punctuation doubles in the pattern, so this is the longest one a term makes.
+    term = f"w{run}" + "." * 290 + "w"
+    sub_id = str(uuid.uuid4())
+    r = _put(
+        endpoint_client, f"tw_max_{run}",
+        [{"id": sub_id, "item_type": "topic", "jurisdiction": "AR", "topic_terms": [term]}],
+        svc,
+    )
+    assert r.status_code == 200, r.text
+    conn = await asyncpg.connect(TEST_DB_DSN)
+    try:
+        await _backdate_subscription(conn, uuid.UUID(sub_id))
+        await _seed_bill(conn, _measure(run, 3), f"An act on {term} rights")
+    finally:
+        await conn.close()
+    assert await emit_topic_match_events(db) == 1
+    await db.commit()
+
+
+@pytest.mark.asyncio
+async def test_stored_term_postgres_rejects_does_not_stop_other_alerts(endpoint_client, svc, db):
+    """A term saved before the length limit costs the keyword alerts one pass, nothing else."""
+    run = uuid.uuid4().hex[:8]
+    topic_id, bill_sub_id = str(uuid.uuid4()), str(uuid.uuid4())
+    conn = await asyncpg.connect(TEST_DB_DSN)
+    try:
+        measure = _measure(run, 4)
+        bill_id = await _seed_bill(conn, measure, f"An act {run}")
+        for tenant, item in (
+            (f"tw_bad_{run}", {"id": topic_id, "item_type": "topic", "topic_terms": ["water"]}),
+            (f"tw_ok_{run}", {"id": bill_sub_id, "item_type": "bill", "jurisdiction": "AR",
+                              "bill_id": measure, "session_code": "2025R"}),
+        ):
+            assert _put(endpoint_client, tenant, [item], svc).status_code == 200
+            await _backdate_subscription(conn, uuid.UUID(item["id"]))
+        await conn.execute(
+            "UPDATE tenant_watch_subscriptions SET topic_terms = jsonb_build_array(repeat('x', 50000)) "
+            "WHERE id = $1", uuid.UUID(topic_id),
+        )
+        await conn.execute("UPDATE bills SET disposition = 'enacted' WHERE id = $1", bill_id)
+        await _seed_bill(conn, _measure(run, 5), "An act on something else")
+        try:
+            await emit_alert_events(db)
+            events = await conn.fetch(
+                "SELECT event_type FROM alert_events WHERE subscription_item_id = $1",
+                uuid.UUID(bill_sub_id),
+            )
+        finally:
+            await db.rollback()
+            await conn.execute(
+                "DELETE FROM tenant_watch_subscriptions WHERE id = $1", uuid.UUID(topic_id)
+            )
+    finally:
+        await conn.close()
+    assert "status_changed" in {e["event_type"] for e in events}
+
+
 @pytest.mark.asyncio
 async def test_topic_match_new_filings_only_and_idempotent(endpoint_client, svc, db):
     run = uuid.uuid4().hex[:8]

@@ -54,6 +54,7 @@ from .. import org_audit
 from ..auth import get_clerk_claims
 from ..db import get_session
 from ..org_roles import Workspace, workspace_for
+from ..team_roles import bills_on_lists
 from ..visibility import ref_key
 from ..watch_list_scope import allows, visible_lists
 from ..workers import live_bill_pings, live_topic_pings, recap_delivery
@@ -293,8 +294,12 @@ async def _pings(
             for r in topic_rows
         ],
     )
-    visible = await visible_lists(db, ws) if topic_rows else None
+    visible = await visible_lists(db, ws) if rows else None
     drop = {r.id for i, r in enumerate(topic_rows) if i in named or not allows(visible, r.watchlist_id)}
+    if visible is not None and bill_rows:
+        # The same for a ping on a bill that is on none of a scoped viewer's lists.
+        on_lists = await bills_on_lists(db, ws.tenant_key, visible)
+        drop |= {r.id for r in bill_rows if ref_key(r.bill_key) not in on_lists}
     out = []
     for r in rows:
         if r.id in drop:

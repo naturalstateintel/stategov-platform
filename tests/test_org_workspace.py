@@ -884,3 +884,30 @@ def test_assigned_review_is_scoped_and_additive(as_member):
     assert saved["doc"]["scopes"] == ["my-a"] and saved["doc"]["edition"]["text"] == payload["content"]
     assert v.put("/api/org/saved-reports/" + saved["id"], json={"doc": {}}).status_code == 403
     assert as_member(uid, "org_other" + run, "org:viewer").post(path, json=body).status_code == 403
+
+
+@pytest.mark.parametrize("team", [False, True])
+def test_me_refreshes_only_the_current_buyer_after_checkout(as_member, monkeypatch, team):
+    from legtrack_platform import entitlements
+
+    user = "user_" + _run()
+    org = "org_" + _run() if team else None
+    paid = "enterprise" if team else "pro"
+    calls = []
+
+    async def lookup(*args):
+        calls.append(args)
+        plan = paid if len(calls) > 1 else "free"
+        return entitlements.resolve({}, {}, {"plan": plan}, "d20")
+
+    monkeypatch.setattr(entitlements, "_lookup" if team else "_lookup_solo", lookup)
+    client = as_member(user, org)
+    assert client.get("/api/me").json()["entitlements"]["plan"] == "free"
+    assert client.get("/api/me").json()["entitlements"]["plan"] == "free"
+    assert client.get("/api/me?refresh_plan=true").json()["entitlements"]["plan"] == paid
+    assert client.get("/api/me").json()["entitlements"]["plan"] == paid
+    assert calls == [(org, user) if team else (user,)] * 2
+    for _ in range(11):
+        assert client.get("/api/me?refresh_plan=true").status_code == 200
+    assert client.get("/api/me?refresh_plan=true").status_code == 429
+    assert client.get("/api/me").status_code == 200

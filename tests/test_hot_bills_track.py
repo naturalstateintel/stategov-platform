@@ -406,7 +406,7 @@ def test_collapse_ranks_and_counts():
     ]
     text = nr.render_sms(long, "https://app.stategov.io")
     assert len(text) <= nr.SMS_MAX_CHARS
-    assert "… + 3 more updates u Reply STOP to opt out." in text
+    assert "... + 3 more updates u Reply STOP to opt out." in text
     one_more = nr.render_sms(long[:2], "https://app.stategov.io")
     assert "+ 1 more update u" in one_more
     # Pairs (no bill) never collapse.

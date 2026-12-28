@@ -49,6 +49,9 @@ TEST_DB_DSN = os.environ.get(
 # `_migrations` fixture clears below is rebuilt with it present. Not a real
 # secret and never used outside the test database.
 os.environ.setdefault("EMAIL_LINK_SECRET", "test-email-link-secret-do-not-ship")
+# SMS_SEND_TO fails closed. The suite texts through fake senders, so it allows
+# every number; test_sms_launch_gate.py covers the real settings.
+os.environ.setdefault("SMS_SEND_TO", "*")
 
 
 @pytest.fixture(autouse=True)
@@ -75,6 +78,16 @@ def _personal_plan(monkeypatch: pytest.MonkeyPatch):
     entitlements.clear_entitlements_cache()
     yield
     entitlements.clear_entitlements_cache()
+
+
+@pytest.fixture(autouse=True)
+def _no_sms_org_hold(monkeypatch: pytest.MonkeyPatch):
+    """Organizations are held from texts by default (sms_org_hold.py). The suite's
+    texting tests predate the hold, so it is lifted here; tests/test_sms_org_hold.py
+    puts the default back."""
+    from legtrack_platform.config import get_settings as _get_settings
+
+    monkeypatch.setattr(_get_settings(), "sms_org_hold_lifted", "*")
 
 
 @pytest.fixture(scope="session", autouse=True)
@@ -197,7 +210,7 @@ def _no_clerk_reads_editors_as_editors(monkeypatch: pytest.MonkeyPatch):
     runs, fail-closed answers included."""
     from legtrack_platform.config import get_settings as _get_settings
 
-    async def marker(org_id: str, user_id: str) -> bool:
+    async def marker(org_id: str, user_id: str) -> bool | None:
         if not _get_settings().clerk_secret_key:
             return False
         return await REAL_CLERK_VIEWER_MARKER(org_id, user_id)

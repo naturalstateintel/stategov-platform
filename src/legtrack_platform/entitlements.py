@@ -380,6 +380,10 @@ async def lookup(
         if snapshot is not None and snapshot.source == SOURCE_UNAVAILABLE
         else CACHE_SECONDS
     )
+    # A slower read started before checkout must not replace a newer refresh.
+    current = _cache.get(key)
+    if current is not None and current is not hit and not fresh:
+        return current[1]
     _cache[key] = (monotonic() + ttl, snapshot)
     _cache.move_to_end(key)
     if len(_cache) > 4096:

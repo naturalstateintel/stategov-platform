@@ -17,12 +17,15 @@ and never fails the acknowledgement.
 from __future__ import annotations
 
 import hmac
+import html
 import logging
 import re
+from datetime import UTC
 from typing import Annotated, Literal
+from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, HTTPException, status
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, field_validator, model_validator
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..config import get_settings
@@ -143,3 +146,58 @@ async def onboarding_event(body: OnboardingEvent, db: DbSession) -> dict:
         "enrollment_id": str(enrollment) if enrollment else None,
         "dispatched": dispatched,
     }
+
+
+class PaymentLinkNotice(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    amount_cents: int = Field(ge=0, strict=True)
+    currency: str = Field(pattern=r"^[a-z]{3}$")
+    plan: Literal["pro", "session_pass_2027", "full_year", "war_room", "watch", "unknown"]
+    outcome: Literal["pending", "unclaimed", "ambiguous", "already_paid", "inactive", "granted"]
+    paid_at: AwareDatetime
+    stripe_checkout_session_id: str = Field(pattern=r"^cs_[a-zA-Z0-9_]{2,255}$")
+
+
+@router.post("/payment-link-alerts", dependencies=[Depends(require_service_token)])
+async def payment_link_alert(
+    notice: PaymentLinkNotice,
+    idempotency_key: Annotated[UUID, Header()],
+) -> dict[str, bool]:
+    """Billing keeps the receipt queued until the private signup mailer accepts it."""
+    settings = get_settings()
+    target = self_serve.normalize_email(settings.signup_join_alert_to or "")
+    if not (
+        settings.signup_join_alert_enabled
+        and settings.self_serve_onboarding_emails_enabled
+        and settings.resend_api_key
+        and target
+        and EMAIL.fullmatch(target)
+        and self_serve._allowlisted(settings, target)
+    ):
+        raise HTTPException(503, "Internal mail is unavailable")
+    amount = notice.amount_cents
+    display = (
+        f"USD {amount // 100}.{amount % 100:02d}"
+        if notice.currency == "usd"
+        else f"{amount} minor units ({notice.currency.upper()})"
+    )
+    lines = [
+        f"Amount: {display}",
+        f"Plan: {notice.plan}",
+        f"Outcome: {notice.outcome}",
+        f"Time: {notice.paid_at.astimezone(UTC).isoformat()}",
+        f"Stripe session: {notice.stripe_checkout_session_id}",
+    ]
+    try:
+        await self_serve.ResendMailer(settings).send(
+            to=target,
+            subject=f"StateGov payment link · {notice.outcome}",
+            text_body="\n".join(lines),
+            html="<p>" + "<br>".join(map(html.escape, lines)) + "</p>",
+            idempotency_key=f"payment-link-{idempotency_key}",
+            headers={},
+        )
+    except self_serve.SendError:
+        raise HTTPException(503, "Retry internal mail delivery") from None
+    return {"accepted": True}

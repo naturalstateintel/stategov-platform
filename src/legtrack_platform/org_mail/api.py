@@ -24,12 +24,14 @@ from pydantic import BaseModel, Field
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from .. import report_access
 from ..auth import active_org_id, get_clerk_claims, get_member_claims
 from ..config import get_settings
 from ..db import get_session
 from ..entitlements import has_feature, not_entitled, require_feature
 from ..org_roles import require_tenant_role, workspace_for
 from ..review_tokens import unseal
+from ..watch_list_scope import scope_allowed, visible_lists
 from . import evening, jobs, sources, templates
 from .send import Message, deliver, new_kinds_state
 from .send import mode as _mode
@@ -37,7 +39,7 @@ from .send import mode as _mode
 router = APIRouter(tags=["org-mail"])
 DbSession = Annotated[AsyncSession, Depends(get_session)]
 Claims = Annotated[dict, Depends(get_clerk_claims)]
-# For the digest preview, which shows organization data to the caller.
+# For the report and digest previews, which show organization data to the caller.
 MemberClaims = Annotated[dict, Depends(get_member_claims)]
 
 
@@ -246,7 +248,8 @@ async def nudge(review_id: str, rid: str, body: NudgeIn, claims: Claims, db: DbS
             status_code=404, detail={"code": "not_found", "message": "No such request."}
         )
     # A nudge mails someone for the workspace: an organization viewer may not.
-    await require_tenant_role(claims, row["sender_tenant_key"], "editor")
+    ws = await require_tenant_role(claims, row["sender_tenant_key"], "editor")
+    await report_access.require(db, ws)
     if row["revoked_at"] is not None or row["expires_at"] < datetime.now(UTC):
         raise HTTPException(
             status_code=409, detail={"code": "closed", "message": "That link is closed."}
@@ -294,8 +297,11 @@ async def nudge(review_id: str, rid: str, body: NudgeIn, claims: Claims, db: DbS
     return {"status": st, "mode": mode()}
 
 
-@router.get("/me/org-mail/reports/{report_id}/preview", dependencies=[Depends(require_feature("reports"))])
-async def report_preview(report_id: str, claims: Claims, db: DbSession) -> dict:
+@router.get(
+    "/me/org-mail/reports/{report_id}/preview",
+    dependencies=[Depends(require_feature("reports")), Depends(report_access.require_report_access)],
+)
+async def report_preview(report_id: str, claims: MemberClaims, db: DbSession) -> dict:
     """This week's email for one of the reader's weekly reports, as it would go out. Not sent."""
     ws = await workspace_for(claims)
     owner_key = ws.tenant_key
@@ -317,6 +323,16 @@ async def report_preview(report_id: str, claims: Claims, db: DbSession) -> dict:
             )
         ).scalar()
     if not isinstance(doc, dict):
+        raise HTTPException(
+            status_code=404, detail={"code": "not_found", "message": "No such report."}
+        )
+    # The same reports the workspace lists for this person (org_workspace._list_coll).
+    visible = await visible_lists(db, ws)
+    edition = doc.get("edition")
+    meeting = isinstance(edition, dict) and bool(edition.get("meeting"))
+    if (ws.is_org and meeting and not ws.can("editor")) or not all(
+        scope_allowed(visible, s) for s in sources.report_scopes(doc)
+    ):
         raise HTTPException(
             status_code=404, detail={"code": "not_found", "message": "No such report."}
         )

@@ -8,10 +8,10 @@ from sqlalchemy import text
 
 from legtrack_platform import account_purge
 from legtrack_platform.config import get_settings
-from legtrack_platform.workers import arkleg_committee_roster, arkleg_ingester
+from legtrack_platform.workers import alert_events, arkleg_committee_roster, arkleg_ingester
 
 
-@pytest.mark.parametrize("stage", ["html", "documents", "rosters", "purge", "fiscal"])
+@pytest.mark.parametrize("stage", ["html", "documents", "rosters", "purge", "fiscal", "topics"])
 async def test_optional_database_failure_preserves_poll(db, monkeypatch, stage):
     monkeypatch.setenv("ARKLEG_FTP_PASSWORD", "isolated-test-placeholder")
     monkeypatch.setenv("ARKLEG_FTP_TLS_SPKI_PIN", "isolated-test-placeholder")
@@ -49,6 +49,9 @@ async def test_optional_database_failure_preserves_poll(db, monkeypatch, stage):
     monkeypatch.setattr(worker, "_ingest_meeting_document_texts", fail if stage == "documents" else AsyncMock())
     monkeypatch.setattr(arkleg_committee_roster, "ingest_committee_rosters", fail if stage == "rosters" else AsyncMock())
     monkeypatch.setattr(account_purge, "sweep_deleted_accounts", fail if stage == "purge" else AsyncMock())
+    if stage == "topics":
+        fail.__name__ = "emit_topic_match_events"
+        monkeypatch.setattr(alert_events, "emit_topic_match_events", fail)
     monkeypatch.setattr(worker, "dispatch_pending_alerts", AsyncMock())
     monkeypatch.setattr(worker, "run_anomaly_detectors", AsyncMock())
     monkeypatch.setattr(worker.arkleg_bill_pdf, "run_pass", AsyncMock())

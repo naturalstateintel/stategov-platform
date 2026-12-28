@@ -46,7 +46,14 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import calendar_push as cal_push
-from .. import delete_guard, entitlements, lead_provisioning, org_audit, watch_terms
+from .. import (
+    delete_guard,
+    entitlements,
+    lead_provisioning,
+    org_audit,
+    report_access,
+    watch_terms,
+)
 from ..auth import active_org_id, get_clerk_claims, user_for_clerk_id
 from ..config import get_settings
 from ..db import get_session
@@ -63,6 +70,7 @@ from ..models import (
     TenantWatchSubscription,
 )
 from ..org_ai_settings import connector_denial
+from ..org_mail import sources as mail_sources
 from ..org_roles import Workspace, clerk_org_members, require_org_role, workspace_for
 from ..visibility import all_hidden_refs, bill_visible
 from ..watch_list_scope import allows, lock_owner_groups, require_assignment, visible_lists
@@ -253,6 +261,13 @@ async def upsert_follow(db: AsyncSession, values: dict) -> None:
 # ---------------------------------------------------------------------------
 
 
+# Each term becomes a regex the alert pass runs over new bills for every
+# customer at once. Postgres refuses one that is tens of thousands of characters
+# long, and that error would stop everyone's alerts. Same cap as a label, which
+# is itself used as a term.
+TopicTerm = Annotated[str, Field(max_length=300)]
+
+
 class FollowIn(BaseModel):
     type: Literal["bill", "committee", "hearing", "topic", "legislator"]
     label: str | None = Field(default=None, max_length=300)
@@ -267,8 +282,8 @@ class FollowIn(BaseModel):
     # topic: match terms. Omitted keeps the stored terms of the same topic,
     # or starts from the label, so an app that only knows a topic's label
     # can re-save it without flattening a multi-term list.
-    terms: list[str] | None = None
-    exclude_terms: list[str] | None = None
+    terms: list[TopicTerm] | None = None
+    exclude_terms: list[TopicTerm] | None = None
     # legislator: the app's member slug. Stored, read by no detector yet.
     legislator: str | None = Field(default=None, max_length=120)
 
@@ -278,7 +293,9 @@ def _clean_terms(raw: list[str] | None) -> list[str]:
     for t in raw or []:
         if isinstance(t, str) and t.strip() and t.strip().lower() not in out:
             out.append(t.strip().lower())
-    return out[:MAX_TERMS_PER_TOPIC]
+            if len(out) == MAX_TERMS_PER_TOPIC:
+                break
+    return out
 
 
 async def resolve_bill(
@@ -642,6 +659,10 @@ async def read_org_follows(db: AsyncSession, ws: Workspace) -> FollowsOut:
         out.groups = [g for g in out.groups if allows(visible, g.id)]
         for group in out.groups:
             group.assigned = ws.membership_verified and group.id in visible
+    if any(g.id.startswith(report_access.REPORT_GROUP) for g in out.groups) and (
+        await report_access.restricted(db, ws)
+    ):
+        out.groups = [g for g in out.groups if not g.id.startswith(report_access.REPORT_GROUP)]
     return out
 
 
@@ -949,6 +970,12 @@ async def create_guided_group(
     return await _save_group(group_id, body, claims, db, background_tasks, scope)
 
 
+def _sends_weekly(owner: str, body: GroupIn) -> bool:
+    """Whether this saved report is one the weekly job would email."""
+    doc = body.app_state.get("doc") if isinstance(body.app_state, dict) else None
+    return mail_sources.schedule(owner, "report", doc) is not None
+
+
 async def _save_group(
     group_id: str,
     body: GroupIn,
@@ -959,7 +986,12 @@ async def _save_group(
 ) -> GroupWriteOut:
     _check_group_scope(group_id, scope)
     owner = owner_for(claims, scope)
-    role = (await require_org_role(claims, "editor")).role if scope == "org" else None
+    ws = await require_org_role(claims, "editor") if scope == "org" else None
+    role = ws.role if ws else None
+    # A saved report kept as a group can carry a weekly email schedule.
+    # A member's own copy may be saved, but not set to send.
+    if group_id.startswith(report_access.REPORT_GROUP) and (ws or _sends_weekly(owner, body)):
+        await report_access.require(db, ws or await workspace_for(claims))
     writer = claims["sub"]
     # First, because creating the writer's account row commits on its own.
     await user_for_clerk_id(db, writer)

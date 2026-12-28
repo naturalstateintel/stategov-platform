@@ -511,9 +511,9 @@ class Settings(BaseSettings):
     alert_router_cutover_after: str = ""
 
     # Text alerts and phone verification (api/alert_channels.py, the router's
-    # SmsAdapter). All three empty: nothing is texted; a verification code is
-    # generated and stored but not sent (dry run), and the SMS adapter leaves
-    # its deliveries pending. TWILIO_AUTH_TOKEN also signs the inbound
+    # SmsAdapter). Any of the first three empty: nothing is texted, asking for a
+    # code answers 503 sms_unavailable, and the SMS adapter does not run.
+    # TWILIO_AUTH_TOKEN also signs the inbound
     # STOP/START webhook (X-Twilio-Signature), which is refused unsigned once it
     # is set. TWILIO_WEBHOOK_URL is the exact public URL Twilio posts to, when
     # the proxy in front of the API rewrites the scheme or host.
@@ -521,6 +521,21 @@ class Settings(BaseSettings):
     twilio_auth_token: str = ""
     twilio_from_number: str = ""
     twilio_webhook_url: str = ""
+    # Who StateGov may text, codes and alerts alike. Fails closed:
+    #   ""                          nobody (the off switch)
+    #   "+15015550123,+1501..."     only these US numbers (the pilot)
+    #   "*"                         every member who verified a number and opted in
+    # A list with an entry that is not a US number texts nobody. Inbound STOP,
+    # START and HELP work whatever this says.
+    sms_send_to: str = ""
+    # Which organizations' people may be texted (sms_org_hold.py). Every
+    # organization is held until its notice period is over. Fails closed:
+    #   ""                    every organization is held
+    #   "org_abc,org_def"     only these Clerk organization ids are lifted
+    #   "*"                   no organization is held
+    # A person in any held organization gets no code and no alert, even with
+    # their own Pro plan. SMS_SEND_TO still has to allow the number.
+    sms_org_hold_lifted: str = ""
     # Safety cap on texts to one account per Central day, verification codes
     # included. Deliveries over it are suppressed, never queued.
     sms_daily_cap: int = Field(default=20, ge=1, le=500)

@@ -3,11 +3,12 @@
 import hmac
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Path
+from fastapi import APIRouter, Depends, Header, HTTPException, Path, Response
 from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import org_ai_settings
+from ..auth import active_org_id, recheck_restricted_org
 from ..config import get_settings
 from ..db import get_session
 from .follows_service import CLERK_ORG_ID, MIN_SERVICE_TOKEN_CHARS
@@ -43,11 +44,24 @@ class OrgAIPolicy(BaseModel):
 async def get_org_ai_policy(
     tenant_key: Annotated[str, Path(min_length=1, max_length=128, pattern=r"^[A-Za-z0-9:_-]+$")],
     db: Annotated[AsyncSession, Depends(get_session)],
+    x_stategov_acting_user: Annotated[
+        str | None, Header(pattern=r"^user_[A-Za-z0-9]{10,60}$")
+    ] = None,
 ) -> OrgAIPolicy:
+    """The tenant's AI controls, for one member when x-stategov-acting-user is sent.
+
+    A member restricted from the organization (auth.recheck_restricted_org) gets
+    ai_connectors_enabled false, so no AI app can reach the organization as them.
+    """
     if tenant_key.startswith("org:") and not CLERK_ORG_ID.fullmatch(tenant_key.removeprefix("org:")):
         raise HTTPException(status_code=422, detail="invalid org tenant key")
     try:
         policy = await org_ai_settings.read_effective_settings(db, tenant_key)
+        if x_stategov_acting_user and tenant_key.startswith("org:"):
+            org = tenant_key.removeprefix("org:")
+            claims = await recheck_restricted_org(db, {"sub": x_stategov_acting_user, "org_id": org})
+            if active_org_id(claims) != org:
+                policy = {**policy, "ai_connectors_enabled": False}
     except org_ai_settings.DB_UNAVAILABLE_ERRORS as exc:
         raise HTTPException(
             status_code=503,
@@ -55,3 +69,34 @@ async def get_org_ai_policy(
             headers={"Cache-Control": "private, no-store"},
         ) from exc
     return OrgAIPolicy(tenant_key=tenant_key, **policy)
+
+
+class OrgRestriction(BaseModel):
+    restricted: bool
+
+
+@router.get(
+    "/service/orgs/{org_id}/members/{user_id}/restriction",
+    dependencies=[Depends(require_policy_service)],
+)
+async def get_org_restriction(
+    org_id: Annotated[str, Path(pattern=r"^org_[A-Za-z0-9]{1,100}$")],
+    user_id: Annotated[str, Path(pattern=r"^user_[A-Za-z0-9]{10,60}$")],
+    db: Annotated[AsyncSession, Depends(get_session)],
+    response: Response,
+) -> OrgRestriction:
+    """Whether org_restricted_users keeps this person out of the organization.
+
+    For services with their own session check (the-clip-api). It does not say
+    whether the person is a member: the caller has already checked that.
+    """
+    response.headers["Cache-Control"] = "private, no-store"
+    try:
+        claims = await recheck_restricted_org(db, {"sub": user_id, "org_id": org_id})
+    except org_ai_settings.DB_UNAVAILABLE_ERRORS as exc:
+        raise HTTPException(
+            status_code=503,
+            detail="Organization restriction unavailable",
+            headers={"Cache-Control": "private, no-store"},
+        ) from exc
+    return OrgRestriction(restricted=active_org_id(claims) != org_id)

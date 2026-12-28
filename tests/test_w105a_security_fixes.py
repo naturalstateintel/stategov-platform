@@ -103,11 +103,11 @@ async def test_workspace_hides_another_lists_reports_notes_and_levels(as_caller,
 
     v = as_caller(vw, org, "org:member")
     body = v.get("/api/org/workspace").json()
-    assert sorted(r["id"] for r in body["reports"]) == ["r-all", "r-alpha", "r-client"]
+    assert sorted(r["id"] for r in body["reports"]) == ["r-alpha"]
     assert sorted(n["id"] for n in body["notes"]) == ["n-alpha", "n-general", "n-off-alpha"]
     assert set(body["alert_levels"]) == {"alpha"}
     items = v.get("/api/org/saved-reports").json()["items"]
-    assert sorted(r["id"] for r in items) == ["r-all", "r-alpha", "r-client"]
+    assert sorted(r["id"] for r in items) == ["r-alpha"]
 
     a = as_caller(firm["admin"], org)
     body = a.get("/api/org/workspace").json()
@@ -138,14 +138,14 @@ async def test_scoped_viewer_never_reads_another_lists_reports(as_caller, firm, 
 
     v = as_caller(vw, org, "org:member")
     listed = {r["scope"] for r in v.get("/api/org/reports").json()["reports"]}
-    assert listed == {"alpha", "all", "client:c1"}
+    assert listed == {"alpha"}
     assert v.get("/api/org/reports", params={"scope": "beta"}).status_code == 404
     assert v.get("/api/org/reports", params={"scope": "alpha"}).status_code == 200
     assert v.get(f"/api/org/reports/{ids['beta']}").status_code == 404
     assert v.get(f"/api/org/reports/{ids['beta']}/export", params={"format": "text"}).status_code == 404
     assert v.get("/api/org/report-notes", params={"scope": "beta"}).status_code == 404
     assert v.get(f"/api/org/reports/{ids['alpha']}").status_code == 200
-    assert v.get(f"/api/org/reports/{ids['client:c1']}/export", params={"format": "text"}).status_code == 200
+    assert v.get(f"/api/org/reports/{ids['client:c1']}/export", params={"format": "text"}).status_code == 404
     assert v.get("/api/org/report-notes", params={"scope": "alpha"}).status_code == 200
 
     # The admin reads every report.
@@ -181,7 +181,7 @@ async def test_access_roster_hides_another_lists_outside_people(as_caller, firm,
 
     body = as_caller(vw, org, "org:member").get("/api/org/access-roster").json()
     emails = {r["email"] for r in body["alert_recipients"]}
-    assert emails == {f"desk.{run}@outside.example", f"amy.{run}@outside.example"}
+    assert emails == {f"amy.{run}@outside.example"}
     assert "Secret beta" not in json.dumps(body)
     me = next(m for m in body["members"] if m["user_id"] == vw)
     assert me["alert_channels"]["list_levels"] == {"alpha": "now"}

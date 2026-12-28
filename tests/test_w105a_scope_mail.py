@@ -156,7 +156,8 @@ async def test_report_bills_keeps_to_the_readers_lists(dry, monkeypatch):
             await jobs.report_bills(db, w["tk"], w["beta"], frozenset({w["alpha"]}))
         assert getattr(exc.value, "status_code", None) == 404
         # Inside a request, the caller's workspace decides.
-        ws = org_roles.Workspace(tenant_key=w["tk"], user_id=w["viewer"], org_id=w["org"], role="viewer")
+        ws = org_roles.Workspace(tenant_key=w["tk"], user_id=w["viewer"], org_id=w["org"], role="viewer",
+                                 membership_verified=True)
         token = org_roles._REQUEST_WS.set(ws)
         try:
             mine, _ = await jobs.report_bills(db, w["tk"], "all")
@@ -180,9 +181,7 @@ async def test_scoped_viewer_report_preview_is_404_for_another_list(as_caller, d
         )
     v = as_caller(w["viewer"], org_id=w["org"], org_role="org:member")
     assert v.get("/api/me/org-mail/reports/r-beta/preview").status_code == 404
-    res = v.get("/api/me/org-mail/reports/r-all/preview")
-    assert res.status_code == 200, res.text
-    assert "secret" not in res.json()["text"].lower()
+    assert v.get("/api/me/org-mail/reports/r-all/preview").status_code == 404
     assert v.get("/api/me/org-mail/reports/r-alpha/preview").status_code == 200
     e = as_caller(w["editor"], org_id=w["org"], org_role="org:member")
     assert e.get("/api/me/org-mail/reports/r-beta/preview").status_code == 200

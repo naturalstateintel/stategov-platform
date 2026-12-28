@@ -37,7 +37,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from .. import lead_provisioning, org_audit, rate_limits
+from .. import lead_provisioning, org_audit, rate_limits, report_access
 from ..auth import get_clerk_claims
 from ..config import get_settings
 from ..db import get_session
@@ -47,6 +47,7 @@ from ..org_mail.recipients import RecipientIn
 from ..org_mail.send import DELIVERED, Message, deliver
 from ..org_mail.send import mode as mail_mode
 from ..org_roles import Workspace, workspace_for
+from ..team_roles import caller_bills
 from ..visibility import hidden_refs
 
 DbSession = Annotated[AsyncSession, Depends(get_session)]
@@ -70,6 +71,9 @@ NOTIFY_WINDOW_S, NOTIFIES_PER_WINDOW = 600.0, 60
 REF_RE = re.compile(r"^[a-z][a-z_]{0,30}:[A-Za-z0-9:_.\-]{1,160}$")
 LIST_ID = r"^[A-Za-z0-9_.:-]{1,160}$"
 EMAIL_LEVELS = ("now", "digest")
+
+
+NOTE_REFUSED = "Your organization keeps notes in email with its admins. Send it without the note."
 
 
 def _err(code: int, key: str, message: str) -> HTTPException:
@@ -183,8 +187,15 @@ async def create_shares(body: ShareIn, ws: Member, db: DbSession) -> dict:
         SHARES_PER_WINDOW,
         "You shared several times just now. Try again in a few minutes.",
     )
-    title = recipients.clean_line(body.bill_title, 400) or await bill_title(db, key)
     note = recipients.clean(body.note, 2000)
+    # Reports kept with the admins: a member still points a teammate to a bill,
+    # with the record's own title and no words of their own.
+    held = await report_access.restricted(db, ws)
+    if held and note:
+        raise report_access.refusal(NOTE_REFUSED)
+    title = (None if held else recipients.clean_line(body.bill_title, 400)) or await bill_title(
+        db, key
+    )
     o = await sources.owner(db, ws.tenant_key)
     sender_name, sender_email = await recipients.sender(db, ws, o)
     label = key.split(":")[1] if key else "an item"
@@ -280,6 +291,8 @@ async def list_shares(
     ref: Annotated[str | None, Query(max_length=200)] = None,
     limit: Annotated[int, Query(ge=1, le=100)] = 100,
 ) -> dict:
+    """The organization's shares, newest first. A viewer an admin scoped to some
+    lists gets those on their bills, and those they sent or were sent."""
     params: dict[str, Any] = {"tk": ws.tenant_key, "n": limit}
     where = "tenant_key = :tk AND (lower(ref) NOT LIKE 'bill:%' OR NOT bill_ref_is_hidden(ref))"
     if ref:
@@ -287,6 +300,13 @@ async def list_shares(
         key = bill_key(ref) if ref.lower().startswith("bill:") else None
         params["ref"] = f"bill:{key}" if key else ref
         where += " AND ref = :ref"
+    bills = await caller_bills(db, ws)
+    if bills is not None:
+        params |= {"bills": sorted(bills), "me": ws.user_id}
+        where += (
+            " AND (sender_user_id = :me OR recipient_user_id = :me "
+            "OR (lower(ref) LIKE 'bill:%' AND upper(substr(ref, 6)) = ANY(:bills)))"
+        )
     rows = (
         (
             await db.execute(
@@ -393,6 +413,19 @@ async def _org_list_exists(db: AsyncSession, tenant_key: str, list_id: str) -> b
     return row is not None
 
 
+async def _list_label(db: AsyncSession, tenant_key: str, list_id: str) -> str | None:
+    """The list's name as the workspace saved it."""
+    return await db.scalar(
+        text(
+            "SELECT coalesce("
+            "(SELECT label FROM tenant_watch_groups WHERE tenant_key = :tk AND watchlist_id = :l), "
+            "(SELECT max(watchlist_label) FROM tenant_watch_subscriptions "
+            " WHERE tenant_key = :tk AND watchlist_id = :l))"
+        ),
+        {"tk": tenant_key, "l": list_id},
+    )
+
+
 # Who put a bill on a list. Only a person's add, or a person accepting a
 # suggestion, ever emails anyone; an AI or system add never does.
 HUMAN_ORIGINS = ("manual", "suggestion")
@@ -441,6 +474,12 @@ async def notify_added(
         ],
     }
     note = recipients.clean(body.note, NOTIFY_NOTE_MAX)
+    if await report_access.restricted(db, ws):
+        if note:
+            raise report_access.refusal(NOTE_REFUSED)
+        payload.update(
+            list_name=await _list_label(db, ws.tenant_key, list_id), bill_id=None, bill_title=None
+        )
     if note:
         payload["note"] = note
     if await hidden_refs(db, [key]):
@@ -553,6 +592,14 @@ async def _send_added(
     # sign in without an invitation ticket. Keep other external mail gated.
     pending_leads: set[str] = set()
     routed = await _list_people(db, ws, o, list_id)
+    # Reports kept with the admins (report_access.py), read again as this
+    # sends: the notice may have waited, and the person may have changed role.
+    held = await report_access.admin_only(db, ws.tenant_key)
+    by_admin = held and o.is_admin(ws.user_id)
+    if held and not by_admin:
+        payload = {
+            "list_name": await _list_label(db, ws.tenant_key, list_id),
+        }
     external = {r.email for r in [*explicit, *routed] if not _roster_id(o, r.email, None)}
     if external and not o.hold_by_address:
         pending_leads = await lead_provisioning.notice_leads(db, ws.org_id or "", list_id, external)
@@ -593,6 +640,10 @@ async def _send_added(
         if uid and uid in muted:
             results.append({"email": r.email, "status": "muted"})
             continue
+        outside = uid is None and r.email not in pending_leads
+        if held and not by_admin and outside:
+            results.append({"email": r.email, "status": "admins_only"})
+            continue
         if (uid and uid in announced_uids) or r.email in announced_emails:
             results.append({"email": r.email, "status": "deduped_policy"})
             continue
@@ -611,7 +662,9 @@ async def _send_added(
             link=cta,
             pdf_url=pdf,
             settings_url=templates.app_url(f"#/amendment-alerts?list={quote(list_id, safe='')}"),
-            note=recipients.clean(payload.get("note"), NOTIFY_NOTE_MAX),
+            note=None
+            if held and uid is None
+            else recipients.clean(payload.get("note"), NOTIFY_NOTE_MAX),
         )
         st = await deliver(
             db,

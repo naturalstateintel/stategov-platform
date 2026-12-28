@@ -116,6 +116,19 @@ def test_org_scope_needs_active_org(as_caller):
     assert r.status_code == 403
 
 
+@pytest.mark.parametrize("field", ["terms", "exclude_terms"])
+def test_overlong_topic_term_is_refused(as_caller, field):
+    c = as_caller(f"user_f_{_run()}")
+    item = {"type": "topic", "label": "Water", "terms": ["water"], field: ["x" * 301]}
+    r = c.put("/api/follows/groups/g1?scope=user", json={"items": [item]})
+    assert r.status_code == 422, r.text
+
+
+def test_clean_terms_keeps_the_first_twenty_distinct():
+    raw = ["Water", " water ", "", *(f"t{i}" for i in range(50))]
+    assert follows._clean_terms(raw) == ["water", *(f"t{i}" for i in range(19))]
+
+
 @pytest.mark.asyncio
 async def test_org_group_write_read_and_replace(as_caller):
     run = _run()

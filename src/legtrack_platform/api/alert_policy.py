@@ -56,6 +56,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm.attributes import set_committed_value
 
 from .. import entitlements, org_audit, org_roles, team_roles
+from ..admin_auth import is_admin_user
 from ..alert_policy import (
     ACTOR_ADMIN,
     ACTOR_USER,
@@ -81,11 +82,12 @@ from ..alert_policy import (
     legacy_email_rules,
     resolve_alert_policy,
 )
-from ..alert_transports import mask_phone
+from ..alert_transports import mask_phone, sms_allowed, sms_live, sms_open_to_all
 from ..auth import get_member_claims, request_user, user_for_clerk_id
 from ..db import get_session
 from ..models import User
 from ..org_roles import Workspace, workspace_for
+from ..sms_org_hold import person_held, workspace_held
 
 DbSession = Annotated[AsyncSession, Depends(get_session)]
 Claims = Annotated[dict, Depends(get_member_claims)]
@@ -290,6 +292,7 @@ async def load_consent(db: AsyncSession, user: User) -> tuple[ConsentState, dict
     )
     expires = row["verification_expires_at"]
     return consent, {
+        "phone": row["phone_e164"],
         "phone_masked": mask_phone(row["phone_e164"]),
         "pending_verification": expires is not None and expires > datetime.now(UTC),
     }
@@ -310,6 +313,7 @@ def readiness(consent: ConsentState, facts: dict) -> dict:
             "enabled": consent.email_enabled,
         },
         "sms": {
+            "available": bool(facts.get("sms_available")),
             "ready": sms_block is None,
             "blocked_reason": sms_block,
             "entitled": consent.sms_entitled,
@@ -365,6 +369,26 @@ def member_status(row: dict | None) -> str:
     return "admin_set" if admin else "custom"
 
 
+async def texts_offered(
+    db: AsyncSession, user: User, tenant_key: str | None, phone: str | None
+) -> bool:
+    """Whether Settings may offer this person text alerts now.
+
+    The routes and the SMS adapter decide what is sent. This only keeps the app
+    from offering a number box that would be refused. During the pilot the
+    offer goes to listed numbers and to our own admins, who have none on file yet.
+    """
+    if not sms_live():
+        return False
+    if not (
+        sms_open_to_all()
+        or (phone and sms_allowed(phone))
+        or await is_admin_user(user.clerk_user_id or "", user.email)
+    ):
+        return False
+    return not workspace_held(tenant_key) and await person_held(db, user.clerk_user_id) is False
+
+
 async def _resolved_for(
     db: AsyncSession, user: User, tenant_key: str | None
 ) -> tuple[dict | None, dict | None, dict, EffectiveAlertPolicy, ConsentState, dict]:
@@ -372,6 +396,7 @@ async def _resolved_for(
     row = await load_member_row(db, user.id, tenant_key)
     doc = member_doc(row, user.email_event_cadences, tenant_key)
     consent, facts = await load_consent(db, user)
+    facts["sms_available"] = await texts_offered(db, user, tenant_key, facts.pop("phone"))
     consent = await with_plan(consent, user.clerk_user_id, tenant_key)
     return org, row, doc, resolve_alert_policy(org, doc, consent), consent, facts
 

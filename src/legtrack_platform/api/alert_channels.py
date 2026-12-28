@@ -21,8 +21,10 @@ resolver (alert_policy.channel_block) and the SMS adapter both read them.
 Codes: six digits from `secrets`, stored only as a SHA-256 hash salted with
 the account and number, valid ten minutes, five tries. A new code for the same
 number can be asked for after a short cooldown. The code is never in a
-response or a log. Without Twilio configured the code is still issued, and the
-response says the text was a dry run.
+response or a log. When texting is off (no Twilio settings, or SMS_SEND_TO does
+not allow the number) no code is issued and the route answers 503
+sms_unavailable, so nobody waits for a text that never left. A member of an
+organization still on the texting hold (sms_org_hold.py) gets the same answer.
 
 Every code and every alert text counts toward the account's daily SMS cap
 (SMS_DAILY_CAP, per Central day), so a script cannot run up a texting bill.
@@ -38,6 +40,7 @@ import uuid
 from datetime import UTC, date, datetime, timedelta
 from typing import Annotated, Any, Literal
 from urllib.parse import parse_qsl
+from xml.sax.saxutils import escape
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
@@ -50,12 +53,15 @@ from ..alert_transports import (
     mask_token,
     normalize_us_phone,
     send_sms,
+    sms_allowed,
+    sms_live,
     valid_twilio_signature,
 )
 from ..auth import active_org_id, get_member_claims, request_user
 from ..config import get_settings
 from ..db import get_session
 from ..entitlements import has_feature
+from ..sms_org_hold import person_held, workspace_held
 
 DbSession = Annotated[AsyncSession, Depends(get_session)]
 Claims = Annotated[dict, Depends(get_member_claims)]
@@ -73,8 +79,20 @@ MAX_TOKEN_LEN = 4096
 MAX_WEBHOOK_BYTES = 64 * 1024
 
 # Carrier-standard keywords (CTIA). Matched against the whole trimmed body.
-STOP_WORDS = frozenset({"STOP", "STOPALL", "UNSUBSCRIBE", "CANCEL", "END", "QUIT"})
+# REVOKE and OPTOUT joined Twilio's own list in 2025 (FCC revocation rule).
+STOP_WORDS = frozenset(
+    {"STOP", "STOPALL", "UNSUBSCRIBE", "CANCEL", "END", "QUIT", "REVOKE", "OPTOUT"}
+)
 START_WORDS = frozenset({"START", "UNSTOP"})
+HELP_WORDS = frozenset({"HELP", "INFO"})
+HELP_REPLY = (
+    "StateGov alerts from Natural State Intelligence. Email contact@example.org for help. "
+    "Msg frequency varies. Msg & data rates may apply. Reply STOP to opt out."
+)
+OPT_IN_CONFIRMATION = (
+    "StateGov: text alerts are on for this number. Msg frequency varies. "
+    "Msg & data rates may apply. Reply HELP for help, STOP to opt out."
+)
 EMPTY_TWIML = '<?xml version="1.0" encoding="UTF-8"?><Response></Response>'
 
 # The sender the routes use; tests swap it for a fake.
@@ -107,6 +125,15 @@ async def _require_sms_plan(claims: dict) -> None:
             "Text alerts are part of Pro. Upgrade to turn them on.",
             feature="alerts_sms",
         )
+
+
+async def _require_no_org_hold(db: AsyncSession, claims: dict) -> None:
+    """503 while an organization this person belongs to is held, or when that is unknown."""
+    org_id = active_org_id(claims)
+    if (org_id and workspace_held(f"org:{org_id}")) or (
+        await person_held(db, claims.get("sub"), fresh=True) is not False
+    ):
+        raise _err(503, "sms_unavailable", "Text alerts are not available yet.")
 
 
 def central_day(now: datetime) -> date:
@@ -250,6 +277,9 @@ async def start_sms_verification(
     phone = normalize_us_phone(body.phone)
     if phone is None:
         raise _err(422, "invalid_phone", "Enter a US mobile number, like +1 501 555 0123.")
+    if not sms_live() or not sms_allowed(phone):
+        raise _err(503, "sms_unavailable", "Text alerts are not available yet.")
+    await _require_no_org_hold(db, claims)
     user = await request_user(request, db, claims["sub"])
     now = datetime.now(UTC)
     await db.execute(
@@ -312,8 +342,8 @@ async def start_sms_verification(
         raise _err(502, "sms_send_failed", "The text could not be sent. Try again shortly.")
     return {
         **sms_state(await _sms_row(db, user.id), now),
-        "sent": not result.dry_run,
-        "delivery": "dry_run" if result.dry_run else "twilio",
+        "sent": True,
+        "delivery": "twilio",
     }
 
 
@@ -323,6 +353,7 @@ async def verify_sms(
 ) -> dict:
     _no_store(response)
     await _require_sms_plan(claims)
+    await _require_no_org_hold(db, claims)
     candidate = body.code.strip()
     if not re.fullmatch(r"\d{6}", candidate):
         raise _err(422, "invalid_code", "Enter the 6-digit code.")
@@ -364,7 +395,15 @@ async def verify_sms(
         ),
         {"now": now, "uid": user.id},
     )
+    # The carriers ask for a confirmation when someone joins a recurring program.
+    # The opt-in stands whether or not this text goes.
+    confirm = sms_allowed(row["phone_e164"]) and await claim_sms_slot(db, user.id, now)
     await db.commit()
+    if confirm:
+        result = await sms_sender(row["phone_e164"], OPT_IN_CONFIRMATION)
+        if result.opted_out:
+            await record_carrier_opt_out(db, row["phone_e164"])
+            await db.commit()
     return sms_state(await _sms_row(db, user.id), now)
 
 
@@ -445,8 +484,13 @@ def _public_url(request: Request) -> str:
     return f"{proto}://{host.split(',')[0].strip()}{request.url.path}{query}"
 
 
-def _twiml() -> Response:
-    return Response(content=EMPTY_TWIML, media_type="application/xml", headers=NO_STORE)
+def _twiml(message: str | None = None) -> Response:
+    content = EMPTY_TWIML
+    if message:
+        content = EMPTY_TWIML.replace(
+            "<Response>", f"<Response><Message>{escape(message)}</Message>"
+        )
+    return Response(content=content, media_type="application/xml", headers=NO_STORE)
 
 
 @router.post("/webhooks/twilio/sms")
@@ -454,6 +498,8 @@ async def twilio_inbound_sms(request: Request, db: DbSession) -> Response:
     """STOP (and its synonyms) opts the sending number out of every account at
     once; START or UNSTOP opts it back in. Anything else is ignored. Twilio
     sends its own carrier-required reply, so ours is an empty TwiML document.
+    HELP gets our help text, unless Twilio says it already replied
+    (`OptOutType`, sent when Advanced Opt-Out is on).
     """
     raw = await request.body()
     if len(raw) > MAX_WEBHOOK_BYTES:
@@ -486,6 +532,8 @@ async def twilio_inbound_sms(request: Request, db: DbSession) -> Response:
             {"p": phone},
         )
         await db.commit()
+    elif phone and keyword in HELP_WORDS and not form.get("OptOutType"):
+        return _twiml(HELP_REPLY)
     return _twiml()
 
 

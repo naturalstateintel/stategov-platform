@@ -25,6 +25,7 @@ from ..config import get_settings
 from ..models import Bill, BillSummary, BillVersion
 from ..org_roles import Workspace
 from ..subjects import SUBJECT_CATALOG
+from ..watch_list_scope import allows, visible_lists
 from .org_workspace import POSITIONS, WS, DbSession
 
 router = APIRouter(tags=["public-trackers"])
@@ -151,7 +152,10 @@ async def list_trackers(ws: Member, db: DbSession, response: Response) -> dict:
         """),
         {"tk": ws.tenant_key},
     )
-    return {"trackers": [dict(row) for row in rows.mappings()]}
+    visible = await visible_lists(db, ws)
+    return {
+        "trackers": [dict(r) for r in rows.mappings() if allows(visible, r["watch_list_id"])]
+    }
 
 
 @router.post("/org/public-trackers", status_code=201, response_model=dict)

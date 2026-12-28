@@ -78,6 +78,13 @@ class Owner:
         scope = self.list_scope.get(user_id or "")
         return scope is None or list_id in scope
 
+    def is_admin(self, user_id: str | None) -> bool:
+        """True when Clerk's roster lists this person as an admin or owner."""
+        return bool(user_id) and any(
+            m.get("user_id") == user_id and m.get("role") in ("admin", "owner")
+            for m in self.members
+        )
+
     def walled(self, email: str | None, user_id: str | None = None) -> bool:
         """True for a person walled off from this organization, by user id or email."""
         return bool(user_id and user_id in self.walled_ids) or bool(
@@ -119,6 +126,8 @@ class ReportSchedule:
     at: str  # "HH:MM" Central
     to: list[str] = field(default_factory=list)
     reply_to: str | None = None
+    # Who last saved an organization's report. None for a report kept as a group.
+    saved_by: str | None = None
     # A report on several lists (the app's doc.scopes). Empty: `scope` alone.
     scopes: list[str] = field(default_factory=list)
 
@@ -451,7 +460,11 @@ def report_scopes(doc: Any) -> list[str]:
 
 
 def schedule(
-    owner_key: str, report_id: str, doc: Any, reply_to: str | None = None
+    owner_key: str,
+    report_id: str,
+    doc: Any,
+    reply_to: str | None = None,
+    saved_by: str | None = None,
 ) -> ReportSchedule | None:
     """A saved report as a weekly send, or None when it is not one that is on."""
     if not isinstance(doc, dict) or doc.get("kind") != "weekly":
@@ -480,6 +493,7 @@ def schedule(
         at=_clock(send.get("at")),
         to=to,
         reply_to=reply_to,
+        saved_by=saved_by,
     )
 
 
@@ -505,7 +519,7 @@ async def report_schedules(db: AsyncSession) -> list[ReportSchedule]:
             await db.execute(
                 text(
                     """
-                SELECT r.tenant_key, r.report_id, r.doc, lower(u.email) AS reply_to
+                SELECT r.tenant_key, r.report_id, r.doc, r.updated_by, lower(u.email) AS reply_to
                 FROM org_saved_reports r
                 LEFT JOIN users u ON u.clerk_user_id = r.updated_by
                 WHERE r.tenant_key LIKE 'org:%'
@@ -517,7 +531,10 @@ async def report_schedules(db: AsyncSession) -> list[ReportSchedule]:
         .mappings()
         .all()
     )
-    orgs = [schedule(r["tenant_key"], r["report_id"], r["doc"], r["reply_to"]) for r in org]
+    orgs = [
+        schedule(r["tenant_key"], r["report_id"], r["doc"], r["reply_to"], r["updated_by"])
+        for r in org
+    ]
     moved = {x.report_id for x in orgs if x}
     # Moving into an organization copies a person's reports there under the same
     # id; the organization's copy is the one that sends.

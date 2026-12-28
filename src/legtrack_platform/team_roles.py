@@ -81,6 +81,13 @@ async def bills_on_lists(
     return {r[0] for r in rows if r[0]}
 
 
+async def caller_bills(db: AsyncSession, ws: Workspace) -> set[str] | None:
+    """The bills on the caller's own lists, or None when they read every bill's
+    organization records (everyone but a viewer an admin scoped)."""
+    visible = await visible_lists(db, ws)
+    return None if visible is None else await bills_on_lists(db, ws.tenant_key, visible)
+
+
 async def bill_on_lists(
     db: AsyncSession, tenant_key: str, list_ids: frozenset[str], bill_key: str
 ) -> bool:

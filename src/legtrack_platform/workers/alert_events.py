@@ -41,6 +41,7 @@ from __future__ import annotations
 import datetime
 import json
 import logging
+from collections.abc import Awaitable, Callable
 from typing import Any
 from uuid import UUID
 
@@ -213,6 +214,21 @@ def _term_matches(haystack: str, term: str = "t") -> str:
     return f"{haystack} ~* {_WATCH_TERM_PATTERN.format(term=term)}"
 
 
+async def _isolated(db: AsyncSession, emit: Callable[[AsyncSession], Awaitable[int]]) -> int:
+    """Run one emitter that matches customers' own watch terms, in a savepoint.
+
+    Postgres can reject a stored term as a pattern. That must cost this
+    emitter one pass, never the other alerts or the poll they share a
+    transaction with. The next pass tries again.
+    """
+    try:
+        async with db.begin_nested():
+            return await emit(db)
+    except Exception:
+        logger.exception("%s failed; continuing", emit.__name__)
+        return 0
+
+
 async def emit_alert_events(db: AsyncSession) -> None:
     # Every bill emitter joins bill_watchers (migration 0031): the union of
     # per-user tracked_bills and tenant bill subscriptions. Idempotency keys
@@ -340,16 +356,16 @@ async def emit_alert_events(db: AsyncSession) -> None:
     agenda_changes = await emit_agenda_changed_events(db)
     agenda_amendments = await emit_agenda_amendment_events(db)
     # Tenant watch-subscription emitters (stage-2 watchlists).
-    topic_matches = await emit_topic_match_events(db)
+    topic_matches = await _isolated(db, emit_topic_match_events)
     tenant_agendas = await emit_tenant_committee_events(db)
     # Hearing/committee follower emitters (meeting documents + agendas).
     doc_changes = await emit_document_change_events(db)
     hearing_follows = await emit_hearing_follow_events(db)
-    doc_topic_matches = await emit_document_topic_match_events(db)
+    doc_topic_matches = await _isolated(db, emit_document_topic_match_events)
     # Interim intelligence feed (tenant subscriptions only): bill-less study
     # agendas and the "recommended for study in the interim" disposition.
-    study_agendas = await emit_study_agenda_events(db)
-    study_recs = await emit_recommended_for_study_events(db)
+    study_agendas = await _isolated(db, emit_study_agenda_events)
+    study_recs = await _isolated(db, emit_recommended_for_study_events)
     # Every new bill filed (wave 106Q): one row per bill, for the people who
     # opted in. Logs its own count. In a savepoint, so a problem here (its
     # table not migrated yet, say) costs this one emitter and never the

@@ -223,13 +223,15 @@ async def get_clerk_claims(
     request: Request,
     authorization: Annotated[str | None, Header()] = None,
 ) -> dict:
-    """FastAPI dep: extract+verify Bearer token, return its claims (see drop_restricted_org).
+    """FastAPI dep: extract+verify Bearer token, return its claims (see recheck_restricted_org).
 
     A write from a page drawn for another account or organization is refused (check_page_owner).
     """
     claims = verify_claims(_bearer(authorization))
     check_page_owner(request, claims)
-    return await drop_restricted_org(db, claims)
+    if not active_org_id(claims):
+        return claims
+    return await recheck_restricted_org(db, claims, await request_user(request, db, claims["sub"]))
 
 
 async def get_clerk_user_id(
@@ -258,7 +260,9 @@ async def get_optional_claims(request: Request, db: DbSession) -> dict | None:
     claims = getattr(request.state, "claims", None)
     if not isinstance(claims, dict):
         return None
-    return await drop_restricted_org(db, claims)
+    if not active_org_id(claims):
+        return claims
+    return await recheck_restricted_org(db, claims, await request_user(request, db, claims["sub"]))
 
 
 async def _fetch_clerk_email(clerk_user_id: str) -> str | None:
@@ -398,7 +402,7 @@ async def request_user(request: Request, db: AsyncSession, clerk_user_id: str) -
 async def recheck_restricted_org(db: AsyncSession, claims: dict, user: User | None = None) -> dict:
     """Claims whose organization survived the email check as well as the id check.
 
-    get_clerk_claims matches a restriction by email against the caller's
+    drop_restricted_org matches a restriction by email against the caller's
     `users` row, which does not exist yet (or has no email) on a first
     request. This creates or backfills that row first (user_for_clerk_id
     fetches the email from Clerk), then checks again. When the email still

@@ -205,6 +205,7 @@ def texts(monkeypatch):
         return SmsResult(ok=True, provider_id=f"SM{len(sent)}")
 
     monkeypatch.setattr(alert_channels, "sms_sender", _fake)
+    monkeypatch.setattr(alert_channels, "sms_live", lambda: True)
     return sent
 
 
@@ -436,6 +437,7 @@ async def test_carrier_opt_out_on_the_code_text_is_recorded(org_ctx, monkeypatch
         return SmsResult(ok=False, error="twilio_21610", opted_out=True)
 
     monkeypatch.setattr(alert_channels, "sms_sender", _refused)
+    monkeypatch.setattr(alert_channels, "sms_live", lambda: True)
     r = org_ctx.sign_in(clerk).post("/api/me/sms/start", json={"phone": _phone()})
     assert r.status_code == 409 and r.json()["detail"]["code"] == "sms_opted_out_at_carrier"
     (row,) = await _q("SELECT opted_out_at FROM user_sms_channels WHERE user_id = $1", uid)

@@ -54,6 +54,7 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from .. import report_access
 from ..config import Settings, get_settings
 from ..email_links import normalize_email
 from ..org_mail import send as org_send
@@ -183,6 +184,8 @@ class Reviewer:
     bill_title: str | None
     # False: StateGov never emailed the request (the sender passed the link on).
     emailed: bool = True
+    # Clerk id of the person who sent the request.
+    sender_id: str | None = None
 
     @property
     def respond_by(self) -> datetime:
@@ -226,7 +229,7 @@ _OPEN_REVIEWERS = text(
     SELECT DISTINCT ON (rr.id)
            pe.tenant_key, pe.due, rr.id AS recipient_id, rr.request_id, rr.email, rr.name,
            rr.token_sealed, rr.created_at AS invited_at, rr.emailed_at IS NOT NULL AS emailed,
-           r.sender_name, u.email AS sender_email,
+           r.sender_name, u.email AS sender_email, u.clerk_user_id AS sender_id,
            b.bill_id AS bill_number, b.title AS bill_title
     FROM people pe
     JOIN review_recipients rr ON rr.id::text = lower(pe.person ->> 'rid')
@@ -267,6 +270,7 @@ async def open_reviewers(db: AsyncSession, now: datetime) -> list[Reviewer]:
                 bill_number=plain(r["bill_number"], 40),
                 bill_title=plain(r["bill_title"], 160) or None,
                 emailed=r["emailed"],
+                sender_id=r["sender_id"],
             )
         )
     return out
@@ -549,6 +553,21 @@ async def send_pre_due(
 ) -> dict[str, int]:
     counts: dict[str, int] = defaultdict(int)
     for x in reviewers:
+        # Reports kept with the admins (report_access.py): only a current
+        # admin's request writes to anyone outside. Nothing is claimed, so it
+        # goes out on a later pass if that changes before the due day.
+        try:
+            held = await report_access.admin_only(db, x.tenant_key) and not (
+                await owner(db, x.tenant_key)
+            ).is_admin(x.sender_id)
+        except Exception:
+            await db.rollback()
+            logger.exception("review reminders: could not read a workspace's rule")
+            counts["pre_due:owner_error"] += 1
+            continue
+        if held:
+            counts["pre_due:not_admin"] += 1
+            continue
         got = await claim(
             db,
             tenant_key=x.tenant_key,

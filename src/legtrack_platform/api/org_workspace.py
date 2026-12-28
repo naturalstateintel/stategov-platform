@@ -14,8 +14,8 @@ Every query below carries `tenant_key = :tk` from the session.
 Routes (all signed in):
 
     GET    /me                                     who I am, my organization and my role
-    GET    /org/settings                            organization AI settings (member)
-    PATCH  /org/settings                            change organization AI settings (admin)
+    GET    /org/settings                            organization settings (member)
+    PATCH  /org/settings                            change organization settings (admin)
     GET    /org/members                            the organization's members (from Clerk)
     GET    /org/workspace                          everything, in one read
     PUT    /org/bills/{ref}                        position, status, priority, review (editor)
@@ -57,7 +57,15 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import attribution as attr_mod
-from .. import delete_guard, entitlements, lead_provisioning, org_ai_settings, org_audit
+from .. import (
+    delete_guard,
+    entitlements,
+    lead_provisioning,
+    org_ai_settings,
+    org_audit,
+    rate_limits,
+    report_access,
+)
 from ..auth import get_clerk_claims, get_member_claims
 from ..db import get_session
 from ..org_roles import (
@@ -67,10 +75,12 @@ from ..org_roles import (
     overlay_app_roles,
     workspace_for,
 )
-from ..team_roles import bills_on_lists, require_markup, tier
+from ..team_roles import bill_on_lists, bills_on_lists, caller_bills, require_markup, tier
 from ..visibility import all_hidden_refs, hidden_refs, ref_key
 from ..watch_list_scope import (
     allows,
+    is_general,
+    note_allowed,
     require_assignment,
     require_list_visible,
     scope_allowed,
@@ -227,8 +237,13 @@ async def _observe(db: AsyncSession, ws: Workspace, snapshot: entitlements.Snaps
 
 @router.get("/me")
 async def get_me(
-    ws: MemberWorkspace, db: DbSession, claims: Annotated[dict, Depends(get_member_claims)]
+    ws: MemberWorkspace,
+    db: DbSession,
+    claims: Annotated[dict, Depends(get_member_claims)],
+    refresh_plan: bool = False,
 ) -> dict:
+    if refresh_plan:
+        rate_limits.hit(("refresh_plan", ws.user_id), window=60, most=12)
     me = _me_out(ws, await org_name(db, ws))
     me.update(
         pending_invites=await lead_provisioning.pending_invites(db, claims),
@@ -237,7 +252,12 @@ async def get_me(
     )
     if ws.membership_verified:
         me["org"]["settings"] = await org_ai_settings.read_settings(db, ws.tenant_key)
-    snapshot = await entitlements.lookup(ws.org_id, ws.user_id)
+    # Checkout can finish while this replica still has the Free snapshot.
+    snapshot = (
+        await entitlements.lookup(ws.org_id, ws.user_id, fresh=True)
+        if refresh_plan
+        else await entitlements.lookup(ws.org_id, ws.user_id)
+    )
     # An organization whose plan provider did not answer is reported as before
     # tiers (no entitlements block), and an outage is not audited as a change.
     outage = snapshot is not None and snapshot.source == entitlements.SOURCE_UNAVAILABLE
@@ -345,11 +365,12 @@ class AISettingsPatch(BaseModel):
 
     ai_summaries_enabled: StrictBool = True
     ai_connectors_enabled: StrictBool = True
+    reports_admin_only: StrictBool = False
 
     @model_validator(mode="after")
     def require_field(self):
         if not self.model_fields_set:
-            raise ValueError("Supply at least one AI setting.")
+            raise ValueError("Supply at least one setting.")
         return self
 
 
@@ -509,11 +530,11 @@ _NOTE_COLS = (
 # scope key ("list-1", "client:c1") ties it to one watch list or client, and
 # that scope's report reads it instead (api/org_reports.py). "all" is the
 # app's word for the general scope.
-GENERAL_SCOPES = ("", "all")
+GENERAL_NOTE_SCOPES = ("", "all")
 
 
 def note_scope(value: str | None) -> str | None:
-    if value is None or value.strip() in GENERAL_SCOPES:
+    if value is None or value.strip() in GENERAL_NOTE_SCOPES:
         return None
     return _check_id(value.strip(), "scope")
 
@@ -642,12 +663,18 @@ async def put_note(note_id: str, body: NoteIn, ws: WS, db: DbSession) -> dict:
     )
     visible = await visible_lists(db, ws)
     if visible is not None:
-        if not scope_allowed(visible, note_scope(body.scope)):
+        scope = note_scope(body.scope)
+        if not is_general(scope) and not scope_allowed(visible, scope):
             raise HTTPException(
                 status_code=403,
                 detail={"code": "out_of_scope", "message": "This watch list is not in your scope."},
             )
-        if prior and not scope_allowed(visible, prior["scope"]):
+        if prior and not note_allowed(
+            visible,
+            prior["scope"],
+            on_lists=await bill_on_lists(db, ws.tenant_key, visible, prior["bill_ref"] or ""),
+            own=prior["author_id"] == ws.user_id,
+        ):
             raise HTTPException(
                 status_code=404,
                 detail={"code": "not_found", "message": "No such note."},
@@ -682,7 +709,12 @@ async def delete_note(note_id: str, ws: WS, db: DbSession) -> Response:
             status_code=404, detail={"code": "not_found", "message": "No such note."}
         )
     visible = await visible_lists(db, ws)
-    if visible is not None and not scope_allowed(visible, cur["scope"]):
+    if visible is not None and not note_allowed(
+        visible,
+        cur["scope"],
+        on_lists=await bill_on_lists(db, ws.tenant_key, visible, cur["bill_ref"] or ""),
+        own=cur["author_id"] == ws.user_id,
+    ):
         raise HTTPException(
             status_code=404, detail={"code": "not_found", "message": "No such note."}
         )
@@ -874,10 +906,11 @@ def _request_ref(doc: Any) -> str | None:
 async def _list_coll(
     db: AsyncSession, ws: Workspace, c: Collection, visible: frozenset[str] | None = None
 ) -> list[dict]:
-    """A collection's rows. Saved reports on any list a scoped viewer was not
-    given (doc.scopes / doc.scope, see sources.report_scopes and
-    watch_list_scope.scope_allowed) and rows tied to operator-hidden bills are
-    left out."""
+    """A collection's rows. Left out: rows tied to operator-hidden bills and,
+    for a scoped viewer, saved reports on any scope they do not read
+    (doc.scopes / doc.scope, see sources.report_scopes and
+    watch_list_scope.scope_allowed), feedback on bills outside their lists, and
+    reviewers they did not add who were never asked about one of their bills."""
     extra_where = (
         " AND NOT bill_ref_is_hidden(bill_ref)"
         if c.table in ("org_feedback_requests", "org_feedback_positions")
@@ -935,7 +968,33 @@ async def _list_coll(
             for r in out
             if ref_key(_request_ref(r["doc"]) if by_request else r["id"]) in on_lists
         ]
+    if visible is not None and c.table == "org_experts" and out:
+        asked = await _asked_on(db, ws)
+        out = [
+            r
+            for r, row in zip(out, rows, strict=True)
+            if row["created_by"] == ws.user_id
+            or str((r["doc"] or {}).get("email") or "").strip().lower() in asked
+        ]
     return out
+
+
+async def _asked_on(db: AsyncSession, ws: Workspace) -> set[str]:
+    """Emails the organization asked to review a bill on the caller's lists."""
+    rows = await db.execute(
+        text(
+            """
+            SELECT DISTINCT lower(rr.email)
+            FROM review_recipients rr
+            JOIN review_requests r ON r.id = rr.request_id
+            JOIN bills b ON b.id = r.bill_id
+            JOIN sessions s ON s.id = b.session_id
+            WHERE r.sender_tenant_key = :tk AND upper(s.code || ':' || b.bill_id) = ANY(:bills)
+            """
+        ),
+        {"tk": ws.tenant_key, "bills": sorted(await caller_bills(db, ws) or ())},
+    )
+    return set(rows.scalars())
 
 
 async def _write_coll(
@@ -1195,12 +1254,12 @@ async def read_workspace(db: AsyncSession, ws: Workspace) -> dict:
         "notes": [
             _note_out(dict(r))
             for r in notes
-            if scope_allowed(visible, r["scope"])
-            and r["bill_ref"] not in hidden
-            and (
-                readable(r["bill_ref"])
-                or r["author_id"] == ws.user_id
-                or (visible is not None and r["scope"] in visible)
+            if r["bill_ref"] not in hidden
+            and note_allowed(
+                visible,
+                r["scope"],
+                on_lists=readable(r["bill_ref"]),
+                own=r["author_id"] == ws.user_id,
             )
         ],
     }
@@ -1247,7 +1306,9 @@ async def read_workspace(db: AsyncSession, ws: Workspace) -> dict:
     for name, c in COLLECTIONS.items():
         if c.feature not in allowed:
             continue
-        out[name.replace("-", "_")] = await _list_coll(db, ws, c, visible)
+        # The app drops the copies it kept of reports that are no longer listed.
+        held = name == "reports" and await report_access.restricted(db, ws)
+        out[name.replace("-", "_")] = [] if held else await _list_coll(db, ws, c, visible)
     # Every hidden bill, so the app drops them from lists it keeps itself
     # (a watch list's saved copy, Yours, Today).
     out["hidden_bills"] = await all_hidden_refs(db)
@@ -1314,6 +1375,7 @@ async def import_workspace(body: ImportIn, ws: WS, db: DbSession) -> dict:
     - a note, report, feedback request, expert or routing the workspace already
       has (same id) is left alone
     - branding is added only when the workspace has none and the person is an admin
+    - reports are left alone when the workspace keeps them with its admins
     """
     ws.require("editor")
     added: dict[str, int] = {}
@@ -1384,9 +1446,11 @@ async def import_workspace(body: ImportIn, ws: WS, db: DbSession) -> dict:
     for name, c in COLLECTIONS.items():
         if c.feature not in allowed:
             continue
+        rule = name in ("reports", "feedback-requests") and await report_access.restricted(db, ws)
         for item_id, doc in getattr(body, name.replace("-", "_")).items():
             _check_id(item_id)
-            if await _exists(db, c.table, c.key, ws, item_id):
+            held = rule and (name == "reports" or _asks_outside(doc) is not None)
+            if held or await _exists(db, c.table, c.key, ws, item_id):
                 bump(kept, name)
                 continue
             await _write_coll(db, ws, c, item_id, DocIn(doc=doc))
@@ -1428,7 +1492,13 @@ class MemberEdition(BaseModel):
     count: int = Field(default=0, ge=0, le=500)
 
 
-@router.post("/org/saved-reports/edition", dependencies=[Depends(entitlements.require_feature("reports"))])
+@router.post(
+    "/org/saved-reports/edition",
+    dependencies=[
+        Depends(entitlements.require_feature("reports")),
+        Depends(report_access.require_report_access),
+    ],
+)
 async def save_member_edition(body: MemberEdition, ws: WS, db: DbSession) -> dict:
     """Create a plain, single-list snapshot. No template, schedule, recipients or overwrite."""
     await require_assignment(db, ws, body.list_id)
@@ -1458,9 +1528,41 @@ async def save_member_edition(body: MemberEdition, ws: WS, db: DbSession) -> dic
     return out
 
 
+def _asks_outside(doc: Any) -> tuple[str, str, set[str]] | None:
+    """The part of a feedback request the reminder job mails from: the review,
+    the due day and the people. None when it mails no one."""
+    if not isinstance(doc, dict) or doc.get("closed") or not doc.get("review_id"):
+        return None
+    people = doc.get("people")
+    rids = {
+        str(p["rid"]).lower()
+        for p in (people if isinstance(people, list) else [])
+        if isinstance(p, dict) and p.get("rid")
+    }
+    return str(doc["review_id"]).lower(), str(doc.get("due") or ""), rids
+
+
+async def _hold_requests(db: AsyncSession, ws: Workspace, c: Collection, item_id: str, doc: Any) -> None:
+    """Reports kept with the admins: a member still logs answers and closes a
+    request, but does not start one or change its due day or people."""
+    new = _asks_outside(doc)
+    if new is None or not await report_access.restricted(db, ws):
+        return
+    old = _asks_outside(
+        await db.scalar(
+            text(f"SELECT doc FROM {c.table} WHERE tenant_key = :tk AND {c.key} = :id"),
+            {"tk": ws.tenant_key, "id": item_id},
+        )
+    )
+    if old is None or new[:2] != old[:2] or not new[2] <= old[2]:
+        raise report_access.refusal()
+
+
 def _collection_routes(name: str, c: Collection) -> None:
     """GET /org/<path>, PUT and DELETE /org/<path>/{item_id}: one explicit path per collection."""
     deps = [Depends(entitlements.require_feature(c.feature))]
+    if name == "reports":
+        deps.append(Depends(report_access.require_report_access))
     seg = c.path or name
     # saved_report, feedback_request, expert, feedback_position
     event = (c.path or name).removesuffix("s").replace("-", "_")
@@ -1470,6 +1572,8 @@ def _collection_routes(name: str, c: Collection) -> None:
 
     async def put_item(item_id: str, body: DocIn, ws: WS, db: DbSession) -> dict:
         ws.require("editor")
+        if name == "feedback-requests":
+            await _hold_requests(db, ws, c, _check_id(item_id), body.doc)
         out = await _write_coll(db, ws, c, _check_id(item_id), body)
         await _audit(db, ws, f"{event}.set", event, item_id)
         await db.commit()

@@ -35,7 +35,8 @@ from ..auth import active_org_id, drop_restricted_org, get_clerk_claims
 from ..config import get_settings
 from ..db import get_session
 from ..org_roles import RANK, clerk_member_role
-from .org_reports import ORG_PREFIX, _doc, _member, _name, _one, org_owner
+from ..report_access import require_report_access
+from .org_reports import ORG_PREFIX, _doc, _member, _name, _one, _readable, org_owner
 
 logger = logging.getLogger(__name__)
 
@@ -300,16 +301,23 @@ async def _drafts(db: AsyncSession, owner: str, report_id: Any) -> list[dict]:
     return [_draft_wire(r) for r in rows]
 
 
-@router.get("/org/reports/{report_id}/constant-contact")
+@router.get(
+    "/org/reports/{report_id}/constant-contact", dependencies=[Depends(require_report_access)]
+)
 async def report_drafts(report_id: str, claims: Claims, db: DbSession) -> dict:
     owner = org_owner(claims)
-    await _member(claims)
+    ws = await _member(claims)
     _config(owner)
     row = await _one(db, owner, report_id)
+    await _readable(db, ws, row.scope_key)
     return {"drafts": await _drafts(db, owner, row.id)}
 
 
-@router.post("/org/reports/{report_id}/constant-contact", status_code=201)
+@router.post(
+    "/org/reports/{report_id}/constant-contact",
+    status_code=201,
+    dependencies=[Depends(require_report_access)],
+)
 async def make_draft(report_id: str, body: DraftIn, claims: Claims, db: DbSession) -> Any:
     owner = org_owner(claims)
     ws = await _member(claims, "editor")

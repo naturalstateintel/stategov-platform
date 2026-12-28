@@ -1,5 +1,6 @@
 """SG-59 organization AI settings through the authenticated platform API."""
 
+import asyncio
 import csv
 import io
 import json
@@ -9,6 +10,7 @@ from threading import Barrier
 from unittest.mock import AsyncMock
 from uuid import UUID, uuid4
 
+import asyncpg
 import pytest
 from fastapi import HTTPException
 from sqlalchemy import text
@@ -16,10 +18,12 @@ from sqlalchemy.exc import IntegrityError, OperationalError
 
 from legtrack_platform import account_purge, auth, org_ai_settings, org_audit, org_export, org_roles
 from legtrack_platform.api import follows_service, org_ai_policy, org_workspace, tenant_changes
+from tests.conftest import TEST_DB_DSN
 
 URL = "/api/org/settings"
 H = {"Authorization": "Bearer member"}
-DEFAULTS = {"ai_summaries_enabled": True, "ai_connectors_enabled": True}
+AI = {"ai_summaries_enabled": True, "ai_connectors_enabled": True}
+DEFAULTS = {**AI, "reports_admin_only": False}
 ACTION = "org.settings.ai_updated"
 
 
@@ -60,7 +64,7 @@ async def test_settings_persist_and_audit_only_changes(endpoint_client, claims, 
         )
         == 0
     )
-    patch = {"ai_summaries_enabled": False, "ai_connectors_enabled": True}
+    patch = {**DEFAULTS, "ai_summaries_enabled": False}
     assert check(c.patch(URL, headers={**H, "X-Request-ID": "sg59-test"}, json=patch), 200) == patch
     assert check(c.patch(URL, headers=H, json=patch), 200) == patch
     [event] = events(c)
@@ -103,8 +107,8 @@ def test_clerk_membership_and_repeated_patches(endpoint_client, claims, monkeypa
     for _ in range(2):
         assert check(c.patch(URL, headers=H, json=disabled), 200) == disabled
     [event] = events(c)
-    assert event["detail"]["before"] == DEFAULTS
-    assert event["detail"]["after"] == disabled
+    assert event["detail"]["before"] == AI
+    assert event["detail"]["after"] == dict.fromkeys(AI, False)
 
 
 @pytest.mark.parametrize("method", ["GET", "PATCH"])
@@ -154,15 +158,15 @@ def test_concurrent_first_patches_preserve_both_fields(endpoint_client, claims):
         return check(endpoint_client.patch(URL, headers=H, json={field: False}), 200)
 
     with ThreadPoolExecutor(max_workers=2) as pool:
-        results = list(pool.map(patch, DEFAULTS))
+        results = list(pool.map(patch, AI))
     disabled = dict.fromkeys(DEFAULTS, False)
     assert disabled in results
     assert check(endpoint_client.get(URL, headers=H), 200) == disabled
     entries = [e["detail"] for e in events(endpoint_client)]
     assert len(entries) == 2
     assert len({UUID(e["request_id"]) for e in entries}) == 2
-    assert {tuple(e["before"].items()) for e in entries} == {((k, True),) for k in DEFAULTS}
-    assert {tuple(e["after"].items()) for e in entries} == {((k, False),) for k in DEFAULTS}
+    assert {tuple(e["before"].items()) for e in entries} == {((k, True),) for k in AI}
+    assert {tuple(e["after"].items()) for e in entries} == {((k, False),) for k in AI}
 
 
 async def test_audit_insert_failure_rolls_back_first_edit(
@@ -267,7 +271,7 @@ def test_policy_credentials(endpoint_client, org, service_tokens, monkeypatch):
     settings = org_ai_policy.get_settings()
     for token in service_tokens:
         assert check(endpoint_client.get(url, headers={TOKEN_HEADER: token}), 200) == {
-            "tenant_key": f"org:{org}", **DEFAULTS
+            "tenant_key": f"org:{org}", **AI
         }
     for headers in ({}, {TOKEN_HEADER: uuid4().hex}, {TOKEN_HEADER: "short"}):
         check(endpoint_client.get(url, headers=headers), 401)
@@ -321,7 +325,7 @@ async def test_service_legacy_policy_denies_if_either_link_blocks(
 
     def expect(enabled):
         assert check(endpoint_client.get(POLICY + legacy, headers=headers), 200) == {
-            "tenant_key": legacy, **DEFAULTS, "ai_connectors_enabled": enabled
+            "tenant_key": legacy, **AI, "ai_connectors_enabled": enabled
         }
 
     expect(True)
@@ -403,3 +407,90 @@ def test_service_policy_refused_db_connection_returns_503(endpoint_client, servi
             app.dependency_overrides.pop(get_session, None)
         else:
             app.dependency_overrides[get_session] = prev
+
+
+@pytest.mark.parametrize("by", ["user id", "email", "unknown email"])
+def test_policy_blocks_connectors_for_a_restricted_member(
+    endpoint_client, org, service_tokens, monkeypatch, by
+):
+    walled, member = f"user_{uuid4().hex}", f"user_{uuid4().hex}"
+    emails = {member: "member@example.com", walled: "Walled@Example.com"}
+    if by == "unknown email":
+        del emails[walled]
+
+    async def _email(user_id):
+        return emails.get(user_id)
+
+    async def _restrict():
+        conn = await asyncpg.connect(TEST_DB_DSN)
+        try:
+            await conn.execute(
+                "INSERT INTO org_restricted_users (clerk_org_id, clerk_user_id, email) VALUES ($1, $2, $3)",
+                org, *((walled, None) if by == "user id" else (None, "walled@example.com")),
+            )
+        finally:
+            await conn.close()
+
+    monkeypatch.setattr(auth, "_fetch_clerk_email", _email)
+    asyncio.run(_restrict())
+
+    def connectors(user=None, status=200):
+        headers = {TOKEN_HEADER: service_tokens[1]}
+        if user:
+            headers["x-stategov-acting-user"] = user
+        body = check(endpoint_client.get(f"{POLICY}org:{org}", headers=headers), status)
+        return body.get("ai_connectors_enabled")
+
+    assert connectors() is True
+    assert connectors(member) is True
+    assert connectors(walled) is False
+    connectors("bad", status=422)
+
+
+@pytest.mark.parametrize("by", ["user id", "email", "unknown email"])
+def test_restriction_read_for_other_services(endpoint_client, org, service_tokens, monkeypatch, by):
+    """the-clip-api asks this before it serves an organization session."""
+    walled, member = f"user_{uuid4().hex}", f"user_{uuid4().hex}"
+    emails = {member: "member@example.com", walled: "Walled@Example.com"}
+    if by == "unknown email":
+        del emails[walled]
+
+    async def _email(user_id):
+        return emails.get(user_id)
+
+    async def _restrict():
+        conn = await asyncpg.connect(TEST_DB_DSN)
+        try:
+            await conn.execute(
+                "INSERT INTO org_restricted_users (clerk_org_id, clerk_user_id, email) VALUES ($1, $2, $3)",
+                org, *((walled, None) if by == "user id" else (None, "walled@example.com")),
+            )
+        finally:
+            await conn.close()
+
+    monkeypatch.setattr(auth, "_fetch_clerk_email", _email)
+    asyncio.run(_restrict())
+
+    def read(user, org_id=org, token=service_tokens[2]):
+        url = f"/api/service/orgs/{org_id}/members/{user}/restriction"
+        return endpoint_client.get(url, headers={TOKEN_HEADER: token})
+
+    assert check(read(member), 200) == {"restricted": False}
+    assert check(read(walled), 200) == {"restricted": True}
+    # The wall is around one organization only.
+    assert check(read(walled, "org_" + uuid4().hex), 200) == {"restricted": False}
+    assert read(walled, token=uuid4().hex).status_code == 401
+    assert read("someone").status_code == 422
+
+
+def test_restriction_read_is_503_when_the_database_is_down(
+    endpoint_client, org, service_tokens, monkeypatch
+):
+    monkeypatch.setattr(
+        org_ai_policy,
+        "recheck_restricted_org",
+        AsyncMock(side_effect=OperationalError(None, None, RuntimeError())),
+    )
+    url = f"/api/service/orgs/{org}/members/user_{uuid4().hex}/restriction"
+    r = endpoint_client.get(url, headers={TOKEN_HEADER: service_tokens[2]})
+    check(r, 503)

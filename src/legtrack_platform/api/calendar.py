@@ -88,6 +88,7 @@ from ..models import (
     UserCalendarOAuth,
 )
 from ..visibility import bill_visible
+from ..watch_list_scope import left_organization
 from ._jurisdiction import resolve_jurisdiction
 from .hearings import HearingDocumentInfo, fetch_documents_by_meeting
 
@@ -329,6 +330,9 @@ async def _org_watch_subscriptions(
         restricted_params = {"org": org_id, "uid": user.clerk_user_id}
     restricted = (await db.execute(restricted_stmt, restricted_params)).first()
     if restricted is not None:
+        return []
+    # Removing a member deletes their list limit, and no limit reads as every list.
+    if await left_organization(db, org_id, user.clerk_user_id):
         return []
     is_scoped = bool(
         (

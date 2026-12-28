@@ -9,7 +9,7 @@ nothing in the suite leaves the process.
   (`+1` and ten NANP digits).
 - `send_sms`: Twilio's Messages API when TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN
   and TWILIO_FROM_NUMBER are all set; otherwise a dry run that sends nothing
-  and says so.
+  and says so. It refuses any number SMS_SEND_TO does not allow, whoever calls.
 - `twilio_signature` / `valid_twilio_signature`: the X-Twilio-Signature check
   (HMAC-SHA1 over the URL and the sorted form parameters, base64).
 - `ExpoPushTransport`: Expo's push API, which needs no key. Each message gets
@@ -88,6 +88,9 @@ class SmsResult:
     dry_run: bool = False
     # The carrier or Twilio says this number has opted out (21610).
     opted_out: bool = False
+    # Twilio may have accepted the text before the connection or its server
+    # failed. Sending again could text the person twice, so nobody retries it.
+    uncertain: bool = False
 
 
 SmsSender = Callable[[str, str], Awaitable[SmsResult]]
@@ -98,12 +101,45 @@ def twilio_configured() -> bool:
     return bool(s.twilio_account_sid and s.twilio_auth_token and s.twilio_from_number)
 
 
+def _send_to() -> frozenset[str] | None:
+    """SMS_SEND_TO as a set of numbers; None for everyone; empty for nobody."""
+    raw = get_settings().sms_send_to.strip()
+    if raw == "*":
+        return None
+    entries = [x for x in (part.strip() for part in raw.split(",")) if x]
+    phones = [normalize_us_phone(x) for x in entries]
+    if any(p is None for p in phones):
+        logger.error("sms: SMS_SEND_TO holds an entry that is not a US number; texting nobody")
+        return frozenset()
+    return frozenset(p for p in phones if p)
+
+
+def sms_live() -> bool:
+    """Texts can leave at all: Twilio is configured and SMS_SEND_TO names someone."""
+    allowed = _send_to()
+    return twilio_configured() and (allowed is None or bool(allowed))
+
+
+def sms_open_to_all() -> bool:
+    """SMS_SEND_TO is `*`."""
+    return _send_to() is None
+
+
+def sms_allowed(phone: str) -> bool:
+    """SMS_SEND_TO lets StateGov text this number."""
+    allowed = _send_to()
+    return allowed is None or phone in allowed
+
+
 async def send_sms(to: str, body: str) -> SmsResult:
     """Send one text through Twilio, or a dry run when Twilio is not configured.
 
     The body is never logged: it may carry a verification code.
     """
     s = get_settings()
+    if not sms_allowed(to):
+        logger.warning("sms: SMS_SEND_TO does not allow %s; not sent", mask_phone(to))
+        return SmsResult(ok=False, error="not_allowlisted")
     if not twilio_configured():
         logger.info("sms: Twilio not configured; dry run to %s", mask_phone(to))
         return SmsResult(ok=True, dry_run=True)
@@ -115,9 +151,16 @@ async def send_sms(to: str, body: str) -> SmsResult:
                 data={"To": to, "From": s.twilio_from_number, "Body": body},
                 auth=(s.twilio_account_sid, s.twilio_auth_token),
             )
-    except httpx.HTTPError as exc:
-        logger.warning("sms: Twilio request failed: %s", type(exc).__name__)
+    except (httpx.ConnectError, httpx.ConnectTimeout, httpx.PoolTimeout) as exc:
+        # The request never left, so trying again cannot send it twice.
+        logger.warning("sms: could not reach Twilio: %s", type(exc).__name__)
         return SmsResult(ok=False, error="transport_error")
+    except httpx.HTTPError as exc:
+        logger.warning("sms: Twilio did not answer: %s", type(exc).__name__)
+        return SmsResult(ok=False, error="send_uncertain", uncertain=True)
+    if resp.status_code >= 500:
+        logger.warning("sms: Twilio answered %s", resp.status_code)
+        return SmsResult(ok=False, error="send_uncertain", uncertain=True)
     if resp.status_code in (200, 201):
         return SmsResult(ok=True, provider_id=(resp.json() or {}).get("sid"))
     try:

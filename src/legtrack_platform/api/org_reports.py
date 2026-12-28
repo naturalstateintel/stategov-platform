@@ -35,6 +35,8 @@ asking for it by scope or id answers 404 as a missing one does.
 
 Roles (org_roles.py): any member reads and exports approved reports; editors
 and above save, approve and reopen; admins and owners change the template.
+An organization that keeps reports with its admins (report_access.py) refuses
+everyone else on every route here.
 Every write and export is written to the organization's audit log.
 
 Rules carried over: an edit clears the approval, an empty report cannot be
@@ -65,6 +67,7 @@ from ..bill_sponsor_view import sponsor_summaries
 from ..db import get_session
 from ..entitlements import require_feature
 from ..org_roles import Workspace, workspace_for
+from ..report_access import require_report_access
 from ..report_docx import (
     TEMPLATE_MAX_BYTES,
     ReportDoc,
@@ -76,14 +79,17 @@ from ..report_docx import (
 )
 from ..team_roles import bills_on_lists
 from ..visibility import hidden_refs, ref_key
-from ..watch_list_scope import scope_allowed, visible_lists
+from ..watch_list_scope import is_general, scope_allowed, visible_lists
 
 logger = logging.getLogger(__name__)
 
 DbSession = Annotated[AsyncSession, Depends(get_session)]
 Claims = Annotated[dict, Depends(get_clerk_claims)]
 
-router = APIRouter(tags=["org-reports"], dependencies=[Depends(require_feature("reports"))])
+router = APIRouter(
+    tags=["org-reports"],
+    dependencies=[Depends(require_feature("reports")), Depends(require_report_access)],
+)
 
 ORG_PREFIX = "org:"
 MAX_SECTIONS = 40
@@ -416,23 +422,28 @@ async def list_reports(
     if scope is not None and not _SCOPE.match(scope):
         raise _err(400, "bad_scope", "Unknown report scope.")
     visible = await visible_lists(db, ws)
-    if not scope_allowed(visible, scope):
+    if scope and not scope_allowed(visible, scope):
         raise _not_found()
+    # A scoped viewer's scopes go into the query, so the limit counts only
+    # reports they can read.
+    allowed = None
+    if visible is not None:
+        keys = await db.execute(
+            text("SELECT DISTINCT scope_key FROM org_reports WHERE tenant_key = :tk"), {"tk": owner}
+        )
+        allowed = [k for k in keys.scalars() if scope_allowed(visible, k)]
     rows = (
         await db.execute(
             text(
                 f"SELECT {_COLS} FROM org_reports WHERE tenant_key = :tk"
                 + (" AND scope_key = :sc" if scope else "")
+                + (" AND scope_key = ANY(:allowed)" if allowed is not None else "")
                 + " ORDER BY created_at DESC, id LIMIT :lim"
             ),
-            {"tk": owner, "sc": scope, "lim": HISTORY_LIMIT},
+            {"tk": owner, "sc": scope, "lim": HISTORY_LIMIT, "allowed": allowed},
         )
     ).all()
-    return {
-        "reports": [
-            _wire(r, with_sections=False) for r in rows if scope_allowed(visible, r.scope_key)
-        ]
-    }
+    return {"reports": [_wire(r, with_sections=False) for r in rows]}
 
 
 @router.post("/org/reports", status_code=201)
@@ -630,7 +641,9 @@ async def get_report_notes(
     ws = await _member(claims)
     if scope is not None and not _SCOPE.match(scope):
         raise _err(400, "bad_scope", "Unknown report scope.")
-    await _readable(db, ws, scope)
+    # General notes are open to a scoped viewer on the bills of their lists.
+    if not is_general(scope):
+        await _readable(db, ws, scope)
     visible = await visible_lists(db, ws)
     refs = [b[:120] for b in (bill or [])[:500] if b] or None
     return {

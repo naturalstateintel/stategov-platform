@@ -68,9 +68,10 @@ from ..bill_sponsor_view import LEAD_SPONSOR_JOIN, SPONSOR_SQL
 from ..config import get_settings
 from ..db import get_session
 from ..org_roles import RANK, Workspace, lower_to_viewer, map_clerk_role
+from ..report_access import require_report_access
 from ..team_roles import bills_on_lists, require_markup, tier
 from ..visibility import hidden_refs, ref_key
-from ..watch_list_scope import visible_lists
+from ..watch_list_scope import left_organization, visible_lists
 
 logger = logging.getLogger(__name__)
 
@@ -232,8 +233,9 @@ class Member:
         }
 
 
-async def member(claims: Claims, response: Response) -> Member:
-    """FastAPI dep: the caller as a member of their active organization."""
+async def member(claims: Claims, response: Response, db: DbSession) -> Member:
+    """FastAPI dep: the caller as a member of their active organization. Refuses
+    someone Clerk no longer lists, whatever role their old token names."""
     response.headers.update(NO_STORE)
     org = active_org_id(claims)
     if not org:
@@ -247,7 +249,11 @@ async def member(claims: Claims, response: Response) -> Member:
     who = Member(claims["sub"], org, role, name)
     # A viewer is stored in Clerk as org:member (no custom roles on the free
     # plan), so the app's own record decides (org_roles.lower_to_viewer).
-    who.level = await lower_to_viewer(org, claims["sub"], who.level) or who.level
+    level = await lower_to_viewer(org, claims["sub"], who.level)
+    # This process may remember a removed viewer's role for up to a minute.
+    if level is None or (level == "viewer" and await left_organization(db, org, claims["sub"])):
+        raise _refuse(403, "org_membership_required", "You are no longer a member of this organization.")
+    who.level = level
     return who
 
 
@@ -762,7 +768,13 @@ async def get_desk(who: Who, db: DbSession, session: str | None = None) -> dict:
     return await _view(db, desk, bills, who)
 
 
-@router.get("/org/review/actions", dependencies=[Depends(entitlements.require_feature("reports"))])
+@router.get(
+    "/org/review/actions",
+    dependencies=[
+        Depends(entitlements.require_feature("reports")),
+        Depends(require_report_access),
+    ],
+)
 async def meeting_actions(who: Who, db: DbSession, start: date, end: date) -> dict:
     """Decisions in the selected Central calendar days, including changed and cleared calls.
     Project only adopted actions, never the full audit record or personal review material.
@@ -1177,7 +1189,9 @@ def section_bills(bills: dict[str, dict], section_id: str) -> list[dict]:
     return sorted(out, key=order)
 
 
-@router.get("/org/review/sections/{section_id}/report")
+@router.get(
+    "/org/review/sections/{section_id}/report", dependencies=[Depends(require_report_access)]
+)
 async def get_section_report(section_id: str, who: Who, db: DbSession) -> dict:
     """One section's list for its subject expert, with each bill's record. Writes nothing."""
     desk = await _desk(db, who.org_id)

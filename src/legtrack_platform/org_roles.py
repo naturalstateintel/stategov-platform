@@ -381,35 +381,32 @@ async def lower_to_viewer(org: str, sub: str, role: str | None) -> str | None:
     carries membership metadata, so a member with no org_member_roles row (a
     viewer whose invitation was just accepted) is checked against Clerk's
     membership, which carries public_metadata.sg_role. If Clerk cannot say,
-    the member works as viewer until it can (clerk_viewer_marker)."""
+    the member works as viewer until it can (clerk_viewer_marker). If Clerk says
+    they left, they hold no role, although their token still names one until it
+    expires: removing a member deletes their stored role and list limits, so
+    the token alone would make a limited viewer an editor."""
     if role != "editor":
         return role
     stored = await app_role(org, sub)
     if stored in _VIEWER_APP_ROLES:
         return "viewer"
-    if stored is None and await clerk_viewer_marker(org, sub):
-        return "viewer"
+    if stored is None:
+        marked = await clerk_viewer_marker(org, sub)
+        if marked is None:
+            return None
+        if marked:
+            return "viewer"
     return role
 
 
-_MARKER_CACHE: dict[tuple[str, str], tuple[bool, float]] = {}
-
-
-async def clerk_viewer_marker(org_id: str, user_id: str) -> bool:
-    """True when Clerk's membership carries public_metadata.sg_role = "viewer".
-
-    Only asked for a member with no org_member_roles row. When Clerk cannot be
-    asked (no key, an error answer, a failed request) it fails closed, the
-    same way app_role does: True, so the member reads but never writes on a
-    guess. A failed answer is not cached, so the next request asks again."""
-    hit = _MARKER_CACHE.get((org_id, user_id))
-    if hit and time.monotonic() - hit[1] < CACHE_S:
-        return hit[0]
+async def _clerk_membership(org_id: str, user_id: str) -> tuple[bool, dict | None]:
+    """(answered, membership). (True, None) only when Clerk answered with no
+    membership; (False, None) when it could not be asked, or answered about
+    someone else, which says nothing about this person."""
     s = get_settings()
     if not s.clerk_secret_key:
-        logger.warning("clerk membership metadata unavailable (no key); reading member as viewer")
-        return True
-    marked = False
+        logger.warning("clerk membership unavailable (no key)")
+        return False, None
     try:
         async with httpx.AsyncClient(timeout=5.0) as client:
             r = await client.get(
@@ -418,17 +415,48 @@ async def clerk_viewer_marker(org_id: str, user_id: str) -> bool:
                 headers={"Authorization": f"Bearer {s.clerk_secret_key}"},
             )
         if r.status_code != 200:
-            logger.warning(
-                "clerk membership metadata lookup answered %s; reading member as viewer",
-                r.status_code,
-            )
-            return True
-        for m in r.json().get("data") or []:
+            logger.warning("clerk membership lookup answered %s", r.status_code)
+            return False, None
+        found = r.json()["data"]
+        for m in found:
             if (m.get("public_user_data") or {}).get("user_id") == user_id:
-                marked = metadata_role(m.get("public_metadata")) == "viewer"
+                return True, m
+        if found:
+            logger.error("clerk membership lookup ignored the user_id filter")
+            return False, None
     except Exception:
-        logger.exception("clerk membership metadata lookup failed; reading member as viewer")
+        logger.exception("clerk membership lookup failed")
+        return False, None
+    return True, None
+
+
+async def has_left(org_id: str, user_id: str) -> bool:
+    """True only when Clerk, asked now, no longer lists this person."""
+    answered, membership = await _clerk_membership(org_id, user_id)
+    return answered and membership is None
+
+
+_MARKER_CACHE: dict[tuple[str, str], tuple[bool, float]] = {}
+
+
+async def clerk_viewer_marker(org_id: str, user_id: str) -> bool | None:
+    """True when Clerk's membership carries public_metadata.sg_role = "viewer",
+    None when Clerk no longer lists the person.
+
+    Only asked for a member with no org_member_roles row. When Clerk cannot be
+    asked (no key, an error answer, a failed request) it fails closed, the
+    same way app_role does: True, so the member reads but never writes on a
+    guess. Neither that nor a missing membership is cached, so the next request
+    asks again."""
+    hit = _MARKER_CACHE.get((org_id, user_id))
+    if hit and time.monotonic() - hit[1] < CACHE_S:
+        return hit[0]
+    answered, membership = await _clerk_membership(org_id, user_id)
+    if not answered:
         return True
+    if membership is None:
+        return None
+    marked = metadata_role(membership.get("public_metadata")) == "viewer"
     _MARKER_CACHE[(org_id, user_id)] = (marked, time.monotonic())
     return marked
 

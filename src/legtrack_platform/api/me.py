@@ -51,6 +51,7 @@ from ..models import (
     User,
 )
 from ..org_roles import workspace_for
+from ..team_roles import bills_on_lists
 from ..visibility import bill_visible
 from ..watch_list_scope import allows, visible_lists
 from ..workers.list_alerts import ListAlertGate
@@ -593,7 +594,10 @@ async def list_alerts(
         )
         if len(out) >= limit:
             break
-    comments = await list_comment_alerts(db, tenant_keys, limit, sender_id=user.id)
+    comments = await list_comment_alerts(
+        db, tenant_keys, limit, sender_id=user.id,
+        allowed_bills=None if visible is None else await bills_on_lists(db, f"org:{org}", visible),
+    )
     out.extend(AlertOut(**comment) for comment in comments)
     out.sort(key=lambda alert: alert.created_at, reverse=True)
     page = out[:limit]

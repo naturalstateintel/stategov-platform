@@ -92,8 +92,14 @@ from ..org_roles import (
     read_app_role,
     workspace_for,
 )
-from ..team_roles import tier
-from ..watch_list_scope import allows, list_not_found, lock_owner_groups, visible_lists
+from ..team_roles import caller_bills, tier
+from ..watch_list_scope import (
+    allows,
+    list_not_found,
+    lock_owner_groups,
+    scope_allowed,
+    visible_lists,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -791,8 +797,9 @@ async def _alert_recipients(
     visible: frozenset[str] | None = None,
 ) -> list[dict]:
     """People outside the organization who get its alerts. For a viewer an
-    admin scoped, only those on the viewer's lists (and the workspace-wide
-    addresses), so another list's name and its outside people never show."""
+    admin scoped, only those on the viewer's lists, so another list's name and
+    its outside people never show; the workspace-wide addresses follow the
+    all-lists policy (watch_list_scope.SCOPED_READS_GENERAL)."""
     labels = {
         r["watchlist_id"]: r["watchlist_label"]
         for r in await _rows(
@@ -815,7 +822,7 @@ async def _alert_recipients(
         r["name"] = r["name"] or name
         r["targets"].append(target)
 
-    if settings:
+    if settings and scope_allowed(visible, None):
         for e in _jlist(settings.get("notify_emails")):
             add(e, None, {
                 "source": "watch_settings", "list_id": None, "list_name": None,
@@ -849,6 +856,9 @@ async def _alert_recipients(
 
 
 async def _guest_reviewers(db: AsyncSession, ws: Workspace, member_emails: set[str]) -> list[dict]:
+    """People with an open review link. A scoped viewer sees those asked about a
+    bill on their lists, counted over those bills only."""
+    bills = await caller_bills(db, ws)
     rows = await _rows(
         db,
         """
@@ -862,7 +872,10 @@ async def _guest_reviewers(db: AsyncSession, ws: Workspace, member_emails: set[s
                         WHEN rr.opened_at IS NOT NULL THEN 'opened'
                         ELSE 'sent' END AS state
             FROM review_recipients rr JOIN review_requests r ON r.id = rr.request_id
+            JOIN bills b ON b.id = r.bill_id JOIN sessions s ON s.id = b.session_id
             WHERE r.sender_tenant_key = :tk
+              AND (CAST(:bills AS text[]) IS NULL
+                   OR upper(s.code || ':' || b.bill_id) = ANY(CAST(:bills AS text[])))
         )
         SELECT email,
                (array_agg(name ORDER BY created_at DESC) FILTER (WHERE name IS NOT NULL))[1] AS name,
@@ -875,7 +888,10 @@ async def _guest_reviewers(db: AsyncSession, ws: Workspace, member_emails: set[s
         ORDER BY max(created_at) DESC
         LIMIT :n
         """,
-        {"tk": ws.tenant_key, "n": ROSTER_MAX},
+        {
+            "tk": ws.tenant_key, "n": ROSTER_MAX,
+            "bills": None if bills is None else sorted(bills),
+        },
     )
     return [
         {

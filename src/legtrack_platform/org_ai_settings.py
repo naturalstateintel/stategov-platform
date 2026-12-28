@@ -1,4 +1,5 @@
-"""Organization AI policy. A workspace without a stored policy uses both defaults."""
+"""Organization policy: the two AI controls, and whether reports stay with admins
+(report_access.py). A workspace without a stored policy uses the defaults."""
 
 from fastapi import HTTPException
 from fastapi.responses import JSONResponse
@@ -9,9 +10,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from . import org_audit
 from .org_roles import Workspace
 
-DEFAULTS = {"ai_summaries_enabled": True, "ai_connectors_enabled": True}
+DEFAULTS = {
+    "ai_summaries_enabled": True,
+    "ai_connectors_enabled": True,
+    "reports_admin_only": False,
+}
 _SELECT = (
-    "SELECT ai_summaries_enabled, ai_connectors_enabled FROM org_ai_settings WHERE tenant_key = :tk"
+    "SELECT ai_summaries_enabled, ai_connectors_enabled, reports_admin_only "
+    "FROM org_ai_settings WHERE tenant_key = :tk"
 )
 
 
@@ -37,25 +43,33 @@ async def patch_settings(
         await db.execute(
             text("""
                 UPDATE org_ai_settings SET ai_summaries_enabled = :ai_summaries_enabled,
-                    ai_connectors_enabled = :ai_connectors_enabled, revision = revision + 1,
+                    ai_connectors_enabled = :ai_connectors_enabled,
+                    reports_admin_only = :reports_admin_only, revision = revision + 1,
                     updated_by = :actor, updated_at = clock_timestamp() WHERE tenant_key = :tk
             """),
             {**params, **settings, "actor": ws.user_id},
         )
-        await org_audit.record(
-            db,
-            ws.tenant_key,
-            ws.user_id,
-            "org.settings.ai_updated",
-            role=ws.role,
-            object_type="org",
-            object_id=ws.org_id,
-            detail={
-                "request_id": request_id,
-                "before": {k: before[k] for k in changes},
-                "after": changes,
-            },
-        )
+        reports = {k: v for k, v in changes.items() if k == "reports_admin_only"}
+        ai = {k: v for k, v in changes.items() if k not in reports}
+        for action, part in (
+            ("org.settings.ai_updated", ai),
+            ("org.settings.reports_updated", reports),
+        ):
+            if part:
+                await org_audit.record(
+                    db,
+                    ws.tenant_key,
+                    ws.user_id,
+                    action,
+                    role=ws.role,
+                    object_type="org",
+                    object_id=ws.org_id,
+                    detail={
+                        "request_id": request_id,
+                        "before": {k: before[k] for k in part},
+                        "after": part,
+                    },
+                )
     await db.commit()
     return settings
 
@@ -78,7 +92,8 @@ _LEGACY_SELECT = """
 async def read_effective_settings(db: AsyncSession, tenant_key: str) -> dict[str, bool]:
     """Resolve both AI policy flags for an org key or any linked legacy tenant key."""
     if tenant_key.startswith("org:"):
-        return await read_settings(db, tenant_key)
+        settings = await read_settings(db, tenant_key)
+        return {k: settings[k] for k in ("ai_summaries_enabled", "ai_connectors_enabled")}
     row = (await db.execute(text(_LEGACY_SELECT), {"tk": tenant_key})).mappings().one()
     return {
         "ai_summaries_enabled": bool(row["ai_summaries_enabled"]),

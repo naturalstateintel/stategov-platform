@@ -71,14 +71,18 @@ after it is due and quiet hours can be switched on in between.
      cap is claimed before Twilio is called; a batch over the cap is
      suppressed, never queued. A batch is marked `sending` before the call and
      is never retried from that state (Twilio has no idempotency key), so a
-     crash can lose a text but never send one twice.
+     crash can lose a text but never send one twice. A send Twilio never
+     answered is quarantined for the same reason. A text more than
+     SMS_MAX_LATE past due is suppressed, so nothing held while texting was off
+     goes out in a flood when it comes on.
    - `PushAdapter` (Wave 3) sends each due batch to every active device in
      `notification_devices`. A provider receipt that says a token is gone
      deactivates that device (`active = FALSE`, `invalidated_at`), and the
      account's push readiness drops back to `no_push_device` once none is left.
 
 Both new adapters run only when their provider is set up: SMS with Twilio
-configured, push with ALERT_PUSH_ENABLED. Until then their rows stay pending.
+configured and SMS_SEND_TO naming someone, push with ALERT_PUSH_ENABLED. Until
+then their rows stay pending. SMS_SEND_TO is honored at send time.
 
 Policy-routed types (wave 106Q, `alert_policy.POLICY_ROUTED_EVENT_TYPES`):
 
@@ -115,10 +119,11 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import unicodedata
 import uuid
 from collections.abc import Iterable, Sequence
-from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from dataclasses import dataclass, field, replace
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from sqlalchemy import text
@@ -151,7 +156,8 @@ from ..alert_transports import (
     PushTransport,
     SmsSender,
     send_sms,
-    twilio_configured,
+    sms_allowed,
+    sms_live,
 )
 from ..api.alert_channels import claim_sms_slot, record_carrier_opt_out
 from ..api.alert_policy import (
@@ -164,6 +170,7 @@ from ..api.alert_policy import (
 from ..config import get_settings
 from ..email_links import normalize_email
 from ..entitlements import workspace_feature, workspace_parties
+from ..sms_org_hold import person_held, workspace_held
 from . import watchlist_additions
 from .alert_router_cutover import ROUTER_OWNED_SQL, UNROUTED_SQL, open_window
 from .list_alerts import ListAlertGate
@@ -237,6 +244,10 @@ REASON_CANCELLED = "cancelled"
 REASON_STALE = "stale_fact"
 REASON_RENDER_EMPTY = "render_empty"
 REASON_SMS_CAP = "sms_daily_cap"
+REASON_SMS_LATE = "sms_too_late"
+# An organization this person belongs to, or the row's own, is still held from
+# texts (sms_org_hold.py).
+REASON_SMS_ORG_HOLD = "sms_org_hold"
 # The recipient's plan lacks the channel (alerts_email / alerts_sms), at routing
 # or again at send time after a downgrade.
 REASON_PLAN = "plan_not_entitled"
@@ -1848,12 +1859,40 @@ class EmailAdapter:
 
 SMS_MAX_CHARS = 320
 SMS_FOOTER = " Reply STOP to opt out."
+# A text this far past due is news no longer worth a buzz; the app still has it.
+SMS_MAX_LATE = timedelta(hours=2)
 PUSH_BODY_MAX = 178
 _URL_MAX = 120
 
 
 def _one_line(value: str) -> str:
     return " ".join((value or "").split())
+
+
+# Characters every phone gets in the plain GSM-7 alphabet. One character outside
+# it (a curly quote, a dash, an ellipsis) turns the whole text into UCS-2, which
+# cuts a segment from 153 characters to 67 and more than doubles what we pay.
+_GSM7 = frozenset(
+    "@£$¥èéùìòÇ\nØø\rÅåΔ_ΦΓΛΩΠΨΣΘΞÆæßÉ !\"#¤%&'()*+,-./0123456789:;<=>?¡"
+    "ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÑÜ§¿abcdefghijklmnopqrstuvwxyzäöñüà^{}\\[~]|€"
+)
+_GSM7_SWAPS = str.maketrans(
+    {
+        "\u2018": "'", "\u2019": "'", "\u201c": '"', "\u201d": '"', "\u2013": "-", "\u2014": "-",
+        "\u2026": "...", "\u2022": "-", "\u00b7": "-", "\u2192": "to", "\u00a0": " ",
+    }
+)  # fmt: skip
+
+
+def _gsm7(value: str) -> str:
+    out: list[str] = []
+    for ch in value.translate(_GSM7_SWAPS):
+        if ch in _GSM7:
+            out.append(ch)
+        else:
+            plain = unicodedata.normalize("NFKD", ch).encode("ascii", "ignore").decode()
+            out.append(plain)
+    return "".join(out)
 
 
 def _clip(value: str, room: int) -> str:
@@ -1951,14 +1990,17 @@ def render_sms(
     """One text for a batch: what happened, one link, the STOP line. At most 320 characters.
 
     `lines` are AlertLines, or (headline, app link) pairs, per event, oldest
-    first. Alerts on the same bill collapse into the line of the
+    first. The text keeps to GSM-7. Alerts on the same bill collapse into the line of the
     highest-signal one ("HB1001: House vote passed 88-5 + 3 more updates").
     One line reads as its own headline; several read as a count of alerts and
     the headlines run together, clipped, with the link to the bill when they
     all name one (else the app).
     """
     fallback = fallback_url or _app_url()
-    items = collapse_lines(_as_line(x) for x in lines)
+    items = [
+        replace(x, headline=_gsm7(x.headline))
+        for x in collapse_lines(_as_line(x) for x in lines)
+    ]
     if not items:
         return _clip(f"StateGov: new alerts. {fallback}{SMS_FOOTER}", SMS_MAX_CHARS)
     urls = {x.url for x in items if x.url}
@@ -1970,8 +2012,9 @@ def render_sms(
         link = next(iter(urls)) if len(urls) == 1 else fallback
     if len(link) > _URL_MAX:
         link = fallback
-    room = SMS_MAX_CHARS - len(prefix) - len(" ") - len(link) - len(SMS_FOOTER)
-    return f"{prefix}{_summary(items, room)} {link}{SMS_FOOTER}"
+    # Two characters spare: a clipped summary's "…" goes out as "...".
+    room = SMS_MAX_CHARS - len(prefix) - len(" ") - len(link) - len(SMS_FOOTER) - 2
+    return f"{prefix}{_gsm7(_summary(items, room))} {link}{SMS_FOOTER}"
 
 
 def render_push(lines: Sequence[AlertLine | tuple[str, str | None]]) -> tuple[str, str, str]:
@@ -2140,7 +2183,8 @@ class _LedgerAdapter:
             await db.execute(
                 text(
                     """
-                    SELECT d.id, d.alert_event_id, d.user_id, d.tenant_key, u.clerk_user_id
+                    SELECT d.id, d.alert_event_id, d.user_id, d.tenant_key, d.scheduled_for,
+                           u.clerk_user_id
                     FROM notification_deliveries d
                     LEFT JOIN users u ON u.id = d.user_id
                     WHERE d.batch_key = :key AND d.channel = :ch
@@ -2183,7 +2227,7 @@ class _LedgerAdapter:
         )
         for key in keys:
             try:
-                rows = await self._due_rows(db, key, now)
+                rows = await self._fresh(db, await self._due_rows(db, key, now), now, out)
                 if rows and await _quiet_hold(db, self._cache, rows, key, now) is not None:
                     # Due inside quiet hours: put back until they end.
                     out.held += len(rows)
@@ -2194,6 +2238,10 @@ class _LedgerAdapter:
                 logger.exception("notification router: %s batch %s failed", self.channel, key)
                 await db.rollback()
         return out
+
+    async def _fresh(self, db: AsyncSession, rows: list, now: datetime, out: DrainResult) -> list:
+        """The rows still worth sending. Runs before quiet hours can give a row a new due time."""
+        return rows
 
     async def _send_batch(
         self, db: AsyncSession, rows: list, now: datetime, out: DrainResult
@@ -2209,9 +2257,29 @@ class SmsAdapter(_LedgerAdapter):
     def __init__(self, sender: SmsSender | None = None) -> None:
         self._sender = sender or send_sms
 
+    async def _fresh(self, db: AsyncSession, rows: list, now: datetime, out: DrainResult) -> list:
+        late = [r.id for r in rows if r.scheduled_for < now - SMS_MAX_LATE]
+        if late:
+            await self._suppress(db, late, REASON_SMS_LATE, out)
+        return [r for r in rows if r.scheduled_for >= now - SMS_MAX_LATE]
+
     async def _send_batch(
         self, db: AsyncSession, rows: list, now: datetime, out: DrainResult
     ) -> None:
+        # A batch is one person's but may mix workspaces: each row answers for its
+        # own, then the person for every organization they belong to.
+        held = await person_held(db, rows[0].clerk_user_id)
+        stop = [r.id for r in rows if held or workspace_held(r.tenant_key)]
+        if stop:
+            await self._suppress(db, stop, REASON_SMS_ORG_HOLD, out)
+            rows = [r for r in rows if r.id not in stop]
+        if held is None and rows:
+            logger.warning(
+                "notification router: memberships unavailable, %d SMS deliveries wait", len(rows)
+            )
+            return
+        if not rows:
+            return
         # The plan again at send time: a downgrade after routing stops the text.
         rows, denied, deferred = await plan_filter(rows, "sms")
         if denied:
@@ -2252,6 +2320,9 @@ class SmsAdapter(_LedgerAdapter):
         ):
             await self._suppress(db, ids, "no_verified_phone", out)
             return
+        if not sms_allowed(sms["phone_e164"]):
+            await self._suppress(db, ids, REASON_NOT_ALLOWLISTED, out)
+            return
         lines, kept = await _batch_lines(db, rows, out, self._set)
         if not kept:
             return
@@ -2272,6 +2343,9 @@ class SmsAdapter(_LedgerAdapter):
             await self._set(db, kept_ids, "sent", provider_id=provider_id)
             out.sent += len(kept_ids)
             out.messages += 1
+        elif result.uncertain:
+            await self._set(db, kept_ids, "quarantined", result.error or "send_uncertain")
+            out.quarantined += len(kept_ids)
         else:
             await self._set(db, kept_ids, "failed", result.error or "send_failed")
             out.failed += len(kept_ids)
@@ -2403,7 +2477,7 @@ async def _router_pass(
     else:
         email = await EmailAdapter(only_types).drain(db, now)
     sms, push = DrainResult(), DrainResult()
-    if twilio_configured():
+    if sms_live():
         texts = SmsAdapter()
         texts.only_types = _only(only_types)
         sms = await texts.drain(db, now)

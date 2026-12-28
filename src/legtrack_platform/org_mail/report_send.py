@@ -9,7 +9,8 @@ alike, and is never cached. It shows the snapshot only (snapshots.py): never
 the workspace's ids, its other notes or anyone's address.
 
 Sending a report now needs the reports feature and, in an organization, the
-editor role. The report is the bills the app sends (what the sender sees), or
+editor role (admin when the organization keeps reports with its admins,
+report_access.py). The report is the bills the app sends (what the sender sees), or
 when none are sent, the saved report's scope read from the record as the
 weekly email reads it. Each send stores one snapshot; every recipient's email
 links to it with report.html?t=<token>, which survives enterprise link
@@ -33,6 +34,7 @@ from ..auth import get_clerk_claims
 from ..db import get_session
 from ..entitlements import require_feature
 from ..org_roles import Workspace, require_org_role
+from ..report_access import require_report_access
 from . import jobs, recipients, snapshots, sources, templates
 from .recipients import RecipientIn
 from .send import DELIVERED, Message, deliver
@@ -212,7 +214,7 @@ def _too_large() -> HTTPException:
 
 @router.post(
     "/me/org-mail/reports/{report_id}/send",
-    dependencies=[Depends(require_feature("reports"))],
+    dependencies=[Depends(require_feature("reports")), Depends(require_report_access)],
 )
 async def send_report(report_id: ReportId, body: SendIn, claims: Claims, db: DbSession) -> dict:
     ws = await require_org_role(claims, "editor")
@@ -333,7 +335,7 @@ async def send_report(report_id: ReportId, body: SendIn, claims: Claims, db: DbS
 
 @router.post(
     "/me/org-mail/reports/{report_id}/links/revoke",
-    dependencies=[Depends(require_feature("reports"))],
+    dependencies=[Depends(require_feature("reports")), Depends(require_report_access)],
 )
 async def revoke_report_links(report_id: ReportId, claims: Claims, db: DbSession) -> dict:
     """Close every public link to this report the workspace sent."""

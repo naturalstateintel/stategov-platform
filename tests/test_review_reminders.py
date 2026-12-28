@@ -622,6 +622,29 @@ async def test_an_org_that_turned_reminders_off_gets_none(monkeypatch):
     assert len(await _sends(soon["tk"])) == 1
 
 
+async def test_an_org_that_keeps_reports_with_admins_reminds_only_for_an_admin(monkeypatch):
+    run = _run()
+    seed = await _seed(run, due=DUE_TODAY)
+    await _sql(
+        "INSERT INTO org_ai_settings (tenant_key, reports_admin_only) VALUES ($1, true)", seed["tk"]
+    )
+    settings = _settings(monkeypatch)
+    # The sender is on nobody's list of admins. Nothing is claimed.
+    out = await _pass(settings, run=run)
+    assert out["pre_due:not_admin"] >= 1
+    assert await _sends(seed["tk"]) == [] and await _mail(seed["tk"]) == []
+
+    base = _owner_fn(run)
+
+    async def owner(db, key):
+        o = await base(db, key)
+        o.members.append({"user_id": f"user_rr_{run}", "email": f"sender-{run}@example.org", "role": "admin"})
+        return o
+
+    await _pass(settings, owner=owner, run=run)
+    assert len(await _mail(seed["tk"])) == 1
+
+
 @pytest.mark.asyncio
 async def test_org_mail_kill_claims_nothing(monkeypatch):
     run = _run()

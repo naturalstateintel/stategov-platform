@@ -108,3 +108,55 @@ def test_restriction_is_per_organization(signed_in):
     _note(signed_in(f"user_m{run}", other), f"other {run}")
     assert signed_in(walled, other).get("/api/me", headers=H).json()["org"]["id"] == other
     assert f"other {run}" in _notes(signed_in(walled, other))
+
+
+# First requests: no `users` row yet, so the restricted email is only known to Clerk.
+@pytest.mark.parametrize("known_email", [True, False], ids=["email from Clerk", "Clerk lookup fails"])
+def test_restricted_by_email_before_the_first_profile_load(signed_in, monkeypatch, known_email):
+    run = _run()
+    org, member, walled = f"org_{run}", f"user_m{run}", f"user_r{run}"
+    emails = {member: f"member.{run}@example.com"}
+    if known_email:
+        emails[walled] = f"Walled.{run}@Example.com"
+
+    async def _email(user_id):
+        return emails.get(user_id)
+
+    monkeypatch.setattr(auth, "_fetch_clerk_email", _email)
+    _sql(
+        "INSERT INTO org_restricted_users (clerk_org_id, email) VALUES ($1, $2)",
+        org, f"walled.{run}@example.com",
+    )
+    _note(signed_in(member, org), f"shared {run}")
+    assert _notes(signed_in(member, org)) == {f"shared {run}"}
+    # No /api/me first: the organization's rows and its export are the first calls.
+    assert f"shared {run}" not in _notes(signed_in(walled, org))
+    export = signed_in(walled, org).get("/api/org/export", headers=H)
+    assert f"shared {run}" not in export.text
+
+
+@pytest.mark.parametrize(
+    "path", ["/api/org/export", "/api/org/reports", "/api/org/members", "/api/org/audit", "/api/follows"]
+)
+def test_first_request_claims_lose_the_restricted_organization(signed_in, monkeypatch, path):
+    """Every router on get_clerk_claims sees the session without the organization."""
+    run = _run()
+    org, walled = f"org_{run}", f"user_r{run}"
+    seen = []
+    real = auth.recheck_restricted_org
+
+    async def _spy(*args, **kwargs):
+        seen.append(auth.active_org_id(await real(*args, **kwargs)))
+        return await real(*args, **kwargs)
+
+    async def _email(_user_id):
+        return f"walled.{run}@example.com"
+
+    monkeypatch.setattr(auth, "recheck_restricted_org", _spy)
+    monkeypatch.setattr(auth, "_fetch_clerk_email", _email)
+    _sql(
+        "INSERT INTO org_restricted_users (clerk_org_id, email) VALUES ($1, $2)",
+        org, f"walled.{run}@example.com",
+    )
+    signed_in(walled, org).get(path, headers=H)
+    assert seen and set(seen) == {None}
