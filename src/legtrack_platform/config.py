@@ -539,6 +539,12 @@ class Settings(BaseSettings):
     # Safety cap on texts to one account per Central day, verification codes
     # included. Deliveries over it are suppressed, never queued.
     sms_daily_cap: int = Field(default=20, ge=1, le=500)
+    # The same per Central month, on every plan.
+    sms_monthly_cap: int = Field(default=200, ge=1, le=10_000)
+    # All of StateGov, per Central month: email ops_alert_email at the notice,
+    # stop alert texts at the cap. Codes count but are not stopped.
+    sms_total_monthly_notice: int = Field(default=3_000, ge=1)
+    sms_total_monthly_cap: int = Field(default=5_000, ge=1)
     # Push alerts through Expo (the router's PushAdapter). Off: push
     # deliveries stay pending. APNs, FCM and Web Push tokens need their own
     # transports; until one is plugged in their sends fail and retry.

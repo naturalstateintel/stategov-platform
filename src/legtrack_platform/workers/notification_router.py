@@ -67,9 +67,9 @@ after it is due and quiet hours can be switched on in between.
 
    - `SmsAdapter` (Wave 3) texts each due batch as one message of at most 320
      characters with a link into the app. Consent is checked again at send
-     time (verified number, opted in, no STOP), and the account's daily SMS
-     cap is claimed before Twilio is called; a batch over the cap is
-     suppressed, never queued. A batch is marked `sending` before the call and
+     time (verified number, opted in, no STOP), and a slot under every text
+     limit (sms_limits.py) is claimed before Twilio is called; a batch over a
+     limit is suppressed, never queued. A batch is marked `sending` before the call and
      is never retried from that state (Twilio has no idempotency key), so a
      crash can lose a text but never send one twice. A send Twilio never
      answered is quarantined for the same reason. A text more than
@@ -103,7 +103,7 @@ Policy-routed types (wave 106Q, `alert_policy.POLICY_ROUTED_EVENT_TYPES`):
 Hot Bills (P1 B-12):
 
    - SMS gate. While an account's `user_sms_channels.hot_bills_only` is TRUE
-     (the default), a bill alert gets an `sms` row only when the bill is one of
+     (off unless they turn it on), a bill alert gets an `sms` row only when the bill is one of
      the account's pinned Hot Bills (`user_hot_bills`) in the workspace the
      alert came from. Other bill alerts still go to in-app, email and push as
      the policy says; alerts about no bill follow the policy alone, which keeps
@@ -159,7 +159,7 @@ from ..alert_transports import (
     sms_allowed,
     sms_live,
 )
-from ..api.alert_channels import claim_sms_slot, record_carrier_opt_out
+from ..api.alert_channels import record_carrier_opt_out
 from ..api.alert_policy import (
     load_consent,
     load_member_row,
@@ -170,6 +170,7 @@ from ..api.alert_policy import (
 from ..config import get_settings
 from ..email_links import normalize_email
 from ..entitlements import workspace_feature, workspace_parties
+from ..sms_limits import claim_sms_slot, tell_owner
 from ..sms_org_hold import person_held, workspace_held
 from . import watchlist_additions
 from .alert_router_cutover import ROUTER_OWNED_SQL, UNROUTED_SQL, open_window
@@ -243,7 +244,6 @@ REASON_ALREADY_DISPATCHED = "already_dispatched"
 REASON_CANCELLED = "cancelled"
 REASON_STALE = "stale_fact"
 REASON_RENDER_EMPTY = "render_empty"
-REASON_SMS_CAP = "sms_daily_cap"
 REASON_SMS_LATE = "sms_too_late"
 # An organization this person belongs to, or the row's own, is still held from
 # texts (sms_org_hold.py).
@@ -368,14 +368,14 @@ class _PolicyCache:
 
         True when the account texts every bill (hot_bills_only FALSE) or the bill
         is pinned in this workspace. An account with no SMS row reads as the
-        default, hot bills only.
+        default, every bill.
         """
         if user_id not in self._hot_only:
             value = await db.scalar(
                 text("SELECT hot_bills_only FROM user_sms_channels WHERE user_id = :uid"),
                 {"uid": user_id},
             )
-            self._hot_only[user_id] = True if value is None else bool(value)
+            self._hot_only[user_id] = bool(value)
         if not self._hot_only[user_id]:
             return True
         return await self.is_hot(db, user_id, tenant_key, bill_key)
@@ -1895,6 +1895,15 @@ def _gsm7(value: str) -> str:
     return "".join(out)
 
 
+def sms_segments(body: str) -> int:
+    """How many segments the carriers bill for this text."""
+    if set(body) <= _GSM7:
+        size, one, part = len(body) + sum(ch in "^{}\\[~]|€" for ch in body), 160, 153
+    else:
+        size, one, part = len(body.encode("utf-16-le")) // 2, 70, 67
+    return 1 if size <= one else -(-size // part)
+
+
 def _clip(value: str, room: int) -> str:
     value = _one_line(value)
     if room <= 1:
@@ -2250,7 +2259,7 @@ class _LedgerAdapter:
 
 
 class SmsAdapter(_LedgerAdapter):
-    """Texts each due batch as one message, under TCPA consent and the daily cap."""
+    """Texts each due batch as one message, under TCPA consent and the text limits."""
 
     channel = "sms"
 
@@ -2327,11 +2336,14 @@ class SmsAdapter(_LedgerAdapter):
         if not kept:
             return
         kept_ids = [r.id for r in kept]
-        if not await claim_sms_slot(db, user_id, now):
-            await self._suppress(db, kept_ids, REASON_SMS_CAP, out)
-            logger.warning("notification router: daily SMS cap reached for one account")
-            return
         body = render_sms(lines)
+        refused = await claim_sms_slot(
+            db, user_id, now, alert=True, segments=sms_segments(body)
+        )
+        if refused:
+            await self._suppress(db, kept_ids, refused, out)
+            logger.warning("notification router: a text was not sent (%s)", refused)
+            return
         await self._set(db, kept_ids, "sending", attempt=True)
         await db.commit()
         result = await self._sender(sms["phone_e164"], body)
@@ -2481,6 +2493,11 @@ async def _router_pass(
         texts = SmsAdapter()
         texts.only_types = _only(only_types)
         sms = await texts.drain(db, now)
+        try:
+            await tell_owner(db, now or _now())
+        except Exception:
+            logger.exception("notification router: SMS usage notice failed")
+            await db.rollback()
     if settings.alert_push_enabled:
         pushes = PushAdapter()
         pushes.only_types = _only(only_types)
@@ -2509,5 +2526,6 @@ __all__ = [
     "run_notification_router",
     "run_policy_alert_router",
     "run_router_if_owned",
+    "sms_segments",
     "unwanted_events",
 ]

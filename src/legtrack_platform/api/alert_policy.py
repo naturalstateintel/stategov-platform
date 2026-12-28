@@ -87,6 +87,7 @@ from ..auth import get_member_claims, request_user, user_for_clerk_id
 from ..db import get_session
 from ..models import User
 from ..org_roles import Workspace, workspace_for
+from ..sms_limits import limit_reached
 from ..sms_org_hold import person_held, workspace_held
 
 DbSession = Annotated[AsyncSession, Depends(get_session)]
@@ -322,6 +323,7 @@ def readiness(consent: ConsentState, facts: dict) -> dict:
             "opted_in": consent.sms_opted_in,
             "opted_out": consent.sms_opted_out,
             "pending_verification": bool(facts.get("pending_verification")),
+            "limit": facts.get("sms_limit"),
         },
         "push": {
             "ready": push_block is None,
@@ -397,6 +399,8 @@ async def _resolved_for(
     doc = member_doc(row, user.email_event_cadences, tenant_key)
     consent, facts = await load_consent(db, user)
     facts["sms_available"] = await texts_offered(db, user, tenant_key, facts.pop("phone"))
+    if facts["sms_available"]:
+        facts["sms_limit"] = await limit_reached(db, user.id, datetime.now(UTC))
     consent = await with_plan(consent, user.clerk_user_id, tenant_key)
     return org, row, doc, resolve_alert_policy(org, doc, consent), consent, facts
 

@@ -113,7 +113,7 @@ async def test_pin_list_repin_and_unpin(org_ctx):
     r = client.get(URL_HOT)
     assert r.status_code == 200
     assert r.headers["cache-control"] == "private, no-store"
-    assert r.json() == {"hot_bills": [], "hot_bills_only": True, "max": hot_bills.MAX_HOT_BILLS}
+    assert r.json() == {"hot_bills": [], "hot_bills_only": False, "max": hot_bills.MAX_HOT_BILLS}
 
     r = client.put(f"{URL_HOT}/2025R:HB1001")
     assert r.status_code == 201

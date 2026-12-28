@@ -94,7 +94,7 @@ async def list_hot_bills(
     hidden = await hidden_refs(db, [r["bill_ref"] for r in rows])
     return {
         "hot_bills": [_out(r) for r in rows if r["bill_ref"] not in hidden],
-        "hot_bills_only": True if hot_only is None else bool(hot_only),
+        "hot_bills_only": bool(hot_only),
         "max": MAX_HOT_BILLS,
     }
 

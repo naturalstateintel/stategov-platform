@@ -26,8 +26,8 @@ not allow the number) no code is issued and the route answers 503
 sms_unavailable, so nobody waits for a text that never left. A member of an
 organization still on the texting hold (sms_org_hold.py) gets the same answer.
 
-Every code and every alert text counts toward the account's daily SMS cap
-(SMS_DAILY_CAP, per Central day), so a script cannot run up a texting bill.
+Every code and every alert text counts toward the account's daily and monthly
+limits (sms_limits.py), so a script cannot run up a texting bill.
 """
 
 from __future__ import annotations
@@ -37,11 +37,10 @@ import hmac
 import re
 import secrets
 import uuid
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Annotated, Any, Literal
 from urllib.parse import parse_qsl
 from xml.sax.saxutils import escape
-from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
@@ -61,6 +60,7 @@ from ..auth import active_org_id, get_member_claims, request_user
 from ..config import get_settings
 from ..db import get_session
 from ..entitlements import has_feature
+from ..sms_limits import MONTHLY_CAP, central_day, claim_sms_slot, next_month
 from ..sms_org_hold import person_held, workspace_held
 
 DbSession = Annotated[AsyncSession, Depends(get_session)]
@@ -69,7 +69,6 @@ Claims = Annotated[dict, Depends(get_member_claims)]
 router = APIRouter(tags=["alert-channels"])
 
 NO_STORE = {"Cache-Control": "private, no-store"}
-CENTRAL = ZoneInfo("America/Chicago")
 
 OTP_TTL = timedelta(minutes=10)
 OTP_MAX_ATTEMPTS = 5
@@ -136,41 +135,11 @@ async def _require_no_org_hold(db: AsyncSession, claims: dict) -> None:
         raise _err(503, "sms_unavailable", "Text alerts are not available yet.")
 
 
-def central_day(now: datetime) -> date:
-    return now.astimezone(CENTRAL).date()
-
-
 def code_hash(user_id: uuid.UUID, phone: str, code: str) -> str:
     return hashlib.sha256(f"{user_id}:{phone}:{code}".encode()).hexdigest()
 
 
 # ── Shared with the SMS adapter ───────────────────────────────────────────
-
-
-async def claim_sms_slot(db: AsyncSession, user_id: uuid.UUID, now: datetime) -> bool:
-    """Count one text against the account's daily cap. False when the cap is reached.
-
-    One statement, so two senders cannot both take the last slot. The caller
-    commits. An account with no user_sms_channels row has no slot to take.
-    """
-    day = central_day(now)
-    row = (
-        await db.execute(
-            text(
-                """
-                UPDATE user_sms_channels
-                SET daily_sms_count = CASE WHEN daily_sms_date = :day
-                                           THEN daily_sms_count + 1 ELSE 1 END,
-                    daily_sms_date = :day
-                WHERE user_id = :uid
-                  AND (daily_sms_date IS DISTINCT FROM :day OR daily_sms_count < :cap)
-                RETURNING daily_sms_count
-                """
-            ),
-            {"uid": user_id, "day": day, "cap": get_settings().sms_daily_cap},
-        )
-    ).first()
-    return row is not None
 
 
 async def record_carrier_opt_out(db: AsyncSession, phone: str) -> int:
@@ -214,7 +183,7 @@ async def _sms_row(db: AsyncSession, user_id: uuid.UUID, *, for_update: bool = F
 def sms_state(row: Any, now: datetime | None = None) -> dict:
     """The SMS channel as the account sees it. Never the code or the full number."""
     now = now or datetime.now(UTC)
-    hot_only = True if row is None else bool(row.get("hot_bills_only", True))
+    hot_only = bool(row and row["hot_bills_only"])
     if row is None or not row["phone_e164"]:
         return {
             "phone_masked": None,
@@ -296,9 +265,19 @@ async def start_sms_verification(
         await db.rollback()
         wait = int((issued + OTP_RESEND_COOLDOWN - now).total_seconds()) + 1
         raise _err(429, "verification_cooldown", "A code was just sent.", retry_after=wait)
-    if not await claim_sms_slot(db, user.id, now):
+    refused = await claim_sms_slot(db, user.id, now)
+    if refused == MONTHLY_CAP:
         await db.rollback()
-        raise _err(429, "sms_daily_cap", "Too many texts today. Try again tomorrow.")
+        resumes = next_month(central_day(now))
+        raise _err(
+            429,
+            refused,
+            f"Too many texts this month. Try again {resumes:%B} 1.",
+            resumes_on=resumes.isoformat(),
+        )
+    if refused:
+        await db.rollback()
+        raise _err(429, refused, "Too many texts today. Try again tomorrow.")
     code = f"{secrets.randbelow(10**6):06d}"
     changing = row["phone_e164"] != phone
     await db.execute(
@@ -397,7 +376,9 @@ async def verify_sms(
     )
     # The carriers ask for a confirmation when someone joins a recurring program.
     # The opt-in stands whether or not this text goes.
-    confirm = sms_allowed(row["phone_e164"]) and await claim_sms_slot(db, user.id, now)
+    confirm = (
+        sms_allowed(row["phone_e164"]) and await claim_sms_slot(db, user.id, now) is None
+    )
     await db.commit()
     if confirm:
         result = await sms_sender(row["phone_e164"], OPT_IN_CONFIRMATION)
@@ -430,8 +411,8 @@ async def opt_out_sms(
 async def patch_sms_preferences(
     body: SmsPreferencesIn, request: Request, response: Response, db: DbSession, claims: Claims
 ) -> dict:
-    """`hot_bills_only` TRUE (the default) texts bill alerts only for pinned Hot
-    Bills; FALSE texts every bill alert the alert policy allows. Saved with or
+    """`hot_bills_only` FALSE (the default) texts every bill alert the alert policy
+    allows; TRUE texts bill alerts only for pinned Hot Bills. Saved with or
     without a number on file, so it holds when a number is added later."""
     _no_store(response)
     await _require_sms_plan(claims)
@@ -449,8 +430,8 @@ async def patch_sms_preferences(
 
 @router.delete("/me/sms")
 async def delete_sms(request: Request, response: Response, db: DbSession, claims: Claims) -> dict:
-    """Forget the number and its consent. The day's text count stays, so the
-    cap cannot be reset by removing and re-adding a number."""
+    """Forget the number and its consent. The text counts stay, so a limit
+    cannot be reset by removing and re-adding a number."""
     _no_store(response)
     user = await request_user(request, db, claims["sub"])
     await db.execute(
@@ -466,7 +447,7 @@ async def delete_sms(request: Request, response: Response, db: DbSession, claims
         {"uid": user.id},
     )
     await db.commit()
-    return sms_state(None)
+    return sms_state(await _sms_row(db, user.id))
 
 
 # ── Inbound Twilio webhook ────────────────────────────────────────────────
