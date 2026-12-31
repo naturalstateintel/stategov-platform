@@ -620,8 +620,9 @@ async def remove_member(
         raise _clerk_http(e) from e
     forget_member(ws.org_id or "", user_id)
     # The same cleanup Clerk's membership-deleted webhook runs; it is idempotent.
-    await remove_org_member(db, ws.org_id or "", user_id)
-    await _audit(db, ws, "member.removed", "member", user_id, {"role": target["role"]})
+    lists = await remove_org_member(db, ws.org_id or "", user_id, address=target.get("email"))
+    await _audit(db, ws, "member.removed", "member", user_id,
+                 {"role": target["role"], **({"address_removed": lists} if lists else {})})
     await db.commit()
     background_tasks.add_task(cal_push.sync_clerk_user_if_enabled, user_id)
     return {"ok": True, "user_id": user_id}

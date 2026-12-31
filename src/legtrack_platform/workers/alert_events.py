@@ -39,6 +39,7 @@ dispatch path (committee events skip email until later passes).
 from __future__ import annotations
 
 import datetime
+import hashlib
 import json
 import logging
 from collections.abc import Awaitable, Callable
@@ -212,6 +213,102 @@ def _term_matches(haystack: str, term: str = "t") -> str:
     lower() the haystack (callers that already do are harmless).
     """
     return f"{haystack} ~* {_WATCH_TERM_PATTERN.format(term=term)}"
+
+
+# ---------------------------------------------------------------------------
+# Watch-term matching reads only what changed
+#
+# Every term against every bill and every document's full text is minutes of
+# work a pass, nearly all of it repeated. `topic_scan_state` remembers, by
+# fingerprint, each follow and each bill or document a finished pass has seen.
+# A pass then matches a pair only when either side is new or its fingerprint
+# moved: a new bill or document meets every follow, and a new or edited follow
+# meets everything its no-backfill date allows.
+#
+# There is no clock in this, so a row that commits late, or a pass that fails
+# (its savepoint takes the state back with it), is picked up by the next pass.
+# Matching and remembering are ONE statement, so both see the same rows. A row
+# that leaves the candidate set is forgotten, and read again if it returns.
+# ---------------------------------------------------------------------------
+
+# In every follow's fingerprint, so a change to the matching rules rereads everything.
+_MATCH_RULES = hashlib.md5(  # a fingerprint, not a secret
+    (_WATCH_TERM_PATTERN + generic_sql("t")).encode()
+).hexdigest()
+
+
+def _changed_pairs_cte(items_sql: str) -> str:
+    """The CTEs `follows`, `items`, `pairs`, `remembered` and `forgotten`.
+
+    `items_sql` selects the candidates as (id, jurisdiction, since, fp). It must
+    leave out whatever cannot alert now, and `fp` must cover every column the
+    match reads. Join `pairs` (follow_id, item_id) to do the matching. Binds
+    :kind and :rules."""
+    return f"""
+        follows AS MATERIALIZED (
+            SELECT s.id, s.jurisdiction, s.created_at,
+                   md5(jsonb_build_array(CAST(:rules AS text), s.jurisdiction,
+                       extract(epoch FROM s.created_at), s.topic_terms, s.exclude_terms
+                   )::text) AS fp
+            FROM tenant_watch_subscriptions s
+            WHERE s.item_type = 'topic'
+        ),
+        items AS MATERIALIZED ({items_sql}),
+        seen AS MATERIALIZED (
+            SELECT side, item_id, fp FROM topic_scan_state WHERE kind = CAST(:kind AS text)
+        ),
+        new_follows AS MATERIALIZED (
+            SELECT f.id, f.fp FROM follows f
+            WHERE NOT EXISTS (SELECT 1 FROM seen
+                WHERE seen.side = 'follow' AND seen.item_id = f.id AND seen.fp = f.fp)
+        ),
+        new_items AS MATERIALIZED (
+            SELECT i.id, i.fp FROM items i
+            WHERE NOT EXISTS (SELECT 1 FROM seen
+                WHERE seen.side = 'item' AND seen.item_id = i.id AND seen.fp = i.fp)
+        ),
+        pairs AS MATERIALIZED (
+            SELECT f.id AS follow_id, i.id AS item_id
+            FROM new_items n
+            JOIN items i ON i.id = n.id
+            JOIN follows f ON f.jurisdiction = i.jurisdiction AND i.since >= f.created_at
+            UNION
+            SELECT f.id, i.id
+            FROM new_follows n
+            JOIN follows f ON f.id = n.id
+            JOIN items i ON i.jurisdiction = f.jurisdiction AND i.since >= f.created_at
+        ),
+        remembered AS (
+            INSERT INTO topic_scan_state (kind, side, item_id, fp)
+            SELECT CAST(:kind AS text), 'follow', id, fp FROM new_follows
+            UNION ALL
+            SELECT CAST(:kind AS text), 'item', id, fp FROM new_items
+            ON CONFLICT (kind, side, item_id) DO UPDATE SET fp = EXCLUDED.fp
+        ),
+        forgotten AS (
+            DELETE FROM topic_scan_state t
+            WHERE t.kind = CAST(:kind AS text)
+              AND NOT EXISTS (SELECT 1 FROM follows WHERE t.side = 'follow' AND follows.id = t.item_id)
+              AND NOT EXISTS (SELECT 1 FROM items WHERE t.side = 'item' AND items.id = t.item_id)
+        )"""
+
+
+async def _run_topic_scan(db: AsyncSession, kind: str, sql: str, params: dict[str, Any]) -> int:
+    """Run one matching statement, alone. Two at once could each miss a pair
+    whose halves the other had not seen; the one that waits its turn instead
+    leaves everything for the next pass."""
+    alone = (
+        await db.execute(
+            text("SELECT pg_try_advisory_xact_lock(hashtext('topic_scan:' || CAST(:kind AS text)))"),
+            {"kind": kind},
+        )
+    ).scalar_one()
+    if not alone:
+        logger.info("%s topic scan already running; left for the next pass", kind)
+        return 0
+    return (
+        await db.execute(text(sql), {**params, "kind": kind, "rules": _MATCH_RULES})
+    ).scalar_one()
 
 
 async def _isolated(db: AsyncSession, emit: Callable[[AsyncSession], Awaitable[int]]) -> int:
@@ -1807,12 +1904,27 @@ async def emit_topic_match_events(db: AsyncSession) -> int:
     honoring people" is only worth saying if it beats the broad term that
     dragged them in. NULL (every row that predates the column, and every app
     tenant) leaves the pass exactly as it was.
+
+    Reads only bills and follows that changed (see _changed_pairs_cte).
     """
     bill_text = "lower(coalesce(b.title, '') || ' ' || coalesce(b.subtitle, ''))"
-    rowcount = (
-        await db.execute(
-            text(
-                f"""
+    # A bill can alert while it is pending; its title, subtitle and dates decide on what.
+    bills = """
+            SELECT b.id, sess.jurisdiction, b.created_at AS since,
+                   md5(jsonb_build_array(sess.jurisdiction, b.title, b.subtitle,
+                       b.introduced_date, extract(epoch FROM b.created_at))::text) AS fp
+            FROM bills b
+            JOIN sessions sess ON sess.id = b.session_id
+            WHERE b.disposition = 'pending'
+              AND b.introduced_date IS NOT NULL
+              AND b.created_at >= (SELECT min(created_at) FROM follows)
+              AND coalesce(b.title, '') !~* '\\mtest bill\\M'"""
+    rowcount = await _run_topic_scan(
+        db,
+        "bill",
+        f"""
+                WITH {_changed_pairs_cte(bills)},
+                alerted AS (
                 INSERT INTO alert_events
                     (tenant_key, subscription_item_id, bill_id, event_type, payload)
                 SELECT
@@ -1829,14 +1941,10 @@ async def emit_topic_match_events(db: AsyncSession) -> int:
                         'introduced_date', b.introduced_date,
                         'watchlist_id', s.watchlist_id
                     )
-                FROM tenant_watch_subscriptions s
-                JOIN sessions sess ON sess.jurisdiction = s.jurisdiction
-                JOIN bills b ON b.session_id = sess.id
-                WHERE s.item_type = 'topic'
-                  AND b.created_at >= s.created_at
-                  AND b.introduced_date >= (s.created_at AT TIME ZONE 'America/Chicago')::date
-                  AND b.disposition = 'pending'
-                  AND coalesce(b.title, '') !~* '\\mtest bill\\M'
+                FROM pairs
+                JOIN tenant_watch_subscriptions s ON s.id = pairs.follow_id
+                JOIN bills b ON b.id = pairs.item_id
+                WHERE b.introduced_date >= (s.created_at AT TIME ZONE 'America/Chicago')::date
                   AND EXISTS (
                       SELECT 1
                       FROM jsonb_array_elements_text(s.topic_terms) AS t
@@ -1868,10 +1976,11 @@ async def emit_topic_match_events(db: AsyncSession) -> int:
                         AND e.bill_id = b.id
                         AND e.event_type = 'topic_match'
                   )
-                """
-            )
-        )
-    ).rowcount
+                RETURNING 1)
+                SELECT count(*) FROM alerted
+                """,
+        {},
+    )
     if rowcount:
         logger.info("alert events emitted: topic_match=%d", rowcount)
     return rowcount
@@ -2300,12 +2409,36 @@ async def emit_document_topic_match_events(db: AsyncSession) -> int:
     the agenda header (see emit_study_agenda_events), not from here: of the
     meeting documents on file, four repeat their meeting's room string, and in
     those the room is the document's own header, not ours to strip.
+
+    Reads only documents and follows that changed (see _changed_pairs_cte).
     """
-    doc_text = "lower(md.text_content)"
-    rowcount = (
-        await db.execute(
-            text(
-                f"""
+    doc_text = "body.txt"
+    # A document can alert while its meeting is a real, upcoming committee meeting.
+    documents = """
+            SELECT md.id, sm.jurisdiction, md.extracted_at AS since,
+                   md5(jsonb_build_array(sm.jurisdiction, sm.id, md5(md.text_content),
+                       extract(epoch FROM md.extracted_at))::text) AS fp
+            FROM meeting_documents md
+            JOIN scheduled_meetings sm ON sm.id = md.meeting_id
+            WHERE md.extract_status = 'ok'
+              AND md.extracted_at >= (SELECT min(created_at) FROM follows)
+              AND sm.committee_id IS NOT NULL
+              AND (sm.meeting_date AT TIME ZONE 'America/Chicago')::date >= CAST(:meeting_floor AS date)
+              -- Sentinel guard: ArkLeg parks placeholders >1yr out.
+              AND sm.meeting_date < now() + interval '1 year'
+              AND (COALESCE(sm.location, '') !~* '\\m(it\\s+training|training\\s+room)\\M' AND COALESCE(btrim(sm.description), '') !~* '(^|[[:space:]-])(kirti[[:space:]]+)?testing$')"""
+    rowcount = await _run_topic_scan(
+        db,
+        "document",
+        f"""
+                WITH {_changed_pairs_cte(documents)},
+                -- Unpacked once per document, not once per follow.
+                body AS MATERIALIZED (
+                    SELECT md.id, lower(md.text_content) AS txt
+                    FROM meeting_documents md
+                    WHERE md.id IN (SELECT item_id FROM pairs)
+                ),
+                alerted AS (
                 INSERT INTO alert_events
                     (tenant_key, subscription_item_id, committee_id, event_type, payload)
                 SELECT
@@ -2329,20 +2462,13 @@ async def emit_document_topic_match_events(db: AsyncSession) -> int:
                         'meeting_date', sm.meeting_date,
                         'watchlist_id', s.watchlist_id
                     )
-                FROM tenant_watch_subscriptions s
-                JOIN meeting_documents md ON md.extract_status = 'ok'
-                JOIN scheduled_meetings sm
-                  ON sm.id = md.meeting_id
-                 AND sm.jurisdiction = s.jurisdiction
+                FROM pairs
+                JOIN tenant_watch_subscriptions s ON s.id = pairs.follow_id
+                JOIN body ON body.id = pairs.item_id
+                JOIN meeting_documents md ON md.id = pairs.item_id
+                JOIN scheduled_meetings sm ON sm.id = md.meeting_id
                 LEFT JOIN committees c ON c.id = sm.committee_id
-                WHERE s.item_type = 'topic'
-                  AND sm.committee_id IS NOT NULL
-                  AND (sm.meeting_date AT TIME ZONE 'America/Chicago')::date >= CAST(:meeting_floor AS date)
-                  -- Sentinel guard: ArkLeg parks placeholders >1yr out.
-                  AND sm.meeting_date < now() + interval '1 year'
-                  AND (COALESCE(sm.location, '') !~* '\\m(it\\s+training|training\\s+room)\\M' AND COALESCE(btrim(sm.description), '') !~* '(^|[[:space:]-])(kirti[[:space:]]+)?testing$')
-                  AND md.extracted_at >= s.created_at
-                  AND EXISTS (
+                WHERE EXISTS (
                       SELECT 1
                       FROM jsonb_array_elements_text(s.topic_terms) AS t
                       WHERE {_term_matches(doc_text)}
@@ -2353,11 +2479,11 @@ async def emit_document_topic_match_events(db: AsyncSession) -> int:
                         AND e.event_type = 'topic_match'
                         AND e.payload->>'document_id' = md.id::text
                   )
-                """
-            ),
-            _meeting_floor_params(),
-        )
-    ).rowcount or 0  # asyncpg reports None (not 0) on a zero-row INSERT..SELECT
+                RETURNING 1)
+                SELECT count(*) FROM alerted
+                """,
+        _meeting_floor_params(),
+    )
     if rowcount:
         logger.info(
             "alert events emitted: document topic_match=%d", rowcount

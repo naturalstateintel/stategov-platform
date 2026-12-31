@@ -15,7 +15,9 @@ otherwise), so a member's role is read from Postgres without asking Clerk on
 each request. A webhook older than the stored row is ignored, so a late
 delivery never undoes a change made in the app. The same holds for a
 membership deleted: a deletion older than the stored row (the person was
-removed and added back, and the removal arrived late) removes nothing.
+removed and added back, and the removal arrived late) removes nothing. Nor does
+a late created or updated bring a removed person back: the removal itself is in
+the audit log, and a membership event from before it is ignored.
 
 Clerk signs webhooks with svix. The endpoint verifies the signature with
 CLERK_WEBHOOK_SECRET (secrets manager: project `stateleg-v2`) and refuses
@@ -255,6 +257,32 @@ async def stale_removal(db: AsyncSession, org: str, uid: str, event: dict) -> bo
     return newer is not None
 
 
+async def removed_since(db: AsyncSession, org: str, uid: str, data: dict) -> bool:
+    """True when the person was removed from the organization after this
+    membership event happened, so the event is a late delivery.
+
+    A removal deletes the org_member_roles row, so its time is read from the
+    audit log: the one Clerk gave (`removed_at`), else when it was recorded.
+    An event with no time of its own is never late."""
+    at = _ms(data.get("updated_at"))
+    if at is None:
+        return False
+    return (
+        await db.execute(
+            text(
+                """
+                SELECT 1 FROM org_audit_events
+                WHERE tenant_key = :tk AND action = 'member.removed' AND object_id = :uid
+                  AND coalesce(to_timestamp((detail ->> 'removed_at')::float8), at)
+                      > to_timestamp(:at)
+                LIMIT 1
+                """
+            ),
+            {"tk": f"org:{org}", "uid": uid, "at": at},
+        )
+    ).first() is not None
+
+
 def verify_svix(secret: str, msg_id: str, timestamp: str, signatures: str, body: bytes) -> bool:
     try:
         ts = int(timestamp)
@@ -323,6 +351,7 @@ async def clerk_webhook(
         uid = (data.get("public_user_data") or {}).get("user_id")
         if not (isinstance(org, str) and isinstance(uid, str)):
             return {"ok": True, "ignored": kind}
+        detail: dict = {"role": data.get("role")}
         if kind == "organizationMembership.deleted":
             if await stale_removal(db, org, uid, event):
                 # The newer membership keeps its role. Credentials from before the
@@ -333,8 +362,20 @@ async def clerk_webhook(
                 await db.commit()
                 logger.info("clerk webhook: membership removal older than the stored role; ignored")
                 return {"ok": True, "ignored": "stale"}
-            await remove_org_member(db, org, uid, removed_at=_ms(event.get("timestamp")))
+            address = (data.get("public_user_data") or {}).get("identifier")
+            removed_at = _ms(event.get("timestamp"))
+            lists = await remove_org_member(
+                db, org, uid, removed_at=removed_at,
+                address=address if isinstance(address, str) else None,
+            )
             forget_member(org, uid)
+            if lists:
+                detail["address_removed"] = lists
+            if removed_at is not None:
+                detail["removed_at"] = removed_at
+        elif await removed_since(db, org, uid, data):
+            logger.info("clerk webhook: membership event older than the removal; ignored")
+            return {"ok": True, "ignored": "stale"}
         else:
             created = kind == "organizationMembership.created"
             meta = data.get("public_metadata") or {}
@@ -355,7 +396,7 @@ async def clerk_webhook(
                     raise HTTPException(503, detail="Lead verification unavailable") from exc
         await org_audit.record(
             db, f"org:{org}", CLERK_ACTOR, MEMBERSHIP_EVENTS[kind], object_type="member",
-            object_id=uid, detail={"role": data.get("role")},
+            object_id=uid, detail=detail,
         )
         await db.commit()
         return {"ok": True}

@@ -65,11 +65,14 @@ from .api import (
     welcome,
 )
 from .body_limit import (
+    DEFAULT_BODY_LIMIT_BYTES,
     EMAIL_BODY_LIMIT_BYTES,
     ORG_REPORT_BODY_LIMIT_BYTES,
     REPORT_SEND_BODY_LIMIT_BYTES,
     STAKEHOLDER_MATCH_BODY_LIMIT_BYTES,
     BodySizeLimitMiddleware,
+    DefaultBodyLimitMiddleware,
+    raised_body_limit,
 )
 from .config import get_settings
 from .log_redaction import install_access_log_redaction
@@ -167,6 +170,18 @@ def create_app() -> FastAPI:
         BodySizeLimitMiddleware,
         path_prefix="/api/stakeholders/match",
         max_bytes=STAKEHOLDER_MATCH_BODY_LIMIT_BYTES,
+    )
+    # The Docket app has no accounts; its largest post is 500 followed ids, about 20 KB.
+    # Twilio's texts are checked by signature, after the read.
+    for prefix in ("/api/docket", "/api/webhooks/twilio"):
+        app.add_middleware(
+            BodySizeLimitMiddleware, path_prefix=prefix, max_bytes=EMAIL_BODY_LIMIT_BYTES
+        )
+    # Everything else: small for a stranger, more for a verified session or service.
+    app.add_middleware(
+        DefaultBodyLimitMiddleware,
+        max_bytes=DEFAULT_BODY_LIMIT_BYTES,
+        raised_limit=raised_body_limit,
     )
     # The audit log's IP address and user agent for each request (org_audit.py).
     app.add_middleware(AuditContextMiddleware)

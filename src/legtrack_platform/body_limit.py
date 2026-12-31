@@ -1,6 +1,6 @@
-"""Request-body size cap for the public, token-authenticated email routes.
+"""Request-body size caps: one per public route group, and a default for the rest.
 
-`/api/email/*` is reachable without an account (unsubscribe, preferences,
+The first was for email. `/api/email/*` is reachable without an account (unsubscribe, preferences,
 signup, confirm), so it is where an anonymous caller can make the form parser
 work. This middleware refuses an oversize body before any handler or parser
 runs: a declared Content-Length over the cap is answered 413 without reading,
@@ -12,7 +12,17 @@ term textareas, a committee checklist), a few KB. The cap leaves ample room.
 
 from __future__ import annotations
 
+import asyncio
+import hmac
+from collections.abc import Awaitable, Callable
+
+from starlette.datastructures import Headers
+from starlette.exceptions import HTTPException
+from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
+
+from .auth import verify_claims
+from .config import get_settings
 
 EMAIL_BODY_LIMIT_BYTES = 64 * 1024
 # Signed-in shared reports: a 4 MB Word template as base64 is about 5.4 MB.
@@ -23,6 +33,11 @@ REPORT_SEND_BODY_LIMIT_BYTES = 1024 * 1024
 # alongside DraftMatchIn.text's 200,000-char ceiling: covers standard 200k-char ASCII and
 # 2-byte UTF-8 bill drafts plus citations/subjects, while rejecting >512 KiB bodies with 413.
 STAKEHOLDER_MATCH_BODY_LIMIT_BYTES = 512 * 1024
+# Every other path (DefaultBodyLimitMiddleware), by who is calling.
+DEFAULT_BODY_LIMIT_BYTES = 512 * 1024
+SIGNED_IN_BODY_LIMIT_BYTES = 8 * 1024 * 1024
+# A full embedding push is 512 vectors of 1,024 floats with their text.
+SERVICE_BODY_LIMIT_BYTES = 32 * 1024 * 1024
 
 
 class _BodyTooLargeError(Exception):
@@ -91,3 +106,61 @@ class BodySizeLimitMiddleware:
         except _BodyTooLargeError:
             if not response_started:
                 await _send_413(send)
+
+
+class DefaultBodyLimitMiddleware:
+    """The cap on every path without a tighter one of its own.
+
+    FastAPI reads and parses a body before it runs a route's sign-in or rate-limit
+    checks, so without this anyone could make the parser work on any size. A caller
+    whose credentials check out may declare more: `raised_limit` gets the headers
+    and returns that caller's limit, or raises the HTTPException to answer with.
+    A body with no declared length never gets more than `max_bytes`.
+    """
+
+    def __init__(
+        self,
+        app: ASGIApp,
+        *,
+        max_bytes: int,
+        raised_limit: Callable[[Headers], Awaitable[int]],
+    ) -> None:
+        self.app = app
+        self.max_bytes = max_bytes
+        self.raised_limit = raised_limit
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        limit = self.max_bytes
+        if scope["type"] == "http":
+            headers = Headers(scope=scope)
+            try:
+                declared = int(headers.get("content-length", "0"))
+            except ValueError:
+                declared = 0  # not a length; the plain cap below answers it
+            if declared > limit:
+                try:
+                    limit = max(limit, await self.raised_limit(headers))
+                except HTTPException as e:
+                    refusal = JSONResponse({"detail": e.detail}, e.status_code, e.headers)
+                    refusal.headers["connection"] = "close"
+                    await refusal(scope, receive, send)
+                    return
+        capped = BodySizeLimitMiddleware(self.app, path_prefix="/", max_bytes=limit)
+        await capped(scope, receive, send)
+
+
+async def raised_body_limit(headers: Headers) -> int:
+    """What this caller may send above the default: a service, a session, or nothing more."""
+    s = get_settings()
+    for name, expected in (
+        ("x-stateleg-indexer-token", s.embed_indexer_token),
+        ("x-stateleg-service-token", s.app_sync_token),
+    ):
+        if expected and hmac.compare_digest(headers.get(name, "").encode(), expected.encode()):
+            return SERVICE_BODY_LIMIT_BYTES
+    scheme, _, token = headers.get("authorization", "").partition(" ")
+    if scheme.lower() != "bearer" or not token.strip():
+        return DEFAULT_BODY_LIMIT_BYTES
+    # Off the event loop: the first check of a signing key fetches it.
+    await asyncio.to_thread(verify_claims, token.strip())
+    return SIGNED_IN_BODY_LIMIT_BYTES

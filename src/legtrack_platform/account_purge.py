@@ -289,6 +289,34 @@ async def _purge_batches(db: AsyncSession, ids: list) -> int:
 
 async def purge_clerk_user(db: AsyncSession, clerk_user_id: str) -> dict[str, int]:
     """Remove everything follow-shaped the core holds for one Clerk user."""
+    # Out of every firm first: that needs the addresses on the rows deleted below.
+    orgs = (
+        await db.execute(
+            text(
+                """
+                SELECT org_id FROM org_member_roles WHERE user_id = :uid
+                UNION
+                SELECT substr(tenant_key, 5) FROM tenant_watch_settings
+                WHERE tenant_key LIKE 'org:%' AND notify_clerk_user_ids ? :uid
+                ORDER BY 1
+                """
+            ),
+            {"uid": clerk_user_id},
+        )
+    ).scalars().all()
+    # Counted before the firms' lists are cleaned, so the total stays every list.
+    firm_lists = (
+        await db.execute(
+            text(
+                "SELECT count(*) FROM tenant_watch_settings "
+                "WHERE tenant_key LIKE 'org:%' AND notify_clerk_user_ids ? :uid"
+            ),
+            {"uid": clerk_user_id},
+        )
+    ).scalar_one()
+    addresses = 0
+    for org in orgs:
+        addresses += sum((await remove_org_member(db, org, clerk_user_id)).values())
     await mcp_revocations.enqueue(db, user=clerk_user_id)
     follows = (await _purge_owner(db, f"user:{clerk_user_id}"))["tenant_watch_subscriptions"]
     await db.execute(text("DELETE FROM clip_views WHERE clerk_user_id = :uid"), {"uid": clerk_user_id})
@@ -318,6 +346,7 @@ async def purge_clerk_user(db: AsyncSession, clerk_user_id: str) -> dict[str, in
             {"uid": clerk_user_id},
         )
     ).rowcount or 0
+    lists += firm_lists
     # Their push devices and SMS number go with them.
     for table in PERSON_TABLES:
         await db.execute(
@@ -369,7 +398,10 @@ async def purge_clerk_user(db: AsyncSession, clerk_user_id: str) -> dict[str, in
     await usage_analytics.purge_user(db, clerk_user_id)
     # Their onboarding emails, queued or sent, and the address they went to.
     onboarding = await _purge_self_serve_onboarding(db, "clerk_user_id", clerk_user_id)
-    return {"follows": follows, "notify_lists": lists, "accounts": accounts, **onboarding}
+    return {
+        "follows": follows, "notify_lists": lists, "accounts": accounts,
+        **({"addresses": addresses} if addresses else {}), **onboarding,
+    }
 
 
 async def purge_clerk_org(db: AsyncSession, clerk_org_id: str) -> dict[str, int]:
@@ -399,10 +431,91 @@ async def purge_clerk_org(db: AsyncSession, clerk_org_id: str) -> dict[str, int]
     return counts
 
 
+def _drop_sql(table: str, held: str, address: str, save: str) -> str:
+    """Take the addresses in `:gone` (lowercase) out of one JSON list of a firm's rows.
+
+    held: the list. address: the address in one item `e`. save: the SET clause,
+    with {kept} for the list without them. A value that is not a list is left alone."""
+    items = f"CASE WHEN jsonb_typeof({held}) = 'array' THEN {held} ELSE '[]'::jsonb END"
+    kept = (
+        "(SELECT coalesce(jsonb_agg(e ORDER BY n), '[]'::jsonb) "
+        f"FROM jsonb_array_elements({items}) WITH ORDINALITY x(e, n) "
+        f"WHERE coalesce(lower(btrim({address})), '') <> ALL(:gone))"
+    )
+    return (
+        f"UPDATE {table} SET updated_at = now(), {save.replace('{kept}', kept)} "
+        f"WHERE tenant_key = :tk AND EXISTS (SELECT 1 FROM jsonb_array_elements({items}) e "
+        f"WHERE lower(btrim({address})) = ANY(:gone))"
+    )
+
+
+# Every place a firm's workspace keeps an address it sends to. The revision goes up
+# where the row has one, so an editor with an older copy open gets a conflict
+# instead of saving the address back.
+_ADDRESS_LISTS: dict[str, str] = {
+    "alert_list": _drop_sql(
+        "tenant_watch_settings", "notify_emails", "e #>> '{}'", "notify_emails = {kept}"
+    ),
+    "added_people": _drop_sql(
+        "org_alert_routing", "added", "e ->> 'email'", "revision = revision + 1, added = {kept}"
+    ),
+    "reports": _drop_sql(
+        "org_saved_reports", "doc #> '{send,to}'", "e #>> '{}'",
+        "revision = revision + 1, doc = jsonb_set(doc, '{send,to}', {kept})",
+    ),
+}
+
+
+async def _drop_addresses(
+    db: AsyncSession, clerk_org_id: str, clerk_user_id: str, address: str | None
+) -> dict[str, int]:
+    """Take a leaver's email addresses off everything the firm sends.
+
+    Reads them from their account and role row, so it runs before either is
+    deleted; `address` is one the caller knows. An address another current
+    member also uses stays. Returns the rows changed, only where there were any."""
+    gone = (
+        await db.execute(
+            text(
+                """
+                WITH mine AS (
+                    SELECT lower(btrim(email)) AS e FROM users WHERE clerk_user_id = :uid
+                    UNION
+                    SELECT lower(btrim(email)) FROM org_member_roles
+                    WHERE org_id = :org AND user_id = :uid
+                    UNION
+                    SELECT lower(btrim(CAST(:address AS text)))
+                )
+                SELECT e FROM mine
+                WHERE e <> '' AND NOT EXISTS (
+                    SELECT 1 FROM org_member_roles r
+                    LEFT JOIN users u ON u.clerk_user_id = r.user_id
+                    WHERE r.org_id = :org AND r.user_id <> :uid
+                      AND mine.e IN (lower(btrim(r.email)), lower(btrim(u.email))))
+                """
+            ),
+            {"org": clerk_org_id, "uid": clerk_user_id, "address": address},
+        )
+    ).scalars().all()
+    counts: dict[str, int] = {}
+    if gone:
+        for name, sql in _ADDRESS_LISTS.items():
+            n = (
+                await db.execute(text(sql), {"tk": f"org:{clerk_org_id}", "gone": list(gone)})
+            ).rowcount
+            if n:
+                counts[name] = n
+    return counts
+
+
 async def remove_org_member(
-    db: AsyncSession, clerk_org_id: str, clerk_user_id: str, *, removed_at: float | None = None
-) -> None:
-    """A member left a firm: stop sending them the firm's alerts."""
+    db: AsyncSession, clerk_org_id: str, clerk_user_id: str, *,
+    removed_at: float | None = None, address: str | None = None,
+) -> dict[str, int]:
+    """A member left a firm: stop sending them the firm's alerts and reports.
+
+    Returns how many of the firm's lists and reports their address came off."""
+    addresses = await _drop_addresses(db, clerk_org_id, clerk_user_id, address)
     await db.execute(
         text(
             """
@@ -461,6 +574,7 @@ async def remove_org_member(
         ),
         {"org": clerk_org_id, "uid": clerk_user_id},
     )
+    return addresses
 
 
 async def _clerk_has_user(client: httpx.AsyncClient, clerk_user_id: str) -> bool | None:

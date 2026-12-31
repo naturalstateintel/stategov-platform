@@ -23,6 +23,7 @@ import asyncpg
 import pytest
 
 from legtrack_platform.api import embeddings_sync
+from legtrack_platform.config import get_settings
 from legtrack_platform.semsearch import spec
 from tests.conftest import TEST_DB_DSN, purge_embedding_model
 
@@ -41,6 +42,8 @@ def settings(monkeypatch) -> Iterator[types.SimpleNamespace]:
         embed_requeue_before=None,
     )
     monkeypatch.setattr(embeddings_sync, "get_settings", lambda: s)
+    # The body cap in front of the route reads the app's own settings.
+    monkeypatch.setattr(get_settings(), "embed_indexer_token", IDX_TOKEN)
     monkeypatch.setattr(embeddings_sync, "CHANGE_SWEEP_S", 0.0)
     monkeypatch.setattr(embeddings_sync, "_last_sweep", {})
     yield s
